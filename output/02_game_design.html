@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>02. Game Design Blueprint — PROTOCOL: ICARUS</title>
+  <style>
+    :root {
+      --bg-base: #070a12;
+      --bg-surface: #0f1624;
+      --bg-card: #162033;
+      --bg-card-hover: #1c2942;
+      --border: #263552;
+      --cyan: #00f0ff;
+      --cyan-soft: rgba(0, 240, 255, 0.13);
+      --amber: #ffb800;
+      --amber-soft: rgba(255, 184, 0, 0.13);
+      --red: #ff3b5c;
+      --red-soft: rgba(255, 59, 92, 0.13);
+      --green: #00e676;
+      --green-soft: rgba(0, 230, 118, 0.13);
+      --purple: #b388ff;
+      --text-primary: #edf2f7;
+      --text-secondary: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 10% 10%, rgba(0, 240, 255, 0.06), transparent 35%),
+        radial-gradient(circle at 90% 85%, rgba(255, 59, 92, 0.06), transparent 35%),
+        linear-gradient(rgba(38, 53, 82, 0.18) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(38, 53, 82, 0.18) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      color: var(--text-primary);
+      font-family: 'Pretendard', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.6;
+      padding-bottom: 80px;
+    }
+
+    .container {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    header {
+      padding: 48px 0 36px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .chip {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      background: var(--cyan-soft);
+    }
+
+    .chip.amber {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: var(--amber-soft);
+    }
+
+    .chip.green {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--green-soft);
+    }
+
+    h1 {
+      font-size: clamp(28px, 4.5vw, 46px);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    h1 span {
+      color: var(--cyan);
+    }
+
+    .lead {
+      font-size: 17px;
+      color: var(--text-secondary);
+      max-width: 900px;
+    }
+
+    section {
+      margin-top: 48px;
+    }
+
+    .sec-head {
+      margin-bottom: 20px;
+    }
+
+    .sec-tag {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    h2 {
+      font-size: 25px;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    .sec-sub {
+      font-size: 14.5px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    /* 1. 30-Second Combat Loop Flow */
+    .loop-flow {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 920px) {
+      .loop-flow {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .loop-flow {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .loop-step {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--cyan);
+      border-radius: 12px;
+      padding: 18px;
+      position: relative;
+    }
+
+    .loop-step:nth-child(2) { border-top-color: var(--amber); }
+    .loop-step:nth-child(3) { border-top-color: var(--red); }
+    .loop-step:nth-child(4) { border-top-color: var(--green); }
+
+    .step-num {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .loop-step h3 {
+      font-size: 16px;
+      margin: 6px 0 8px;
+    }
+
+    .loop-step p {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    /* 2. Interactive Combat & Physics Sandbox */
+    .sandbox-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 22px;
+    }
+
+    @media (max-width: 980px) {
+      .sandbox-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .arena-wrap {
+      background: #060911;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    canvas#arenaCanvas {
+      width: 100%;
+      height: 350px;
+      display: block;
+    }
+
+    .hud-overlay {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: rgba(15, 22, 36, 0.92);
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .hud-meter {
+      flex: 1;
+      min-width: 150px;
+    }
+
+    .hud-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      height: 9px;
+      background: #090d16;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .bar-fill {
+      height: 100%;
+      transition: width 0.1s linear;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    button.act-btn {
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: left;
+    }
+
+    button.act-btn:hover {
+      border-color: var(--cyan);
+      background: var(--bg-card-hover);
+    }
+
+    button.act-btn span.key {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(0, 240, 255, 0.16);
+      color: var(--cyan);
+      margin-right: 6px;
+    }
+
+    .combat-log {
+      margin-top: 14px;
+      background: #080c15;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--cyan);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      min-height: 66px;
+    }
+
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    .spec-table th, .spec-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .spec-table th {
+      color: var(--cyan);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* 3. Horizontal Weapon Evolution Explorer */
+    .class-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .cls-pill {
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .cls-pill.active {
+      border-color: var(--cyan);
+      background: var(--cyan-soft);
+      color: var(--cyan);
+    }
+
+    .weapon-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 860px) {
+      .weapon-cards {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .w-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .w-card.tier3 {
+      border-color: var(--amber);
+    }
+
+    .w-tier {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .w-card.tier3 .w-tier {
+      color: var(--amber);
+    }
+
+    .w-name {
+      font-size: 18px;
+      font-weight: 800;
+      margin: 4px 0 8px;
+    }
+
+    .w-ttk {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(0, 240, 255, 0.12);
+      color: var(--cyan);
+      margin-bottom: 10px;
+    }
+
+    .w-mod {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(0, 230, 118, 0.1);
+      border: 1px solid rgba(0, 230, 118, 0.3);
+      font-size: 12.5px;
+      color: var(--green);
+    }
+
+    .w-tradeoff {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--amber);
+    }
+
+    /* 4. 6:4 Soft Counter Interactive Matrix */
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 22px;
+    }
+
+    @media (max-width: 960px) {
+      .matrix-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    table.counter-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: center;
+      font-size: 13px;
+    }
+
+    table.counter-tbl th, table.counter-tbl td {
+      border: 1px solid var(--border);
+      padding: 10px 6px;
+    }
+
+    table.counter-tbl th {
+      background: var(--bg-card);
+      font-size: 12px;
+    }
+
+    td.cell-win {
+      background: rgba(0, 230, 118, 0.14);
+      color: var(--green);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    td.cell-lose {
+      background: rgba(255, 59, 92, 0.14);
+      color: var(--red);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    td.cell-even {
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    /* 5. Vertical Map Elevation Diagram */
+    .elevation-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .elev-tier {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border-left: 4px solid var(--cyan);
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .elev-tier.mid { border-left-color: var(--amber); }
+    .elev-tier.low { border-left-color: var(--green); }
+
+    /* Hypotheses Warning Box */
+    .hypo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 860px) {
+      .hypo-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hypo-card {
+      background: rgba(255, 184, 0, 0.07);
+      border: 1px solid rgba(255, 184, 0, 0.35);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .hypo-card h4 {
+      color: var(--amber);
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+
+    .hypo-card p {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .handoff {
+      margin-top: 52px;
+      padding: 24px 28px;
+      border-radius: 14px;
+      border: 1px solid var(--cyan);
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.12), rgba(0, 230, 118, 0.09));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .next-badge {
+      background: var(--cyan);
+      color: #051018;
+      font-weight: 900;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="chip-row">
+        <span class="chip">02. Game Design Document</span>
+        <span class="chip amber">Mechanics · Systems · Balance</span>
+        <span class="chip green">Playable Rules &amp; Counter-Play Spec</span>
+      </div>
+      <h1>PROTOCOL: <span>ICARUS</span> — 시스템 기획서</h1>
+      <p class="lead">
+        크리에이티브 콘셉트를 실제 작동하는 게임 규칙으로 구체화한 시각적 게임 디자인 설계도입니다.
+        <strong>Space 단일 키 기반 가변 하강 물리</strong>, <strong>TTK ±5% 불변식의 총기 기능 진화</strong>, <strong>특수 병기 카운터 플레이</strong> 및 <strong>킬 드랍(코어 하베스트) 자원 경제</strong>가 어떻게 하나의 몰입 경험으로 맞물리는지 시뮬레이션합니다.
+      </p>
+    </header>
+
+    <!-- 1. 30-Second Core Combat Loop -->
+    <section>
+      <div class="sec-head">
+        <div class="sec-tag">01. Core Gameplay Loop</div>
+        <h2>멈추면 죽는 30초 아드레날린 전투 루프 (Push-Forward Combat)</h2>
+        <p class="sec-sub">자연 체력 회복을 최대 50%(100 HP)까지만 허용하여 엄폐 캠핑을 원천 차단하고, 수직 기동과 킬 드랍 획득을 통한 공격적 연쇄 교전을 유도합니다.</p>
+      </div>
+      <div class="loop-flow">
+        <div class="loop-step">
+          <div class="step-num">Phase 01 · 0~5초</div>
+          <h3>🚀 부스터 고도 장악</h3>
+          <p>점프대 없이 에너지 45를 소모해 단숨에 15m(3층 높이) 상공으로 도약, 지상 엄폐물을 무력화하는 입체 사각을 확보합니다.</p>
+        </div>
+        <div class="loop-step">
+          <div class="step-num">Phase 02 · 5~15초</div>
+          <h3>🎯 가변 하강 &amp; 특수 병기</h3>
+          <p>완속 호버링(2.5m/s) 정밀 사격과 급속 다이브(22m/s) 회피를 전환하며 6초 투시·중력건·영구 유도탄으로 상성 심리전을 겁니다.</p>
+        </div>
+        <div class="loop-step">
+          <div class="step-num">Phase 03 · 15~22초</div>
+          <h3>💥 피니시 &amp; 코어 분출</h3>
+          <p>주무기로 적을 제압하는 순간 시체에서 에메랄드 나노 포션(+100 HP)과 앰버 탄창(+탄약 50% &amp; 부스터 +30)이 솟구칩니다.</p>
+        </div>
+        <div class="loop-step">
+          <div class="step-num">Phase 04 · 22~30초</div>
+          <h3>💊 코어 하베스트 &amp; 재도약</h3>
+          <p>급강하 슬라이드로 코어를 쓸어 담아 체력과 부스터를 즉시 충전하고, 오버실드(+35)를 두른 채 다음 적에게 연속 도약합니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Interactive Mechanics & Counter-Play Sandbox -->
+    <section>
+      <div class="sec-head">
+        <div class="sec-tag">02. Interactive Combat Rules Sandbox</div>
+        <h2>실전 교전 시뮬레이터: 부스터 에너지 · 영구 유도탄 회피 · 중력건 · 킬 드랍</h2>
+        <p class="sec-sub">각 규칙이 실제로 어떻게 상호작용하는지 버튼을 눌러 테스트해 보세요. 영구 유도 미사일을 기둥 뒤 급강하로 폭파시키거나, 적을 처치해 반피 상태에서 풀피+오버실드로 역전하는 과정을 확인할 수 있습니다.</p>
+      </div>
+
+      <div class="sandbox-grid">
+        <div class="panel">
+          <div class="arena-wrap">
+            <canvas id="arenaCanvas" width="680" height="350"></canvas>
+            <div class="hud-overlay">
+              <div class="hud-meter">
+                <div class="hud-label">
+                  <span>체력 (HP + 오버실드)</span>
+                  <span id="hpText">110 / 200 HP</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" id="hpBar" style="width: 55%; background: var(--green);"></div>
+                </div>
+              </div>
+              <div class="hud-meter">
+                <div class="hud-label">
+                  <span>부스터 캐패시터 (Fuel)</span>
+                  <span id="fuelText">100 / 100</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" id="fuelBar" style="width: 100%; background: var(--cyan);"></div>
+                </div>
+              </div>
+              <div class="hud-meter">
+                <div class="hud-label">
+                  <span>탄창 (Ammo)</span>
+                  <span id="ammoText">18 / 30</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" id="ammoBar" style="width: 60%; background: var(--amber);"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-grid">
+            <button class="act-btn" onclick="simBurstJump()"><span class="key">Space 홀드</span>부스터 도약 (-45 Fuel, 15m 상승)</button>
+            <button class="act-btn" onclick="simHover()"><span class="key">공중 Space</span>완속 호버링 하강 (2.5m/s, 정밀 조준)</button>
+            <button class="act-btn" onclick="simDive()"><span class="key">Space 해제</span>스로틀 컷 급강하! (기둥 뒤 유도탄 파괴)</button>
+            <button class="act-btn" onclick="simFireHoming()"><span class="key">적 네메시스</span>영구 추적 치명타 유도탄 발사!</button>
+            <button class="act-btn" onclick="simWallhack()"><span class="key">Q 특수병기</span>호크아이 6초 벽 투시 스캔 발동</button>
+            <button class="act-btn" onclick="simKillAndLoot()"><span class="key">킬 &amp; 습득</span>적 처치 ➔ 포션(+100 HP) &amp; 탄창 회수</button>
+          </div>
+
+          <div class="combat-log" id="combatLog">
+            <strong>[전술 로그]</strong> 현재 체력이 110 HP입니다(자연 회복은 100 HP까지만 작동). 적을 처치해 포션을 획득하거나, 적 네메시스의 영구 유도탄을 발사해 급강하로 기둥(Breaker Pillar)에 유도 폭파시켜 보세요!
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3 style="font-size:18px; margin-bottom:12px;">📐 핵심 물리 &amp; 리소스 기준 수치표</h3>
+          <table class="spec-table">
+            <thead>
+              <tr>
+                <th>시스템 항목</th>
+                <th>기준 설계값 (Baseline)</th>
+                <th>설계 의도</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>고출력 부스터 도약</strong></td>
+                <td>고도 15m / 에너지 45 소모</td>
+                <td>점프대 없이 3층 옥상 단번에 진입</td>
+              </tr>
+              <tr>
+                <td><strong>완속 호버링 하강</strong></td>
+                <td>2.5 m/s / 초당 22 소모</td>
+                <td>약 2.5초 공중 정밀 사격 창 제공</td>
+              </tr>
+              <tr>
+                <td><strong>스로틀 컷 급강하</strong></td>
+                <td>22 m/s / 소모 0 (즉시 냉각)</td>
+                <td>피격 회피 &amp; 유도 미사일 지형 충돌 유도</td>
+              </tr>
+              <tr>
+                <td><strong>자연 체력 회복 상한</strong></td>
+                <td>최대 100 / 200 HP 까지만</td>
+                <td>엄폐 캠핑 억제, 공격적 킬 드랍 추구</td>
+              </tr>
+              <tr>
+                <td><strong>킬 드랍 나노 포션</strong></td>
+                <td>+100 HP (초과분 +35 실드)</td>
+                <td>1대 다수 연쇄 킬(Chain Kill) 역전 발판</td>
+              </tr>
+              <tr>
+                <td><strong>영구 유도 치명타탄</strong></td>
+                <td>110 피해 (즉사X, 무한 추적)</td>
+                <td>엄폐 적 강제 이동 &amp; 기둥 회피 클립 창출</td>
+              </tr>
+              <tr>
+                <td><strong>중력건 대공 슬램</strong></td>
+                <td>35 피해 + 강제 착지 (사격 허용)</td>
+                <td>불쾌한 조작불능 없이 체공 적 카운터</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Horizontal Weapon Evolution Explorer -->
+    <section>
+      <div class="sec-head">
+        <div class="sec-tag">03. Horizontal Weapon Evolution</div>
+        <h2>5대 클래스 전용 주무기 기능 진화 트리 (TTK 격차 ±5% 불변식)</h2>
+        <p class="sec-sub">클래스를 클릭해 기본 총기(Tier 1)에서 최종 총기(Tier 3)까지 화력 인플레이션 없이 어떤 '전술 기능'과 '미세 트레이드오프'가 붙는지 확인하세요.</p>
+      </div>
+
+      <div class="panel">
+        <div class="class-bar" id="weaponClassBar"></div>
+        <div class="weapon-cards" id="weaponCards"></div>
+      </div>
+    </section>
+
+    <!-- 4. 6:4 Soft Counter Matrix & Level Architecture -->
+    <section>
+      <div class="matrix-grid">
+        <div class="panel">
+          <div class="sec-tag">04. 6:4 Soft Counter Matrix</div>
+          <h2 style="font-size:21px; margin:4px 0 8px;">5각 클래스 상성표 (클릭하여 교전 시나리오 확인)</h2>
+          <p style="font-size:13.5px; color:var(--text-secondary); margin-bottom:14px;">
+            팀전에서는 카운터 조합이 빛나고, 개인전(FFA)에서는 불리한 상성(4:6)도 부스터 완급 조절과 샷발로 뒤집을 수 있는 황금 비율입니다.
+          </p>
+          <table class="counter-tbl">
+            <thead>
+              <tr>
+                <th>공격 \ 방어</th>
+                <th>호크아이</th>
+                <th>그래비티</th>
+                <th>네메시스</th>
+                <th>이지스</th>
+                <th>스펙터</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>호크아이(투시)</th>
+                <td class="cell-even" onclick="showMatchup('호크아이 미러전: 누가 먼저 고지대 호버링 각을 잡고 6초 투시 타이밍을 아끼느냐의 순수 에임 승부입니다.')">5 : 5</td>
+                <td class="cell-lose" onclick="showMatchup('호크아이 vs 그래비티 (4:6 불리): 벽 투시로 그래비티 접근을 보더라도, 22m 안으로 파고든 그래비티가 중력건으로 호버링 중인 호크아이를 바닥에 패대기치고 샷건으로 제압합니다.')">4 : 6</td>
+                <td class="cell-even" onclick="showMatchup('호크아이 vs 네메시스 (5:5): 중장거리 라이플 교전. 호크아이는 투시 선제 사격이 강하고, 네메시스는 유도탄으로 호크아이를 고지대에서 끌어내립니다.')">5 : 5</td>
+                <td class="cell-win" onclick="showMatchup('호크아이 vs 이지스 (6:4 유리): 기동이 둔한 이지스의 위치를 6초 투시로 정확히 읽고 사각 고지대에서 헤드샷을 꽂아 넣습니다.')">6 : 4</td>
+                <td class="cell-win" onclick="showMatchup('호크아이 vs 스펙터 (6.5:3.5 강우위): 스펙터의 광학 은신이 호크아이의 6초 펄스 투시에 완전히 발각되어 기습 동선이 원천 차단됩니다!')">6.5 : 3.5</td>
+              </tr>
+              <tr>
+                <th>그래비티(중력건)</th>
+                <td class="cell-win" onclick="showMatchup('그래비티 vs 호크아이 (6:4 유리): 공중 호버링 저격을 즐기는 호크아이를 중력건 Anti-Air Slam으로 지면에 처박아 고지대 이점을 박탈합니다.')">6 : 4</td>
+                <td class="cell-even" onclick="showMatchup('그래비티 미러전: 급강하 탄착군 응축 샷건과 오브젝트 사출 피지컬이 맞붙는 초근접 파워 대결입니다.')">5 : 5</td>
+                <td class="cell-lose" onclick="showMatchup('그래비티 vs 네메시스 (4:6 불리): 중력건 사거리(22m)에 닿기 전 네메시스의 영구 유도 미사일에 110 치명타를 맞거나 회피 기동을 강요당해 접근 템포가 끊깁니다.')">4 : 6</td>
+                <td class="cell-even" onclick="showMatchup('그래비티 vs 이지스 (5:5): 이지스의 EMP에 부스터가 잠기면 위험하지만, 슬라이딩 접근에 성공해 중력건으로 거점을 흔들면 그래비티가 이깁니다.')">5 : 5</td>
+                <td class="cell-win" onclick="showMatchup('그래비티 vs 스펙터 (5.5:4.5 근소 우위): 급강하해 들어오는 스펙터를 중력 펄스로 밀쳐내고 대구경 샷건 한 방으로 카운터칩니다.')">5.5 : 4.5</td>
+              </tr>
+              <tr>
+                <th>네메시스(유도탄)</th>
+                <td class="cell-even" onclick="showMatchup('네메시스 vs 호크아이 (5:5): 영구 유도탄을 먼저 록온시키면 호크아이의 저격 조준을 강제로 풀고 급강하 회피를 강요할 수 있습니다.')">5 : 5</td>
+                <td class="cell-win" onclick="showMatchup('네메시스 vs 그래비티 (6:4 유리): 돌격해 오는 그래비티에게 영구 유도 치명타탄을 붙여 동선을 꼬이게 만든 뒤 어설트 라이플로 마무리합니다.')">6 : 4</td>
+                <td class="cell-even" onclick="showMatchup('네메시스 미러전: 서로의 영구 유도탄을 기둥 급강하로 누가 더 깔끔하게 벽에 박살 내고 반격하느냐의 하이라이트 승부!')">5 : 5</td>
+                <td class="cell-lose" onclick="showMatchup('네메시스 vs 이지스 (3.5:6.5 열세): 네메시스의 핵심 무기인 영구 유도 미사일이 이지스의 A.D.S 트로피 방공망에 레이저로 즉시 증발합니다!')">3.5 : 6.5</td>
+                <td class="cell-lose" onclick="showMatchup('네메시스 vs 스펙터 (4:6 불리): 유도탄 록온(0.9초)을 잡기 전에 광학 은신과 벡터 대시로 사각을 파고드는 스펙터에게 배후를 내주기 쉽습니다.')">4 : 6</td>
+              </tr>
+              <tr>
+                <th>이지스(요격/EMP)</th>
+                <td class="cell-lose" onclick="showMatchup('이지스 vs 호크아이 (4:6 불리): 거점 수비 중 호크아이의 벽 투시 프리파이어(선제 사격)에 지속 노출됩니다.')">4 : 6</td>
+                <td class="cell-even" onclick="showMatchup('이지스 vs 그래비티 (5:5): 접근 전 EMP 펄스로 그래비티의 부스터를 과열시키면 LMG 지속 화력으로 압도할 수 있습니다.')">5 : 5</td>
+                <td class="cell-win" onclick="showMatchup('이지스 vs 네메시스 (6.5:3.5 강우위): 아군을 괴롭히는 영구 유도 미사일을 자동 요격하여 네메시스의 진형 붕괴 능력을 무력화합니다.')">6.5 : 3.5</td>
+                <td class="cell-even" onclick="showMatchup('이지스 미러전: 건실드와 LMG 탄막을 활용한 전면 화력 거점 쟁탈전입니다.')">5 : 5</td>
+                <td class="cell-lose" onclick="showMatchup('이지스 vs 스펙터 (4:6 불리): 선회와 기동이 무거워 머리 위 사각에서 급강하 아킴보 폭딜을 꽂는 스펙터에게 취약합니다.')">4 : 6</td>
+              </tr>
+              <tr>
+                <th>스펙터(은신기습)</th>
+                <td class="cell-lose" onclick="showMatchup('스펙터 vs 호크아이 (3.5:6.5 열세): 6초 벽 투시가 켜지는 순간 은신이 무용지물이 되므로 호크아이의 쿨타임(22초)이 빠진 직후를 노려야 합니다.')">3.5 : 6.5</td>
+                <td class="cell-even" onclick="showMatchup('스펙터 vs 그래비티 (4.5:5.5): 샷건 유효 사거리 밖 중근거리에서 벡터 대시로 현혹하며 SMG 연사로 깎아 먹어야 승산이 있습니다.')">4.5 : 5.5</td>
+                <td class="cell-win" onclick="showMatchup('스펙터 vs 네메시스 (6:4 유리): 은신으로 록온을 차단하고 급강하 기습으로 순식간에 처치한 뒤 포션을 먹고 이탈합니다.')">6 : 4</td>
+                <td class="cell-win" onclick="showMatchup('스펙터 vs 이지스 (6:4 유리): 방공망은 총알을 막지 못합니다. 고고도 급강하로 이지스의 배후를 찔러 거점을 무너뜨립니다.')">6 : 4</td>
+                <td class="cell-even" onclick="showMatchup('스펙터 미러전: 전장 내 킬 드랍 포션을 누가 먼저 급강하 슬라이드로 낚아채느냐의 초고속 반사신경 대결!')">5 : 5</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="combat-log" id="matchupReadout" style="margin-top:12px;">
+            👆 위 상성표의 셀(예: <strong>6.5 : 3.5</strong> 또는 <strong>4 : 6</strong>)을 클릭하면 구체적인 교전 및 카운터 시나리오가 표시됩니다.
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="sec-tag">05. Vertical Map Architecture</div>
+          <h2 style="font-size:21px; margin:4px 0 8px;">점프대 없는 3단 고도 레벨 디자인 법칙</h2>
+          <p style="font-size:13.5px; color:var(--text-secondary); margin-bottom:14px;">
+            모든 전장은 외골격 부스터 최대 도약 높이(16m)에 맞춘 3단 수직 레이어와 유도탄 파괴용 기둥(Breaker Pillars)으로 설계됩니다.
+          </p>
+          <div class="elevation-box">
+            <div class="elev-tier">
+              <div>
+                <strong style="color:var(--cyan);">3층: Sky Perch (13m ~ 15m)</strong>
+                <p style="font-size:13px; color:var(--text-secondary);">오직 고출력 부스터 도약으로만 단번에 진입 가능한 저격·관측 고지대. 엄폐가 얕아 중력건 견인과 급강하 암살에 노출됨.</p>
+              </div>
+              <span class="chip">호크아이 주무대</span>
+            </div>
+            <div class="elev-tier mid">
+              <div>
+                <strong style="color:var(--amber);">2층: Mid-Deck &amp; Breaker Pillars (6m ~ 8m)</strong>
+                <p style="font-size:13px; color:var(--text-secondary);">스카이브리지 및 수직 기둥 배치 구간. 영구 유도 미사일을 급강하로 꺾어 충돌·폭파시키는 핵심 전술 공간.</p>
+              </div>
+              <span class="chip amber">네메시스 · 스펙터</span>
+            </div>
+            <div class="elev-tier low">
+              <div>
+                <strong style="color:var(--green);">1층: Ground Grid (0m)</strong>
+                <p style="font-size:13px; color:var(--text-secondary);">킬 드랍 나노 포션과 탄창이 중력에 의해 모이는 하이리스크-하이리턴 근접 난전 및 거점 구역.</p>
+              </div>
+              <span class="chip green">그래비티 · 이지스</span>
+            </div>
+          </div>
+
+          <div style="margin-top:18px; padding:14px; border-radius:10px; background:var(--bg-card); border:1px solid var(--border);">
+            <strong style="font-size:14px; color:var(--purple);">🤖 PvE ↔ PvP 완벽 연동 설계</strong>
+            <p style="font-size:13px; color:var(--text-secondary); margin-top:4px;">
+              스토리와 코옵에 등장하는 <strong>오토마타(휴머노이드)</strong>는 지상 그리드 물량 압박 및 포션·탄창 공급원 역할을 하고, 악한 인간 엘리트 <strong>시냅스 집행단</strong>은 플레이어와 동일한 5클래스 부스터·특수 병기를 구사해 자연스럽게 PvP 카운터 기술을 학습시킵니다.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Unverified Hypotheses for Playtesting -->
+    <section>
+      <div class="sec-head">
+        <div class="sec-tag">06. Playtest Verification Checklist</div>
+        <h2>확정 설계 vs 플레이테스트 검증 필요 가설 분리</h2>
+        <p class="sec-sub">안티패턴 방지 원칙에 따라, 그레이박스 프로토타입에서 반드시 실측 튜닝해야 할 3대 밸런스 가설을 명시합니다.</p>
+      </div>
+      <div class="hypo-grid">
+        <div class="hypo-card">
+          <h4>⚠️ 가설 1: 호버링 피격 난이도</h4>
+          <p>완속 하강 속도(2.5m/s)가 PC 마우스 히트스캔 에임 앞에서 너무 쉬운 표적이 되지 않도록, 호버링 중 수평 에어 스트레이프(Air-Strafe) 가속도 허용치를 실측 검증해야 합니다.</p>
+        </div>
+        <div class="hypo-card">
+          <h4>⚠️ 가설 2: 영구 유도탄 선회 반경</h4>
+          <p>초보자에게는 충분한 압박을 주면서도 숙련자는 급강하+기둥 유도로 70% 이상 짜릿하게 벽에 폭파시킬 수 있는 미사일 속도(22m/s)와 최대 선회 각속도를 튜닝해야 합니다.</p>
+        </div>
+        <div class="hypo-card">
+          <h4>⚠️ 가설 3: 킬 드랍 오버실드 스노우볼</h4>
+          <p>고수 유저 1명이 포션을 독식해 죽지 않는 현상을 막기 위해, 풀피 획득 시 부여되는 임시 오버실드(+35 HP, 5초 유지)의 적정량을 데스매치 테스트로 검증해야 합니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="handoff">
+      <div>
+        <h3 style="font-size:18px;">✅ 02. Game Designer 단계 완료 — Product Manager 인계 준비됨</h3>
+        <p style="font-size:13.5px; color:var(--text-secondary);">
+          모든 플레이 규칙과 시스템 상호작용이 <code>output/02_game_design.md</code>에 정의되었습니다. 다음 단계에서 제품 요구사항(PRD)과 단계별 개발 스코프(P0/P1/P2)로 구조화합니다.
+        </p>
+      </div>
+      <div class="next-badge">Next: @03_Product_Manager.md</div>
+    </div>
+  </div>
+
+  <script>
+    // --- Weapon Evolution Data ---
+    const weaponTrees = [
+      {
+        cls: '1. 호크아이 (DMR)',
+        ttk: '기준 TTK: 0.80s (몸통) / 0.40s (헤드)',
+        tiers: [
+          {
+            tier: 'Tier 1 · 기본 지급',
+            name: 'MK-1 스카우트 DMR',
+            desc: '군더더기 없는 반자동 정밀 소총. 가장 빠른 조준 전환과 담백한 재장전 속도를 보유.',
+            mod: '기본 패시브: 고배율 클린 옵틱',
+            trade: '트레이드오프 없음 (순수 피지컬 표준 총기)'
+          },
+          {
+            tier: 'Tier 2 · 1차 기능 해금',
+            name: 'MK-2 에어로 DMR',
+            desc: '이카루스 부스터와 연동되는 공중 사격 안정화 자이로가 총열에 추가된 개량형.',
+            mod: '+ [기능 1] 완속 호버링 하강 중 공중 반동·탄퍼짐 70% 감소',
+            trade: '미세 페널티: 재장전 시간 +0.12초 증가'
+          },
+          {
+            tier: 'Tier 3 · 마스터 기능 해금',
+            name: 'MK-3 이카루스 프라임',
+            desc: '중장거리 교전 유연성과 고지대 유지력을 극대화한 호크아이 완성형 병기.',
+            mod: '+ [기능 1] 호버링 자이로 / + [기능 2] 단발↔2점사 전환 & 8m 내 드랍 포션·탄창 자력 흡입',
+            trade: '미세 페널티: 총기 꺼내기(Swap) 속도 +0.15초'
+          }
+        ]
+      },
+      {
+        cls: '2. 그래비티 (샷건)',
+        ttk: '기준 TTK: 근접 즉발 ~ 0.55s (2탭)',
+        tiers: [
+          {
+            tier: 'Tier 1 · 기본 지급',
+            name: 'SG-1 브리처',
+            desc: '넓은 산탄 범위로 근접 공중전에서도 빗나감 없이 안정적인 피해를 입히는 전술 산탄총.',
+            mod: '기본 패시브: 대구경 8펠릿 산탄',
+            trade: '트레이드오프 없음 (근접 지향사격 최강)'
+          },
+          {
+            tier: 'Tier 2 · 1차 기능 해금',
+            name: 'SG-2 미티어 샷건',
+            desc: '급강하(Cut-off Dive) 가속도를 감지해 초크를 조여주는 강하 타격 특화 산탄총.',
+            mod: '+ [기능 1] 스로틀 컷 급강하 도중 사격 시 탄착군 40% 중앙 응축',
+            trade: '미세 페널티: 지상 정지 사격 시 산탄 범위 8% 확대'
+          },
+          {
+            tier: 'Tier 3 · 마스터 기능 해금',
+            name: 'SG-3 싱귤래리티',
+            desc: '중력건으로 끌어당긴 적에게 치명적인 단일 플라즈마 슬러그를 꽂아 넣는 마스터 총기.',
+            mod: '+ [기능 1] 급강하 탄착 응축 / + [기능 2] 우클릭 조준 시 중거리 단일 슬러그탄 변환 사격',
+            trade: '미세 페널티: 슬러그 사격 시 탄약 2발 소모'
+          }
+        ]
+      },
+      {
+        cls: '3. 네메시스 (AR/카빈)',
+        ttk: '기준 TTK: 0.75s (몸통) / 0.48s (헤드)',
+        tiers: [
+          {
+            tier: 'Tier 1 · 기본 지급',
+            name: 'AR-1 밴가드',
+            desc: '모든 교전 거리에서 예측 가능한 수직 반동을 제공하는 표준 제식 돌격소총.',
+            mod: '기본 패시브: 30발 표준 고속 탄창',
+            trade: '트레이드오프 없음 (최고의 범용 안정성)'
+          },
+          {
+            tier: 'Tier 2 · 1차 기능 해금',
+            name: 'AR-2 트래커 카빈',
+            desc: '헌터-킬러 유도 미사일과 데이터링크로 연결되어 부상당한 적 추격에 특화된 카빈.',
+            mod: '+ [기능 1] 자신의 유도 미사일에 피격된 적에게 3초간 조준 추적 마커 활성화',
+            trade: '미세 페널티: 초장거리(40m+) 데미지 감쇠 5% 증가'
+          },
+          {
+            tier: 'Tier 3 · 마스터 기능 해금',
+            name: 'AR-3 프레데터',
+            desc: '치명타 유도탄과 연계해 적 진형을 연속으로 쓸어버리는 공격형 마스터 라이플.',
+            mod: '+ [기능 1] 유도탄 표적 마커 / + [기능 2] 킬 달성 시 3초간 이속 +10% & 탄창 50% 즉시 자동 급탄',
+            trade: '미세 페널티: 기본 예비 탄창 용량 소폭 감소(킬 드랍 의존도↑)'
+          }
+        ]
+      },
+      {
+        cls: '4. 이지스 (LMG)',
+        ttk: '기준 TTK: 0.78s (몸통) / 0.50s (헤드)',
+        tiers: [
+          {
+            tier: 'Tier 1 · 기본 지급',
+            name: 'LMG-1 배스천',
+            desc: '60발 대용량 탄창으로 적의 공중 진입로를 탄막으로 봉쇄하는 중형 경기관총.',
+            mod: '기본 패시브: 대용량 60발 벨트 급탄',
+            trade: '트레이드오프 없음'
+          },
+          {
+            tier: 'Tier 2 · 1차 기능 해금',
+            name: 'LMG-2 앵커 볼트',
+            desc: '거점 수비 시 외골격 다리 고정 장치와 연동되어 레이저 같은 집탄율을 발휘.',
+            mod: '+ [기능 1] 지상 정지/앉기 사격 시 수직·수평 반동 80% 제거',
+            trade: '미세 페널티: 공중 점프 사격 시 탄퍼짐 증가'
+          },
+          {
+            tier: 'Tier 3 · 마스터 기능 해금',
+            name: 'LMG-3 시타델',
+            desc: '전방 에너지 건실드를 펼쳐 정면 맞대결에서 아군과 자신을 지키는 요새형 중화기.',
+            mod: '+ [기능 1] 지상 무반동 / + [기능 2] 조준 사격 중 전방 소형 건실드(45 HP) 전개',
+            trade: '미세 페널티: 건실드 전개 중 이동속도 15% 감소'
+          }
+        ]
+      },
+      {
+        cls: '5. 스펙터 (SMG)',
+        ttk: '기준 TTK: 0.68s (근접) / 거리감쇠 큼',
+        tiers: [
+          {
+            tier: 'Tier 1 · 기본 지급',
+            name: 'SMG-1 바이퍼',
+            desc: '분당 950발의 초고속 연사와 뛰어난 지향사격 정확도를 자랑하는 침투용 기관단총.',
+            mod: '기본 패시브: 초경량 프레임 (이동속도 +5%)',
+            trade: '트레이드오프 없음'
+          },
+          {
+            tier: 'Tier 2 · 1차 기능 해금',
+            name: 'SMG-2 벨로시티',
+            desc: '급강하 직후 지면 슬라이딩과 연계할 때 진가를 발휘하는 하이퍼 기동 기관단총.',
+            mod: '+ [기능 1] 급강하 및 착지 슬라이드 중 지향사격 탄퍼짐 완전 제거',
+            trade: '미세 페널티: 정조준(ADS) 배율 축소'
+          },
+          {
+            tier: 'Tier 3 · 마스터 기능 해금',
+            name: 'SMG-3 팬텀 아킴보',
+            desc: '필요에 따라 단일 영점 사격과 양손 아킴보 폭딜을 오가는 암살자 전용 마스터 병기.',
+            mod: '+ [기능 1] 슬라이드 무탄퍼짐 / + [기능 2] 단일 사격 ↔ 양손 아킴보 모드 즉시 분리 전환',
+            trade: '미세 페널티: 아킴보 모드 중 재장전 시간 +0.25초'
+          }
+        ]
+      }
+    ];
+
+    const wBar = document.getElementById('weaponClassBar');
+    const wCards = document.getElementById('weaponCards');
+
+    function selectWeaponTree(idx) {
+      document.querySelectorAll('.cls-pill').forEach((b, i) => b.classList.toggle('active', i === idx));
+      const tree = weaponTrees[idx];
+      wCards.innerHTML = tree.tiers.map((t, i) => `
+        <div class="w-card ${i === 2 ? 'tier3' : ''}">
+          <div class="w-tier">${t.tier}</div>
+          <div class="w-name">${t.name}</div>
+          <div class="w-ttk">${tree.ttk}</div>
+          <p style="font-size:13.5px; color:var(--text-secondary);">${t.desc}</p>
+          <div class="w-mod">${t.mod}</div>
+          <div class="w-tradeoff">⚖️ ${t.trade}</div>
+        </div>
+      `).join('');
+    }
+
+    weaponTrees.forEach((t, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'cls-pill' + (idx === 0 ? ' active' : '');
+      btn.textContent = t.cls;
+      btn.onclick = () => selectWeaponTree(idx);
+      wBar.appendChild(btn);
+    });
+    selectWeaponTree(0);
+
+    function showMatchup(text) {
+      document.getElementById('matchupReadout').innerHTML = `<strong>[상성 교전 분석]</strong> ${text}`;
+    }
+
+    // --- Interactive Combat Rules Canvas ---
+    const canvas = document.getElementById('arenaCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const floorY = 305;
+    let state = {
+      px: 145,
+      py: floorY,
+      pvy: 0,
+      mode: 'ground', // 'ascent', 'hover', 'dive', 'ground'
+      hp: 110,
+      shield: 0,
+      fuel: 100,
+      ammo: 18,
+      wallhackTimer: 0,
+      missile: null,
+      drops: [],
+      fx: []
+    };
+
+    const pillar = { x: 310, y: 170, w: 46, h: 135 };
+    const enemy = { x: 525, y: floorY, alive: true, respawnTimer: 0 };
+
+    function logMsg(html) {
+      document.getElementById('combatLog').innerHTML = `<strong>[전술 로그]</strong> ${html}`;
+    }
+
+    function simBurstJump() {
+      if (state.fuel < 45) {
+        logMsg('⚠️ 부스터 캐패시터 에너지가 부족합니다! 지상 착지 또는 탄창 코어 획득으로 충전하세요.');
+        return;
+      }
+      state.fuel -= 45;
+      state.pvy = -10.2;
+      state.mode = 'ascent';
+      spawnFx(state.px, state.py, '#00f0ff', 18);
+      logMsg('🚀 <strong>고출력 부스터 도약 (-45 Fuel):</strong> 단숨에 3층 고도(15m)로 치솟아 엄폐물 뒤 적을 내려다보는 사선을 확보합니다.');
+    }
+
+    function simHover() {
+      if (state.py >= floorY - 8) {
+        simBurstJump();
+        setTimeout(() => { state.mode = 'hover'; }, 250);
+      } else {
+        state.mode = 'hover';
+      }
+      logMsg('🪂 <strong>완속 호버링 하강 (2.5m/s):</strong> 초당 22 Fuel을 소모하며 공중에서 흔들림 없이 적 헤드라인을 정밀 조준합니다.');
+    }
+
+    function simDive() {
+      if (state.py >= floorY - 8) {
+        logMsg('ℹ️ 공중에 떠 있을 때 급강하를 사용할 수 있습니다. 먼저 부스터 도약을 실행해 보세요!');
+        return;
+      }
+      state.mode = 'dive';
+      state.px = 265; // Duck behind pillar relative to missile coming from right
+      logMsg('⚡ <strong>스로틀 컷 급강하 (22m/s, 연료 소모 0):</strong> 기둥(Breaker Pillar) 뒤로 곤두박질쳐 적 에임과 영구 유도 미사일을 벽에 유도 폭파시킵니다!');
+    }
+
+    function simFireHoming() {
+      state.missile = { x: 520, y: floorY - 35, vx: -3.2, vy: -1.5 };
+      logMsg('🚨 <strong>경고! 적 네메시스의 [영구 추적 치명타 유도탄] 발사됨!</strong> 죽기 전까지 끝까지 쫓아옵니다. 부스터 도약 후 <em>[스로틀 컷 급강하]</em>로 중앙 기둥에 미사일을 처박으세요!');
+    }
+
+    function simWallhack() {
+      state.wallhackTimer = 360; // ~6 seconds at 60fps
+      logMsg('📡 <strong>호크아이 [6초 벽 투시 스캔] 발동!</strong> 6초간 벽과 기둥 너머 적의 실시간 열상 실루엣이 드러납니다. (적에게도 SCANNED 경고가 표시되어 심리전 발생)');
+    }
+
+    function simKillAndLoot() {
+      if (state.ammo < 4) {
+        logMsg('⚠️ 탄약이 부족합니다!');
+      }
+      state.ammo = Math.max(0, state.ammo - 5);
+      enemy.alive = false;
+      enemy.respawnTimer = 150;
+      spawnFx(enemy.x, enemy.y - 24, '#ff3b5c', 22);
+
+      // Spawn Drops & Auto Harvest simulation
+      state.drops.push({ x: enemy.x - 16, y: floorY - 14, color: '#00e676', label: '+100 HP 포션', timer: 55 });
+      state.drops.push({ x: enemy.x + 18, y: floorY - 14, color: '#ffb800', label: '+탄창/+30 Fuel', timer: 55 });
+
+      setTimeout(() => {
+        const totalHeal = state.hp + 100;
+        if (totalHeal > 200) {
+          state.shield = Math.min(35, totalHeal - 200);
+          state.hp = 200;
+        } else {
+          state.hp = totalHeal;
+        }
+        state.ammo = Math.min(30, state.ammo + 15);
+        state.fuel = Math.min(100, state.fuel + 30);
+        spawnFx(state.px, state.py - 20, '#00e676', 18);
+        logMsg(`💊 <strong>코어 하베스트 완료!</strong> 나노 포션과 탄창을 흡수해 <strong>체력 ${state.hp} HP ${state.shield > 0 ? '(+오버실드 ' + state.shield + ')' : ''}</strong>, 탄창 리필 및 부스터 +30 즉시 냉각! 멈추지 않고 다음 교전으로 이어갑니다.`);
+      }, 650);
+    }
+
+    function spawnFx(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        state.fx.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 6,
+          vy: (Math.random() - 0.5) * 6,
+          life: 26,
+          color
+        });
+      }
+    }
+
+    function updateHUD() {
+      const shieldTxt = state.shield > 0 ? ` (+${Math.round(state.shield)} 실드)` : '';
+      document.getElementById('hpText').textContent = `${Math.round(state.hp)} / 200 HP${shieldTxt}`;
+      document.getElementById('hpBar').style.width = `${Math.min(100, (state.hp / 200) * 100)}%`;
+      document.getElementById('hpBar').style.background = state.shield > 0 ? '#00f0ff' : (state.hp <= 90 ? '#ff3b5c' : '#00e676');
+
+      document.getElementById('fuelText').textContent = `${Math.round(state.fuel)} / 100`;
+      document.getElementById('fuelBar').style.width = `${state.fuel}%`;
+
+      document.getElementById('ammoText').textContent = `${state.ammo} / 30`;
+      document.getElementById('ammoBar').style.width = `${(state.ammo / 30) * 100}%`;
+    }
+
+    function renderArena() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Elevation reference lines (3-Tier Rule)
+      const tiers = [
+        { y: 75, label: '3F Sky Perch (15m - 부스터 전용 고지대)' },
+        { y: 170, label: '2F Mid-Deck (7m - 중거리 교전 & 기둥 상단)' }
+      ];
+      ctx.font = '11px sans-serif';
+      tiers.forEach(t => {
+        ctx.strokeStyle = 'rgba(38, 53, 82, 0.45)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, t.y);
+        ctx.lineTo(canvas.width, t.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+        ctx.fillText(t.label, 14, t.y - 6);
+      });
+
+      // Floor
+      ctx.fillStyle = '#10192b';
+      ctx.fillRect(0, floorY, canvas.width, canvas.height - floorY);
+      ctx.strokeStyle = '#00f0ff';
+      ctx.beginPath();
+      ctx.moveTo(0, floorY);
+      ctx.lineTo(canvas.width, floorY);
+      ctx.stroke();
+
+      // High Perch Ledge on left
+      ctx.fillStyle = '#18263f';
+      ctx.fillRect(30, 105, 85, 10);
+      ctx.strokeStyle = '#00f0ff';
+      ctx.strokeRect(30, 105, 85, 10);
+
+      // Breaker Pillar (Cover)
+      ctx.fillStyle = '#1c2a45';
+      ctx.fillRect(pillar.x, pillar.y, pillar.w, pillar.h);
+      ctx.strokeStyle = '#3d5887';
+      ctx.strokeRect(pillar.x, pillar.y, pillar.w, pillar.h);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px sans-serif';
+      ctx.fillText('BREAKER', pillar.x + 1, pillar.y + 62);
+      ctx.fillText('PILLAR', pillar.x + 5, pillar.y + 75);
+
+      // Physics update
+      if (state.mode === 'ascent') {
+        state.pvy += 0.36;
+        if (state.pvy >= 0) state.mode = 'hover';
+      } else if (state.mode === 'hover') {
+        if (state.fuel > 0) {
+          state.fuel = Math.max(0, state.fuel - 0.36);
+          state.pvy = Math.min(state.pvy + 0.08, 0.9);
+          if (Math.random() < 0.6) spawnFx(state.px, state.py, '#ffb800', 1);
+        } else {
+          state.mode = 'dive';
+        }
+      } else if (state.mode === 'dive') {
+        state.pvy = Math.min(state.pvy + 0.75, 9.5);
+        spawnFx(state.px, state.py - 25, '#00f0ff', 1);
+      } else if (state.mode === 'ground') {
+        state.fuel = Math.min(100, state.fuel + 0.65);
+        if (state.px > 145) state.px -= 1.5; // Return smoothly to base position
+      }
+
+      // Natural HP cap at 100 rule
+      if (state.hp < 100) {
+        state.hp = Math.min(100, state.hp + 0.05);
+      }
+      if (state.shield > 0) {
+        state.shield = Math.max(0, state.shield - 0.03);
+      }
+
+      state.py += state.pvy;
+      if (state.py >= floorY) {
+        state.py = floorY;
+        state.pvy = 0;
+        state.mode = 'ground';
+      }
+
+      // Wallhack pulse ring
+      if (state.wallhackTimer > 0) {
+        state.wallhackTimer--;
+        ctx.strokeStyle = 'rgba(255, 184, 0, 0.45)';
+        ctx.beginPath();
+        ctx.arc(state.px, state.py - 22, 60 + ((360 - state.wallhackTimer) % 90) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Enemy rendering
+      if (!enemy.alive) {
+        enemy.respawnTimer--;
+        if (enemy.respawnTimer <= 0) enemy.alive = true;
+      } else {
+        const isScanned = state.wallhackTimer > 0;
+        ctx.fillStyle = isScanned ? 'rgba(255, 59, 92, 0.75)' : 'rgba(255, 59, 92, 0.28)';
+        ctx.strokeStyle = isScanned ? '#ffb800' : '#ff3b5c';
+        ctx.lineWidth = isScanned ? 2.5 : 1.2;
+        ctx.fillRect(enemy.x - 14, enemy.y - 46, 28, 46);
+        ctx.strokeRect(enemy.x - 14, enemy.y - 46, 28, 46);
+        ctx.lineWidth = 1;
+        ctx.fillStyle = isScanned ? '#ffb800' : '#ff3b5c';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(isScanned ? '[SCANNED! 6s]' : 'SYNAPSE ENEMY', enemy.x - 36, enemy.y - 54);
+      }
+
+      // Player rendering
+      ctx.fillStyle = state.shield > 0 ? '#00e676' : '#00f0ff';
+      ctx.fillRect(state.px - 13, state.py - 44, 26, 44);
+      ctx.fillStyle = '#070a12';
+      ctx.fillRect(state.px - 5, state.py - 38, 15, 8);
+      ctx.fillStyle = '#edf2f7';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(state.mode.toUpperCase(), state.px - 20, state.py - 52);
+
+      // Homing Missile Logic
+      if (state.missile) {
+        const m = state.missile;
+        const tx = state.px;
+        const ty = state.py - 24;
+        const angle = Math.atan2(ty - m.y, tx - m.x);
+        // Limited turning rate simulation
+        m.vx = m.vx * 0.92 + Math.cos(angle) * 0.42;
+        m.vy = m.vy * 0.92 + Math.sin(angle) * 0.42;
+        const speed = Math.hypot(m.vx, m.vy);
+        if (speed > 4.2) {
+          m.vx = (m.vx / speed) * 4.2;
+          m.vy = (m.vy / speed) * 4.2;
+        }
+        m.x += m.vx;
+        m.y += m.vy;
+        spawnFx(m.x, m.y, '#ff3b5c', 1);
+
+        ctx.fillStyle = '#ff3b5c';
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillText('치명타 유도탄 (110 DMG)', m.x - 45, m.y - 10);
+
+        // Check Pillar Collision (Counter-play!)
+        if (m.x >= pillar.x && m.x <= pillar.x + pillar.w && m.y >= pillar.y && m.y <= pillar.y + pillar.h) {
+          spawnFx(m.x, m.y, '#ffb800', 28);
+          state.missile = null;
+          logMsg('🔥 <strong>카운터 성공! [기둥 충돌 유도 폭파]</strong> 스로틀 컷 급강하로 선회 반경이 둔한 영구 유도탄을 브레이커 필러에 처박아 무피해로 파훼했습니다! (하이라이트 클립 달성)');
+        } else if (Math.hypot(m.x - tx, m.y - ty) < 18) {
+          // Hit player
+          spawnFx(m.x, m.y, '#ff3b5c', 26);
+          state.missile = null;
+          let dmg = 110;
+          if (state.shield > 0) {
+            const absorbed = Math.min(state.shield, dmg);
+            state.shield -= absorbed;
+            dmg -= absorbed;
+          }
+          state.hp = Math.max(15, state.hp - dmg); // Non-lethal critical hit showcase
+          logMsg('💥 <strong>영구 유도탄 치명타 피격! (-110 HP)</strong> 한 방 즉사는 아니지만 빈사 상태가 되어 위치가 노출되었습니다! 빨리 적을 처치해 나노 포션을 획득하세요!');
+        }
+      }
+
+      // Drops rendering
+      for (let i = state.drops.length - 1; i >= 0; i--) {
+        const d = state.drops[i];
+        d.timer--;
+        ctx.fillStyle = d.color;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText(d.label, d.x - 24, d.y - 12);
+        if (d.timer <= 0) state.drops.splice(i, 1);
+      }
+
+      // Particles
+      for (let i = state.fx.length - 1; i >= 0; i--) {
+        const p = state.fx[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+        ctx.globalAlpha = Math.max(0, p.life / 26);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, 3, 3);
+        ctx.globalAlpha = 1;
+        if (p.life <= 0) state.fx.splice(i, 1);
+      }
+
+      updateHUD();
+      requestAnimationFrame(renderArena);
+    }
+
+    renderArena();
+  </script>
+</body>
+</html>

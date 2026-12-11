@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>03. Product Specification Dashboard — PROTOCOL: ICARUS</title>
+  <style>
+    :root {
+      --bg: #080c14;
+      --panel: #101726;
+      --card: #172136;
+      --border: #273654;
+      --cyan: #00f0ff;
+      --amber: #ffb800;
+      --green: #00e676;
+      --purple: #b388ff;
+      --red: #ff3b5c;
+      --text: #e8eef7;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 85% 15%, rgba(0, 240, 255, 0.06), transparent 35%),
+        linear-gradient(rgba(39, 54, 84, 0.18) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(39, 54, 84, 0.18) 1px, transparent 1px);
+      background-size: 100% 100%, 38px 38px, 38px 38px;
+      color: var(--text);
+      font-family: 'Pretendard', 'Segoe UI', -apple-system, sans-serif;
+      line-height: 1.6;
+      padding-bottom: 80px;
+    }
+    .container { max-width: 1260px; margin: 0 auto; padding: 0 24px; }
+    header { padding: 48px 0 34px; border-bottom: 1px solid var(--border); }
+    .badges { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .badge {
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+      padding: 5px 12px; border-radius: 999px; border: 1px solid var(--cyan);
+      color: var(--cyan); background: rgba(0, 240, 255, 0.12);
+    }
+    .badge.amber { border-color: var(--amber); color: var(--amber); background: rgba(255, 184, 0, 0.12); }
+    .badge.purple { border-color: var(--purple); color: var(--purple); background: rgba(179, 136, 255, 0.12); }
+    h1 { font-size: clamp(28px, 4.5vw, 44px); font-weight: 900; margin-bottom: 10px; }
+    h1 span { color: var(--cyan); }
+    .subtitle { color: var(--muted); font-size: 16.5px; max-width: 920px; }
+
+    section { margin-top: 46px; }
+    .sec-tag { font-size: 12px; font-weight: 800; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.1em; }
+    h2 { font-size: 24px; font-weight: 800; margin-top: 4px; }
+    .sec-desc { font-size: 14.5px; color: var(--muted); margin-top: 4px; margin-bottom: 18px; }
+
+    .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 24px; box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+    }
+
+    /* Missing Product Value Cards */
+    .value-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 14px; }
+    .v-card {
+      background: var(--card); border: 1px solid var(--border); border-top: 3px solid var(--green);
+      border-radius: 10px; padding: 16px;
+    }
+    .v-card h3 { font-size: 15px; margin-bottom: 6px; }
+    .v-card p { font-size: 13px; color: var(--muted); }
+
+    /* Interactive Stage Filter & Backlog */
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+    .filter-btn {
+      padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .filter-btn.active { border-color: var(--cyan); background: rgba(0, 240, 255, 0.14); color: var(--cyan); }
+
+    .req-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+    .req-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .req-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .req-id { font-size: 12px; font-weight: 800; color: var(--cyan); font-family: monospace; }
+    .stage-pill { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 99px; }
+    .stage-pill.P0 { background: rgba(0, 230, 118, 0.16); color: var(--green); border: 1px solid var(--green); }
+    .stage-pill.P1 { background: rgba(0, 240, 255, 0.16); color: var(--cyan); border: 1px solid var(--cyan); }
+    .stage-pill.P2 { background: rgba(179, 136, 255, 0.16); color: var(--purple); border: 1px solid var(--purple); }
+    .req-card h4 { font-size: 16px; margin-bottom: 6px; }
+    .req-card p { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+    .ac-box {
+      background: rgba(8, 12, 20, 0.7); border-left: 3px solid var(--amber);
+      padding: 8px 10px; border-radius: 6px; font-size: 12px; color: var(--text);
+    }
+
+    /* Roadmap Timeline */
+    .roadmap-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    @media (max-width: 900px) { .roadmap-cols { grid-template-columns: 1fr; } }
+    .rm-col { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .rm-col.p0 { border-top: 4px solid var(--green); }
+    .rm-col.p1 { border-top: 4px solid var(--cyan); }
+    .rm-col.p2 { border-top: 4px solid var(--purple); }
+    .rm-col h3 { font-size: 18px; margin: 6px 0 10px; }
+    .rm-col ul { padding-left: 18px; font-size: 13.5px; color: var(--muted); }
+    .rm-col li { margin-bottom: 6px; }
+
+    /* Dependency Flow */
+    .dep-flow {
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .dep-layer {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+
+    /* Handoff */
+    .handoff {
+      margin-top: 50px; padding: 24px 28px; border-radius: 14px; border: 1px solid var(--cyan);
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.12), rgba(179, 136, 255, 0.1));
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+    }
+    .next-btn { background: var(--cyan); color: #061018; font-weight: 900; padding: 10px 18px; border-radius: 8px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge">03. Product Specification (PRD)</span>
+        <span class="badge amber">P0 Vertical Slice ➔ P1 Next Fest ➔ P2 Steam 1.0</span>
+        <span class="badge purple">Edu Reference + Commercial Strategy</span>
+      </div>
+      <h1>PROTOCOL: <span>ICARUS</span> — 제품 설계 대시보드</h1>
+      <p class="subtitle">
+        창작 비전을 훼손하지 않고 실제 완성 가능한 상용 게임으로 구축하기 위한 요구사항 명세서입니다.
+        프로덕트 매니저 검토를 통해 발굴된 <strong>5대 시장 경쟁력 보강 기능</strong>과 <strong>검증 가능한 완료 기준(AC)</strong>, 그리고 <strong>단계별 개발 스코프(P0/P1/P2)</strong>를 인터랙티브하게 탐색할 수 있습니다.
+      </p>
+    </header>
+
+    <!-- 1. Newly Discovered Product Value Features -->
+    <section>
+      <div class="sec-tag">01. Product Discovery &amp; Market Competitiveness</div>
+      <h2>PM 관점에서 추가 발굴한 'Steam 1위 필수 제품 시스템' 5선</h2>
+      <p class="sec-desc">단순히 게임 규칙만 구현해서는 Steam 상위권에 오를 수 없습니다. 유저 온보딩, 매치메이킹 안정성, 스트리밍 바이럴 및 공정성 신뢰를 완성하는 필수 제품 기능입니다.</p>
+      <div class="value-grid">
+        <div class="v-card">
+          <h3>🎯 1. 수직 기동 &amp; 유도탄 회피 훈련장</h3>
+          <p>고기동 FPS의 진입장벽 해소. 3분 만에 호버링 에임과 '기둥 급강하 유도탄 파훼'를 체득하는 즉시 진입형 사격장(P0 포함).</p>
+        </div>
+        <div class="v-card">
+          <h3>🤖 2. 시냅스 AI 봇 아레나 백필</h3>
+          <p>PvE의 '시냅스 집행단 AI'를 멀티 데스매치·팀전 봇으로 공용화. 오프라인 실습과 초기 동접 변동 리스크를 동시에 해결.</p>
+        </div>
+        <div class="v-card">
+          <h3>🎬 3. 3초 도파민 킬캠 &amp; 하이라이트</h3>
+          <p>급강하 유도탄 폭파 직후 중력건 역전 킬 같은 명장면을 리플레이로 재현해 Shorts/TikTok 자발적 바이럴을 유도.</p>
+        </div>
+        <div class="v-card">
+          <h3>⚖️ 4. 인게임 TTK 공정성 비교 그래프</h3>
+          <p>무기고에서 기본 총기(Tier 1)와 마스터 총기(Tier 3)의 동일 TTK와 추가 기능 모듈을 투명하게 비교 표시해 유저 신뢰 확보.</p>
+        </div>
+        <div class="v-card">
+          <h3>👁️ 5. 경쟁 가독성 &amp; 3D 경고 HUD</h3>
+          <p>영구 유도 미사일 접근 방향/거리 3D 링 인디케이터, 부스터 고도계, 색약 외곽선 옵션으로 0.1초 판단력 지원.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Phased Delivery Roadmap -->
+    <section>
+      <div class="sec-tag">02. Phased Development &amp; Validation Roadmap</div>
+      <h2>단계별 개발 및 검증 범위 (P0 ➔ P1 ➔ P2)</h2>
+      <p class="sec-desc">학습 프로젝트의 단계별 실습 목표와 Steam 상업 출시 파이프라인이 정확히 일치하도록 3단계 게이트로 설계했습니다.</p>
+      <div class="roadmap-cols">
+        <div class="rm-col p0">
+          <span class="stage-pill P0">Stage 1 · P0 (Core Vertical Slice)</span>
+          <h3>30초 도파민 실증 &amp; 표준 학습 키트</h3>
+          <ul>
+            <li><strong>이카루스 부스터 컨트롤러</strong> (15m 도약, 호버링 2.5m/s, 급강하 22m/s, 에너지 100)</li>
+            <li><strong>핵심 특수 병기 상성</strong> (6초 벽 투시, 중력건 대공 슬램, 영구 유도 치명타탄 필수 작동)</li>
+            <li><strong>코어 하베스트 루프</strong> (200 HP / 자연회복 100 상한 + 킬 드랍 나노 포션 &amp; 탄창)</li>
+            <li><strong>3단 고도 표준 맵 1종</strong> (브레이커 필러 포함) + 수직 기동 사격장</li>
+            <li><strong>로컬 AI 봇 매치</strong> (오토마타 &amp; 시냅스 AI 상대 데스매치/웨이브 즉시 플레이)</li>
+          </ul>
+        </div>
+        <div class="rm-col p1">
+          <span class="stage-pill P1">Stage 2 · P1 (Steam Next Fest Demo)</span>
+          <h3>5각 상성 완성 &amp; 온라인 멀티플레이</h3>
+          <ul>
+            <li><strong>5대 클래스 전원 &amp; Tier 1~2 총기 기능 진화</strong> (TTK ±5% 자동 검증)</li>
+            <li><strong>온라인 PvP/PvE 넷코드</strong> (8인 개인전 FFA, 4v4 팀 배틀, 4인 코옵 미션 1종)</li>
+            <li><strong>빈자리 시냅스 AI 봇 자동 투입</strong> 및 경기 중 카운터 클래스 변경</li>
+            <li><strong>하드 SF 아트·3D 사운드 패스</strong> (부스터 스로틀 사운드 구분 완성)</li>
+            <li><strong>킬캠 및 하이라이트 리플레이</strong> 기초 시스템</li>
+          </ul>
+        </div>
+        <div class="rm-col p2">
+          <span class="stage-pill P2">Stage 3 · P2 (Steam Early Access &amp; 1.0)</span>
+          <h3>스토리 3막 캠페인 &amp; 글로벌 탑셀러 패키지</h3>
+          <ul>
+            <li><strong>스토리 캠페인 Act 1~3 (9챕터)</strong> — 슬럼가부터 성층권 아키텍트 코어 수직 돌파</li>
+            <li><strong>Tier 3 마스터 총기 모듈 전원 해금</strong> &amp; 순수 치장용 외골격 스킨</li>
+            <li><strong>수직 아레나 &amp; 코옵 레이드 맵 6종+</strong> 확장</li>
+            <li><strong>경쟁전 랭크 매치메이킹</strong>, Steam 업적·클라우드·리더보드 연동</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Interactive Feature Backlog & Acceptance Criteria -->
+    <section>
+      <div class="sec-tag">03. Feature Requirements &amp; Acceptance Criteria</div>
+      <h2>인터랙티브 요구사항 명세 및 완료 기준 (AC) 탐색기</h2>
+      <p class="sec-desc">단계별 필터를 클릭하여 각 기능이 어떤 가치를 제공하며 무엇이 충족되어야 '완료(Done)'로 인정되는지 확인하세요.</p>
+      <div class="panel">
+        <div class="filter-bar">
+          <button class="filter-btn active" onclick="filterReqs('ALL', this)">전체 요구사항 (12)</button>
+          <button class="filter-btn" onclick="filterReqs('P0', this)">🟢 P0: 핵심 버티컬 슬라이스 (7)</button>
+          <button class="filter-btn" onclick="filterReqs('P1', this)">🔵 P1: 멀티플레이 &amp; 데모 (3)</button>
+          <button class="filter-btn" onclick="filterReqs('P2', this)">🟣 P2: 캠페인 &amp; 1.0 확장 (2)</button>
+        </div>
+        <div class="req-grid" id="reqGrid"></div>
+      </div>
+    </section>
+
+    <!-- 4. Dependency Architecture & Architect Handoff -->
+    <section>
+      <div class="sec-tag">04. Dependency Order &amp; Technical Requirements</div>
+      <h2>구현 의존성 계층 및 기술 아키텍트 전달 요구사항</h2>
+      <p class="sec-desc">하위 계층이 검증된 후 상위 계층을 쌓아 올리는 무결점 엔지니어링 순서입니다.</p>
+      <div class="dep-flow">
+        <div class="dep-layer">
+          <div><strong>Layer 0 · 물리 &amp; 기동 코어</strong> — 부스터 도약(15m), 가변 중력 하강(2.5 vs 22m/s), 슬라이드 상태 머신</div>
+          <span class="stage-pill P0">선행 필수 (Foundation)</span>
+        </div>
+        <div class="dep-layer">
+          <div><strong>Layer 1 · 사격 &amp; 코어 하베스트 루프</strong> — 주무기 탄도, 100 HP 자연회복 상한, 킬 드랍(포션·탄창) + 3단 고도 맵</div>
+          <span class="stage-pill P0">30초 재미 검증층</span>
+        </div>
+        <div class="dep-layer">
+          <div><strong>Layer 2 · 5클래스 특수 병기 &amp; 카운터 물리</strong> — 벽 투시 쉐이더, 중력건 슬램, 영구 유도 치명타탄(선회각 제한+기둥 충돌), A.D.S 요격</div>
+          <span class="stage-pill P0">차별화 핵심층</span>
+        </div>
+        <div class="dep-layer">
+          <div><strong>Layer 3 · 수직 AI 에이전트 &amp; 멀티플레이 넷코드</strong> — 3D 점프 내비게이션 시냅스 AI + 고속 급강하 위치 동기화</div>
+          <span class="stage-pill P1">기술 아키텍처 검증 집중 대상</span>
+        </div>
+        <div class="dep-layer">
+          <div><strong>Layer 4 · 수평적 무기 진화 메타 &amp; 3막 캠페인</strong> — 데이터 기반 무기 모듈(TTK ±5% 검증기), 스토리 연출, Steam SDK</div>
+          <span class="stage-pill P2">콘텐츠 확장층</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="handoff">
+      <div>
+        <h3 style="font-size:18px;">✅ 03. Product Manager 단계 완료 — Game Architect 인계됨</h3>
+        <p style="font-size:13.5px; color:var(--muted);">
+          확정된 제품 요구사항과 기술 검증 과제(넷코드, 3D 수직 AI, 쉐이더, AI 협업 친화성)가 <code>output/03_product_spec.md</code>에 기록되었습니다.
+        </p>
+      </div>
+      <div class="next-btn">Next: @04_Game_Architect.md</div>
+    </div>
+  </div>
+
+  <script>
+    const reqs = [
+      {
+        id: 'REQ-MOV-01', stage: 'P0', title: '이카루스 부스터 도약 & 가변 하강 제어',
+        desc: 'Space 단일 키로 도약(15m, -45 Fuel), 완속 호버링(2.5m/s), 급속 다이브(22m/s, 연료 소모 0 & 즉시 냉각) 전환.',
+        ac: 'AC: 점프대 없이 지상→15m 옥상 100% 진입 가능 및 호버링↔급강하 전환 지연 16ms 이하.'
+      },
+      {
+        id: 'REQ-CMB-01', stage: 'P0', title: '클래스별 전용 주무기 탄도 & 사격 피드백',
+        desc: 'DMR, 샷건, AR, LMG, SMG 5계통 주무기의 반동, 탄퍼짐, 히트마커 및 헤드샷 배율 시스템.',
+        ac: 'AC: 200 HP 표적 상대 설계된 기준 TTK(0.68s~0.80s) 오차 ±0.03초 이내 달성.'
+      },
+      {
+        id: 'REQ-SIG-01', stage: 'P0', title: '[호크아이] 6초 벽 투시 펄스 & 피격 경고',
+        desc: '반경 55m 벽 너머 적 실루엣 6초간 오클루전 무시 렌더링 및 피격자 화면 [SCANNED] 경고 표시.',
+        ac: 'AC: 엄폐물 뒤 적 100% 식별 가능 및 스펙터 광학 은신 상태를 강제 노출할 것.'
+      },
+      {
+        id: 'REQ-SIG-02', stage: 'P0', title: '[그래비티] 중력건 대공 슬램 & 물리 사출',
+        desc: '체공 적을 지면으로 강제 추락(35 피해 + 0.4s 부스터 잠금)시키거나 물리 오브젝트 견인 발사.',
+        ac: 'AC: 강제 추락 중에도 피격자의 총기 조준·사격 조작권이 유지되어 불쾌한 하드 CC를 방지할 것.'
+      },
+      {
+        id: 'REQ-SIG-03', stage: 'P0', title: '[네메시스] 영구 추적 치명타 유도탄 & 기둥 파훼',
+        desc: '사망 또는 지형 충돌 전까지 무한 추적하는 110 데미지 유도탄. 제한된 선회 반경 물리 적용.',
+        ac: 'AC: 풀피(200 HP) 즉사 방지 보장 및 브레이커 필러 뒤 급강하 시 기둥에 충돌 폭발할 것.'
+      },
+      {
+        id: 'REQ-ECO-01', stage: 'P0', title: '코어 하베스트 (킬 드랍 포션 & 탄창 경제)',
+        desc: '자연 회복 100 HP 상한 제한. 적 처치 시 +100 HP 포션(초과 시 +35 실드) 및 탄창(+30 부스터 에너지) 사출.',
+        ac: 'AC: 반경 2.2m 접근 시 자석 회수되어 빈사 상태에서 즉시 연속 교전 전환 가능할 것.'
+      },
+      {
+        id: 'REQ-MAP-01', stage: 'P0', title: '3단 고도 아레나 맵 & 로컬 AI 봇 매치 + 훈련장',
+        desc: '0m/7m/15m 수직 구조와 브레이커 필러가 적용된 표준 전장, 오프라인 AI 봇 데스매치 및 기동 훈련장.',
+        ac: 'AC: 네트워크 연결 없이 단독 실행 즉시 봇 상대 풀템포 수직 교전 및 유도탄 회피 훈련 가능.'
+      },
+      {
+        id: 'REQ-SIG-04/05', stage: 'P1', title: '[이지스] A.D.S 유도탄 요격 & [스펙터] 광학 미채',
+        desc: '반경 10m 내 영구 유도탄 레이저 자동 격추(이지스) 및 4초 광학 위장+공중 벡터 대시(스펙터).',
+        ac: 'AC: 5대 클래스 6:4 소프트 상성 고리 전원 완성 및 팀전 카운터 픽 작동.'
+      },
+      {
+        id: 'REQ-CMB-02', stage: 'P1', title: '데이터 기반 Tier 1~3 총기 기능 진화 & TTK 검증기',
+        desc: '무기 해금 시 호버링 자이로, 급강하 탄착 응축 등 기능이 추가되며 인게임 TTK 비교 그래프 제공.',
+        ac: 'AC: 자동 밸런스 테스트에서 Tier 1과 Tier 3 간 기본 TTK 편차 ±5% 이내 강제 검증.'
+      },
+      {
+        id: 'REQ-MOD-01/02', stage: 'P1', title: '온라인 멀티플레이 (FFA / 4v4 팀전 / 4인 코옵)',
+        desc: '고속 수직 기동 동기화 넷코드, 경기 중 클래스 카운터 교체, 빈자리 시냅스 AI 봇 자동 투입.',
+        ac: 'AC: 핑 80ms 이하 환경에서 급강하 및 유도탄 충돌 판정 불일치 현상 최소화.'
+      },
+      {
+        id: 'REQ-MOD-03', stage: 'P2', title: '스토리 캠페인 3막 (오토마타 & 시냅스 보스전)',
+        desc: '2089년 그리드 시티 슬럼가에서 성층권 아키텍트 중앙 코어까지 수직 돌파하는 싱글 캠페인.',
+        ac: 'AC: 오토마타 병종 및 5클래스 시냅스 보스 분대 인카운터 완비.'
+      },
+      {
+        id: 'REQ-PLT-01', stage: 'P2', title: 'Steam 상용 플랫폼 통합 & 하이라이트 리플레이',
+        desc: '랭크 매치메이킹, 경기 하이라이트 클립 뷰어, Steam 업적·리더보드·클라우드 세이브.',
+        ac: 'AC: Steam 출시 체크리스트 및 120 FPS 최적화 목표 달성.'
+      }
+    ];
+
+    function filterReqs(stage, btn) {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const filtered = stage === 'ALL' ? reqs : reqs.filter(r => r.stage === stage);
+      document.getElementById('reqGrid').innerHTML = filtered.map(r => `
+        <div class="req-card">
+          <div>
+            <div class="req-top">
+              <span class="req-id">${r.id}</span>
+              <span class="stage-pill ${r.stage}">${r.stage}</span>
+            </div>
+            <h4>${r.title}</h4>
+            <p>${r.desc}</p>
+          </div>
+          <div class="ac-box">✅ ${r.ac}</div>
+        </div>
+      `).join('');
+    }
+    filterReqs('ALL', document.querySelector('.filter-btn'));
+  </script>
+</body>
+</html>

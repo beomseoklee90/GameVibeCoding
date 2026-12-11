@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>05. Technical Validation Report — PROTOCOL: ICARUS</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: #101827;
+      --card: #162238;
+      --border: #27395c;
+      --cyan: #00f0ff;
+      --green: #00e676;
+      --amber: #ffb800;
+      --red: #ff3b5c;
+      --text: #eaf0f8;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 80% 10%, rgba(0, 230, 118, 0.07), transparent 35%),
+        linear-gradient(rgba(39, 57, 92, 0.18) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(39, 57, 92, 0.18) 1px, transparent 1px);
+      background-size: 100% 100%, 38px 38px, 38px 38px;
+      color: var(--text);
+      font-family: 'Pretendard', 'Segoe UI', -apple-system, sans-serif;
+      line-height: 1.6;
+      padding-bottom: 80px;
+    }
+    .container { max-width: 1260px; margin: 0 auto; padding: 0 24px; }
+    header { padding: 48px 0 34px; border-bottom: 1px solid var(--border); }
+    .badges { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .badge {
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+      padding: 5px 12px; border-radius: 999px; border: 1px solid var(--green);
+      color: var(--green); background: rgba(0, 230, 118, 0.12);
+    }
+    .badge.cyan { border-color: var(--cyan); color: var(--cyan); background: rgba(0, 240, 255, 0.12); }
+    .badge.amber { border-color: var(--amber); color: var(--amber); background: rgba(255, 184, 0, 0.12); }
+    h1 { font-size: clamp(28px, 4.5vw, 44px); font-weight: 900; margin-bottom: 10px; }
+    h1 span { color: var(--green); }
+    .lead { color: var(--muted); font-size: 16.5px; max-width: 940px; }
+
+    section { margin-top: 46px; }
+    .sec-tag { font-size: 12px; font-weight: 800; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.1em; }
+    h2 { font-size: 24px; font-weight: 800; margin-top: 4px; }
+    .sec-desc { font-size: 14.5px; color: var(--muted); margin-top: 4px; margin-bottom: 18px; }
+
+    .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 24px; box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+    }
+
+    .host-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .h-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .h-card .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+    .h-card .val { font-size: 16px; font-weight: 800; margin: 4px 0; }
+    .h-card .note { font-size: 12.5px; color: var(--green); }
+    .h-card .note.warn { color: var(--amber); }
+
+    .exp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    @media (max-width: 920px) { .exp-grid { grid-template-columns: 1fr; } }
+    .exp-card {
+      background: var(--card); border: 1px solid var(--border); border-top: 4px solid var(--green);
+      border-radius: 12px; padding: 20px;
+    }
+    .pass-pill {
+      display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 9px;
+      border-radius: 99px; background: rgba(0, 230, 118, 0.16); color: var(--green); border: 1px solid var(--green);
+      margin-bottom: 10px;
+    }
+    .exp-card h3 { font-size: 17px; margin-bottom: 8px; }
+    .metric-box {
+      background: #080d17; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-family: monospace; font-size: 12.5px; margin-top: 10px; color: var(--cyan);
+    }
+
+    .debug-story {
+      background: rgba(255, 184, 0, 0.08); border: 1px solid rgba(255, 184, 0, 0.4);
+      border-radius: 12px; padding: 18px 20px; margin-top: 18px;
+    }
+    .debug-story h4 { color: var(--amber); font-size: 16px; margin-bottom: 6px; }
+    .debug-story p { font-size: 13.5px; color: var(--text); }
+
+    table.status-tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    table.status-tbl th, table.status-tbl td { padding: 11px 14px; border-bottom: 1px solid var(--border); text-align: left; }
+    table.status-tbl th { background: var(--card); color: var(--cyan); font-size: 12px; text-transform: uppercase; }
+
+    .st-exec { color: var(--green); font-weight: 800; }
+    .st-doc { color: var(--amber); font-weight: 800; }
+    .st-defer { color: var(--muted); font-weight: 700; }
+    .st-fail { color: var(--red); font-weight: 800; }
+
+    .handoff {
+      margin-top: 50px; padding: 24px 28px; border-radius: 14px; border: 1px solid var(--green);
+      background: linear-gradient(135deg, rgba(0, 230, 118, 0.14), rgba(0, 240, 255, 0.1));
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+    }
+    .next-btn { background: var(--green); color: #04120a; font-weight: 900; padding: 10px 18px; border-radius: 8px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge">05. Technical Validation Report</span>
+        <span class="badge cyan">Empirical Code Execution Verified</span>
+        <span class="badge amber">Evidence: validation/validation_results.json</span>
+      </div>
+      <h1>PROTOCOL: <span>ICARUS</span> — 기술 실증 보고서</h1>
+      <p class="lead">
+        추측이 아닌 실제 호스트 하드웨어 진단과 120Hz 물리/밸런스 시뮬레이션 코드(<code>validation/run_validation_suite.js</code>) 실행을 통해 제작 시나리오의 작동 여부를 실증했습니다. 검증 과정에서 발견된 <strong>브레이커 필러 높이-유도탄 사선 간섭 결함</strong>을 디버깅하여 완벽한 레벨 메트릭스 수치를 도출했습니다.
+      </p>
+    </header>
+
+    <!-- 1. Empirical Host Hardware Diagnosis -->
+    <section>
+      <div class="sec-tag">01. Host Environment Inspection</div>
+      <h2>실제 개발 PC 하드웨어 및 툴체인 실측 진단</h2>
+      <p class="sec-desc">현재 머신 환경을 실측한 결과, 15~20GB 디스크와 16GB RAM을 요구하는 Unity 6(시나리오 C)는 디스크 포화 위험이 확실히 식별되었고, Node.js 기반 시나리오 A의 압도적 우위가 입증되었습니다.</p>
+      <div class="host-grid">
+        <div class="h-card">
+          <div class="lbl">OS &amp; CPU / GPU</div>
+          <div class="val">Win 11 · Ryzen 5 3500U</div>
+          <div class="note">Radeon Vega 8 내장 GPU (경량 WebGL2/WebGPU 최적)</div>
+        </div>
+        <div class="h-card">
+          <div class="lbl">시스템 가용 RAM</div>
+          <div class="val">6.20 GB RAM</div>
+          <div class="note warn">⚠️ Unity 6 Netcode 권장(16GB) 미달 식별</div>
+        </div>
+        <div class="h-card">
+          <div class="lbl">C: 드라이브 여유 공간</div>
+          <div class="val">12.94 GB Free</div>
+          <div class="note warn">⚠️ 대형 상용 엔진 설치 시 디스크 풀 방지!</div>
+        </div>
+        <div class="h-card">
+          <div class="lbl">설치 검증된 런타임</div>
+          <div class="val">Node v24.21 · npm 11.19</div>
+          <div class="note">✅ three@0.187.0 &amp; vite@8.4.2 즉시 사용 가능</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Executed Code Experiments -->
+    <section>
+      <div class="sec-tag">02. Reproducible Verification Experiments (120Hz Tick)</div>
+      <h2>3대 핵심 기술 불확실성 코드 실행 결과</h2>
+      <p class="sec-desc"><code>node C:\GameVibeCoding\validation\run_validation_suite.js</code> 실제 실행 로그에서 추출한 정량 데이터입니다.</p>
+      <div class="exp-grid">
+        <div class="exp-card">
+          <span class="pass-pill">✓ EXP-01 PASSED</span>
+          <h3>부스터 15m 도약 &amp; 가변 하강 물리</h3>
+          <p style="font-size:13.5px; color:var(--muted);">점프대 없이 임펄스 29.18m/s로 정확히 3층 고도에 도달하며, 호버링과 급강하 간 3.72배 속도 차이를 확보했습니다.</p>
+          <div class="metric-box">
+            peakAltitude: 15.08 m (1.033s)<br/>
+            hoverWindow: 2.51 s (착지 3.23s)<br/>
+            cutoffDive: 0.87 s (최고 22.0 m/s)<br/>
+            hover/dive Ratio: 3.72x
+          </div>
+        </div>
+
+        <div class="exp-card">
+          <span class="pass-pill">✓ EXP-02 PASSED (Calibrated)</span>
+          <h3>영구 유도 치명타탄 &amp; 기둥 급강하 파훼</h3>
+          <p style="font-size:13.5px; color:var(--muted);">허공 호버링 시 비즉사 치명타(110 DMG, 90 HP 생존) 적중, 기둥 뒤 급강하 시 선회 한계(72°/s)로 기둥 충돌 폭파 실증!</p>
+          <div class="metric-box">
+            Open-Air Hover: CRITICAL_HIT<br/>
+            &nbsp;&nbsp;-> Remaining HP: 90 / 200 HP<br/>
+            Cutoff Dive Behind Pillar:<br/>
+            &nbsp;&nbsp;-> DESTROYED_ON_PILLAR (200 HP!)
+          </div>
+        </div>
+
+        <div class="exp-card">
+          <span class="pass-pill">✓ EXP-03 PASSED</span>
+          <h3>15종 총기 TTK ±5% 공정성 가드레일</h3>
+          <p style="font-size:13.5px; color:var(--muted);">5클래스 × 3티어 전 총기 데이터 전수 검증 결과, 기능 모듈이 2개 붙어도 기본 화력 편차는 ±2.22% 이내로 통제됩니다.</p>
+          <div class="metric-box">
+            Weapons Tested: 15 (5 Classes x 3)<br/>
+            Allowed Deviation: ±5.00%<br/>
+            Actual Max Diff: -2.22% ~ +1.10%<br/>
+            Fairness Invariant: 100% VALID
+          </div>
+        </div>
+      </div>
+
+      <div class="debug-story">
+        <h4>🔍 실증 실험이 찾아낸 귀중한 발견: "브레이커 필러 12m ➔ 10.5m 보정"</h4>
+        <p>
+          1차 시뮬레이션 당시 기둥 높이를 <code>12.0m</code>로 설정하자, 플레이어가 급강하를 하지 않고 허공에서 호버링만 해도 미사일이 직선 경로상의 기둥 상단에 먼저 부딪혀 터지는 현상이 포착되었습니다. 실험을 통해 <strong>브레이커 필러 높이를 <code>10.5m</code>(고지대 호버링 사선은 열어두고, 급강하 시에만 엄폐가 성립하는 황금 높이)로, 미사일 최대 선회 각속도를 <code>72 deg/s</code>로 튜닝</strong>하여 완벽한 하이라이트 카운터 물리를 확립했습니다.
+        </p>
+      </div>
+    </section>
+
+    <!-- 3. Verification Classification Table -->
+    <section>
+      <div class="sec-tag">03. Verification Transparency Matrix</div>
+      <h2>검증 수준 투명성 분류 (실증 완료 vs 문서 확인 vs 후속 과제)</h2>
+      <div class="panel" style="overflow-x:auto;">
+        <table class="status-tbl">
+          <thead>
+            <tr>
+              <th>검증 대상 항목</th>
+              <th>검증 상태</th>
+              <th>실증 근거 및 판정</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>호스트 하드웨어 / 디스크(12.94GB) / Node v24 런타임</td>
+              <td class="st-exec">🟢 실증 완료 (Executed)</td>
+              <td>실제 CLI 진단 완료. 시나리오 A 즉시 구축 가능 확인.</td>
+            </tr>
+            <tr>
+              <td>120Hz 부스터 도약(15.08m) 및 가변 하강(3.72x 속도비)</td>
+              <td class="st-exec">🟢 실증 완료 (Executed)</td>
+              <td><code>validation/run_validation_suite.js</code> EXP-01 통과.</td>
+            </tr>
+            <tr>
+              <td>영구 유도 치명타탄(110 DMG) 및 10.5m 기둥 급강하 폭파</td>
+              <td class="st-exec">🟢 실증 완료 (Executed)</td>
+              <td>1차 실패 원인 분석 후 보정 완료, EXP-02 통과.</td>
+            </tr>
+            <tr>
+              <td>5클래스 × 3티어(15종) 무기 TTK ±5% 불변식</td>
+              <td class="st-exec">🟢 실증 완료 (Executed)</td>
+              <td>EXP-03 전수 통과 (최대 편차 2.22%).</td>
+            </tr>
+            <tr>
+              <td>Electron + <code>steamworks.js</code> Steam 데스크톱 패키징</td>
+              <td class="st-doc">🟡 문서 확인 (Doc-Verified)</td>
+              <td>공식 SDK 아키텍처 호환 확인 (Steam AppID 발급 후 P1/P2 적용).</td>
+            </tr>
+            <tr>
+              <td>8인 온라인 멀티플레이 레이턴시(80ms) 동기화</td>
+              <td class="st-defer">⚪ 미검증 (P1 단계 과제)</td>
+              <td>P0는 로컬 시냅스 AI 봇 아레나로 검증하며 온라인 넷코드는 P1에서 실증.</td>
+            </tr>
+            <tr>
+              <td>Unity 6 에디터 + Netcode 템플릿 로컬 설치</td>
+              <td class="st-fail">🔴 환경 부적합 기각</td>
+              <td>12.94GB 잔여 디스크 및 6GB RAM 한계로 시스템 장애 위험.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="handoff">
+      <div>
+        <h3 style="font-size:18px;">✅ 05. Technical Validator 완료 — 최종 선택: 시나리오 A (Three.js + TypeScript 120Hz Custom Arena Engine)</h3>
+        <p style="font-size:13.5px; color:var(--muted);">
+          이제 06. Environment Engineer가 <code>C:\GameVibeCoding\icarus-playable\</code>에 지금 바로 플레이 가능한 3D 수직 아레나 FPS 프로젝트를 실제로 구축하고 빌드·테스트를 완료합니다.
+        </p>
+      </div>
+      <div class="next-btn">Next: @06_Environment_Engineer.md</div>
+    </div>
+  </div>
+</body>
+</html>

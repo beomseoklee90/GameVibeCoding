@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>06. Environment & Playable P0 Guide — PROTOCOL: ICARUS</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: #101827;
+      --card: #162238;
+      --border: #283a5e;
+      --cyan: #00f0ff;
+      --green: #00e676;
+      --amber: #ffb800;
+      --purple: #b388ff;
+      --text: #eaf0f8;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(0, 230, 118, 0.07), transparent 35%),
+        radial-gradient(circle at 85% 80%, rgba(0, 240, 255, 0.07), transparent 35%),
+        linear-gradient(rgba(40, 58, 94, 0.18) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(40, 58, 94, 0.18) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 38px 38px, 38px 38px;
+      color: var(--text);
+      font-family: 'Pretendard', 'Segoe UI', -apple-system, sans-serif;
+      line-height: 1.6;
+      padding-bottom: 80px;
+    }
+    .container { max-width: 1260px; margin: 0 auto; padding: 0 24px; }
+    header { padding: 48px 0 34px; border-bottom: 1px solid var(--border); }
+    .badges { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .badge {
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+      padding: 5px 12px; border-radius: 999px; border: 1px solid var(--green);
+      color: var(--green); background: rgba(0, 230, 118, 0.12);
+    }
+    .badge.cyan { border-color: var(--cyan); color: var(--cyan); background: rgba(0, 240, 255, 0.12); }
+    .badge.amber { border-color: var(--amber); color: var(--amber); background: rgba(255, 184, 0, 0.12); }
+    h1 { font-size: clamp(28px, 4.5vw, 46px); font-weight: 900; margin-bottom: 10px; }
+    h1 span { color: var(--cyan); }
+    .lead { color: var(--muted); font-size: 16.5px; max-width: 940px; }
+
+    section { margin-top: 46px; }
+    .sec-tag { font-size: 12px; font-weight: 800; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.1em; }
+    h2 { font-size: 24px; font-weight: 800; margin-top: 4px; }
+    .sec-desc { font-size: 14.5px; color: var(--muted); margin-top: 4px; margin-bottom: 18px; }
+
+    .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 24px; box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+    }
+
+    .cmd-box {
+      background: #060911; border: 1px solid var(--cyan); border-radius: 10px;
+      padding: 16px 20px; font-family: Consolas, monospace; font-size: 14px;
+      color: var(--green); display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 14px;
+    }
+    .copy-btn {
+      background: rgba(0, 240, 255, 0.16); border: 1px solid var(--cyan); color: var(--cyan);
+      padding: 7px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .tree-box {
+      background: #070b14; border: 1px solid var(--border); border-radius: 10px;
+      padding: 18px; font-family: Consolas, monospace; font-size: 13px; color: var(--text);
+      white-space: pre-wrap;
+    }
+
+    .check-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .check-list li {
+      background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--green);
+      border-radius: 8px; padding: 12px 14px; font-size: 13.5px;
+    }
+
+    .prompt-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    @media (max-width: 900px) { .prompt-cards { grid-template-columns: 1fr; } }
+    .p-card {
+      background: var(--card); border: 1px solid var(--border); border-top: 3px solid var(--purple);
+      border-radius: 12px; padding: 18px;
+    }
+    .p-card h3 { font-size: 16px; margin-bottom: 8px; color: var(--cyan); }
+    .p-card code {
+      display: block; background: #070b14; padding: 10px; border-radius: 8px;
+      font-size: 12.5px; color: var(--amber); margin-top: 10px; line-height: 1.5;
+    }
+
+    .complete-banner {
+      margin-top: 50px; padding: 28px; border-radius: 16px; border: 2px solid var(--green);
+      background: linear-gradient(135deg, rgba(0, 230, 118, 0.16), rgba(0, 240, 255, 0.12));
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge">06. Environment Setup Complete</span>
+        <span class="badge cyan">Playable 3D FPS Built &amp; Verified</span>
+        <span class="badge amber">tsc 0 Errors · Vite Build Passed · Gzip 129.9 kB</span>
+      </div>
+      <h1>PROTOCOL: <span>ICARUS</span> — 개발 환경 &amp; 플레이 가이드</h1>
+      <p class="lead">
+        01~05 단계의 모든 기획과 실증 수치가 반영된 실제 3D FPS 게임 프로젝트가 <code>C:\GameVibeCoding\icarus-playable\</code>에 구축되었습니다. 학생들과 즉시 플레이하고 AI 에이전트에게 다음 기능 개발을 지시할 수 있는 완성된 바이브 코딩 워크스페이스입니다.
+      </p>
+    </header>
+
+    <!-- 1. Instant Launch Guide -->
+    <section>
+      <div class="sec-tag">01. Quick Start Launch</div>
+      <h2>지금 바로 3D 아레나 실행하기 (복사해서 터미널에 붙여넣기)</h2>
+      <p class="sec-desc">의존성 설치와 프로덕션 빌드 검증이 이미 모두 완료되어 있습니다. 아래 명령어로 즉시 플레이하세요.</p>
+      <div class="panel">
+        <div class="cmd-box">
+          <span id="launchCmd">cd C:\GameVibeCoding\icarus-playable; npm run dev</span>
+          <button class="copy-btn" onclick="copyText('launchCmd', this)">명령어 복사</button>
+        </div>
+        <div class="cmd-box" style="border-color:var(--amber); color:var(--amber); margin-bottom:0;">
+          <span id="testCmd">cd C:\GameVibeCoding\icarus-playable; npm test; npm run build</span>
+          <button class="copy-btn" onclick="copyText('testCmd', this)">자동 검증 &amp; 빌드 명령 복사</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Project Architecture & Verified Pipeline -->
+    <section>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="sec-tag">02. Workspace Structure</div>
+          <h2 style="font-size:21px; margin:4px 0 12px;">구축된 게임 &amp; SSOT 프로젝트 트리</h2>
+          <div class="tree-box">C:\GameVibeCoding\
+├── output\                 (01~06 기획·검증 SSOT 문서 &amp; 보드)
+├── validation\             (120Hz 물리 &amp; TTK ±5% 실증 스위트)
+└── icarus-playable\        (★ 실제 3D FPS 게임 코드베이스)
+    ├── AGENTS.md           (AI 에이전트 협업 규칙 &amp; 불변식)
+    ├── package.json        (dev / test / build 자동화)
+    ├── index.html          (3D 캔버스 &amp; 전술 HUD)
+    ├── dist\               (검증 완료된 프로덕션 번들)
+    └── src\
+        ├── main.ts         (5클래스 특수병기 · AI봇 · 킬드랍)
+        ├── data\weapons.ts (15종 수평적 무기 진화 데이터)
+        ├── physics\BoosterPhysics.ts (15m 도약·가변 하강)
+        ├── arena\SkygridArena.ts     (3단 고도 &amp; 10.5m 기둥)
+        └── audio\SynthAudio.ts       (절차적 사운드 합성기)</div>
+        </div>
+
+        <div class="panel">
+          <div class="sec-tag">03. Executed Verification Status</div>
+          <h2 style="font-size:21px; margin:4px 0 12px;">실제 실행으로 검증 완료된 파이프라인</h2>
+          <ul class="check-list">
+            <li><strong>✅ 패키지 설치 완료</strong>: <code>three</code>, <code>typescript</code>, <code>vite</code> 경량 구성 완료 (12.94GB 여유 디스크 완벽 보호)</li>
+            <li><strong>✅ 120Hz 물리 &amp; TTK 테스트 통과 (<code>npm test</code>)</strong>: EXP-01(15.08m 도약), EXP-02(10.5m 기둥 유도탄 폭파), EXP-03(15종 무기 TTK ±5%) 전원 PASS</li>
+            <li><strong>✅ Strict TypeScript &amp; 프로덕션 빌드 통과 (<code>npm run build</code>)</strong>: 타입 에러 0건, <code>dist/</code> 번들(Gzip 129.9 kB) 생성 확인</li>
+            <li><strong>✅ 5대 클래스 &amp; 특수 병기 인게임 작동</strong>: <code>1~5</code> 키 클래스 전환, <code>T</code> 키 Tier 1~3 총기 전환, <code>Q</code> 키 6초 벽 투시/중력건/유도탄/요격/은신, <code>M</code> 키 유도탄 회피 훈련 작동</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Next Vibe Coding Prompts for Students & Creators -->
+    <section>
+      <div class="sec-tag">04. AI Agent Collaboration Guide</div>
+      <h2>학생 실습 &amp; 다음 개발 단계를 위한 추천 첫 AI 프롬프트 3선</h2>
+      <p class="sec-desc"><code>icarus-playable/AGENTS.md</code>가 구성되어 있으므로, 에이전트에게 아래와 같이 지시하며 P0를 P1(Steam Next Fest 데모)으로 발전시킬 수 있습니다.</p>
+      <div class="prompt-cards">
+        <div class="p-card">
+          <h3>실습 1 · 신규 특수 병기/무기 밸런싱</h3>
+          <p style="font-size:13px; color:var(--muted);">수평적 무기 진화 원칙을 직접 코드로 체험하는 과제입니다.</p>
+          <code>"icarus-playable/AGENTS.md 규칙을 참고해서 호크아이 Tier 3 총기에 '체공 중 헤드샷 적중 시 부스터 연료 +15 회복' 기능을 추가하고 npm test와 npm run build로 검증해 줘."</code>
+        </div>
+        <div class="p-card">
+          <h3>실습 2 · 스토리/코옵 보스 인카운터 추가</h3>
+          <p style="font-size:13px; color:var(--muted);">PvE 시냅스 총사령관 보스전을 확장하는 과제입니다.</p>
+          <code>"SkygridArena에 바닥 전류 그리드가 주기적으로 켜지는 '보스 웨이브 모드'를 추가해서 부스터 고지대 이동과 코어 드랍 수급으로 공략하게 만들어 줘."</code>
+        </div>
+        <div class="p-card">
+          <h3>실습 3 · Electron Steam 데스크톱(.exe) 래핑</h3>
+          <p style="font-size:13px; color:var(--muted);">P1 Steam Next Fest 데모 배포 준비 과제입니다.</p>
+          <code>"icarus-playable의 dist 빌드를 독립 실행형 Windows 데스크톱 창으로 띄우는 Electron 래퍼 설정과 WebSocket 멀티플레이 로비 구조를 추가해 줘."</code>
+        </div>
+      </div>
+    </section>
+
+    <div class="complete-banner">
+      <h2 style="color:var(--green); margin-bottom:8px;">🎉 GameVibeCoding 01 ~ 06 전 파이프라인 구축 완료!</h2>
+      <p style="font-size:14.5px; color:var(--text);">
+        크리에이티브 콘셉트(01) ➔ 시스템 기획(02) ➔ 제품 요구사항 PRD(03) ➔ 기술 아키텍처(04) ➔ 120Hz 코드 기술 실증(05) ➔ 실제 플레이 가능한 3D FPS 게임 구축(06)까지 모든 산출물이 <code>C:\GameVibeCoding\output\</code>과 <code>C:\GameVibeCoding\icarus-playable\</code>에 준비되었습니다.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    function copyText(id, btn) {
+      const txt = document.getElementById(id).textContent;
+      navigator.clipboard.writeText(txt);
+      const old = btn.textContent;
+      btn.textContent = '✓ 복사됨!';
+      setTimeout(() => { btn.textContent = old; }, 1500);
+    }
+  </script>
+</body>
+</html>

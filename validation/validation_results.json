@@ -1,0 +1,167 @@
+{
+  "timestamp": "2026-12-11T12:53:20.633Z",
+  "environment": {
+    "nodeVersion": "v24.21.0",
+    "platform": "win32",
+    "arch": "x64"
+  },
+  "experiments": {
+    "exp01": {
+      "name": "EXP-01: 120Hz Booster Ascent & Variable Descent Control",
+      "passed": true,
+      "metrics": {
+        "peakAltitudeMeters": 15.08,
+        "timeToApexSec": 1.033,
+        "activeFeatherHoverWindowSec": 2.51,
+        "totalHoverLandingSec": 3.23,
+        "cutoffDiveLandingSec": 0.87,
+        "peakDiveSpeedMps": 22,
+        "speedRatioHoverVsDive": 3.72
+      }
+    },
+    "exp02": {
+      "name": "EXP-02: Permanent Homing Critical Missile & Breaker Pillar Dive Counter-Play",
+      "passed": true,
+      "scenarios": {
+        "openAirHover": {
+          "outcome": "CRITICAL_HIT_NON_LETHAL",
+          "elapsedSec": 0.908,
+          "remainingPlayerHP": 90
+        },
+        "tacticalCutoffDiveBehindPillar": {
+          "outcome": "DESTROYED_ON_BREAKER_PILLAR",
+          "elapsedSec": 0.842,
+          "remainingPlayerHP": 200
+        }
+      }
+    },
+    "exp03": {
+      "name": "EXP-03: 15-Weapon Horizontal Progression TTK ±5% Invariant Guardrail",
+      "passed": true,
+      "maxAllowedDeviationPct": 5,
+      "results": [
+        {
+          "class": "Hawkeye",
+          "tier": 1,
+          "weapon": "MK-1 Scout DMR",
+          "bodyTTKSec": 0.8,
+          "deviationFromTier1Pct": 0,
+          "unlockedPerksCount": 0
+        },
+        {
+          "class": "Hawkeye",
+          "tier": 2,
+          "weapon": "MK-2 Aero DMR",
+          "bodyTTKSec": 0.8,
+          "deviationFromTier1Pct": 0,
+          "unlockedPerksCount": 1
+        },
+        {
+          "class": "Hawkeye",
+          "tier": 3,
+          "weapon": "MK-3 Icarus Prime",
+          "bodyTTKSec": 0.7895,
+          "deviationFromTier1Pct": -1.31,
+          "unlockedPerksCount": 2
+        },
+        {
+          "class": "Gravity",
+          "tier": 1,
+          "weapon": "SG-1 Breacher",
+          "bodyTTKSec": 0.5455,
+          "deviationFromTier1Pct": 0,
+          "unlockedPerksCount": 0
+        },
+        {
+          "class": "Gravity",
+          "tier": 2,
+          "weapon": "SG-2 Meteor",
+          "bodyTTKSec": 0.5455,
+          "deviationFromTier1Pct": 0,
+          "unlockedPerksCount": 1
+        },
+        {
+          "class": "Gravity",
+          "tier": 3,
+          "weapon": "SG-3 Singularity",
+          "bodyTTKSec": 0.5357,
+          "deviationFromTier1Pct": -1.8,
+          "unlockedPerksCount": 2
+        },
+        {
+          "class": "Nemesis",
+          "tier": 1,
+          "weapon": "AR-1 Vanguard",
+          "bodyTTKSec": 0.75,
+          "deviationFromTier1Pct": 0,
+          "unlockedPerksCount": 0
+        },
+        {
+          "class": "Nemesis",
+          "tier": 2,
+          "weapon": "AR-2 Tracker Carbine",
+          "bodyTTKSec": 0.75,
+          "deviationFromTier1Pct": 0,
+          "unlockedPerksCount": 1
+        },
+        {
+          "class": "Nemesis",
+          "tier": 3,
+          "weapon": "AR-3 Predator",
+          "bodyTTKSec": 0.7368,
+          "deviationFromTier1Pct": -1.76,
+          "unlockedPerksCount": 2
+        },
+        {
+          "class": "Aegis",
+          "tier": 1,
+          "weapon": "LMG-1 Bastion",
+          "bodyTTKSec": 0.7826,
+          "deviationFromTier1Pct": 0,
+          "unlockedPerksCount": 0
+        },
+        {
+          "class": "Aegis",
+          "tier": 2,
+          "weapon": "LMG-2 Anchor Bolt",
+          "bodyTTKSec": 0.7826,
+          "deviationFromTier1Pct": 0,
+          "unlockedPerksCount": 1
+        },
+        {
+          "class": "Aegis",
+          "tier": 3,
+          "weapon": "LMG-3 Citadel",
+          "bodyTTKSec": 0.7912,
+          "deviationFromTier1Pct": 1.1,
+          "unlockedPerksCount": 2
+        },
+        {
+          "class": "Spectre",
+          "tier": 1,
+          "weapon": "SMG-1 Viper",
+          "bodyTTKSec": 0.6818,
+          "deviationFromTier1Pct": 0,
+          "unlockedPerksCount": 0
+        },
+        {
+          "class": "Spectre",
+          "tier": 2,
+          "weapon": "SMG-2 Velocity",
+          "bodyTTKSec": 0.6818,
+          "deviationFromTier1Pct": 0,
+          "unlockedPerksCount": 1
+        },
+        {
+          "class": "Spectre",
+          "tier": 3,
+          "weapon": "SMG-3 Phantom Akimbo",
+          "bodyTTKSec": 0.6667,
+          "deviationFromTier1Pct": -2.21,
+          "unlockedPerksCount": 2
+        }
+      ]
+    }
+  },
+  "allPassed": true
+}

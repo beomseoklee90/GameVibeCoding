@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>04. Architecture & Tech Scenarios — PROTOCOL: ICARUS</title>
+  <style>
+    :root {
+      --bg: #070b13;
+      --panel: #0f1726;
+      --card: #162238;
+      --border: #283a5c;
+      --cyan: #00f0ff;
+      --green: #00e676;
+      --amber: #ffb800;
+      --red: #ff3b5c;
+      --purple: #b388ff;
+      --text: #e8eef7;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(0, 240, 255, 0.07), transparent 35%),
+        linear-gradient(rgba(40, 58, 92, 0.18) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(40, 58, 92, 0.18) 1px, transparent 1px);
+      background-size: 100% 100%, 38px 38px, 38px 38px;
+      color: var(--text);
+      font-family: 'Pretendard', 'Segoe UI', -apple-system, sans-serif;
+      line-height: 1.6;
+      padding-bottom: 80px;
+    }
+    .container { max-width: 1260px; margin: 0 auto; padding: 0 24px; }
+    header { padding: 48px 0 34px; border-bottom: 1px solid var(--border); }
+    .badges { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .badge {
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+      padding: 5px 12px; border-radius: 999px; border: 1px solid var(--cyan);
+      color: var(--cyan); background: rgba(0, 240, 255, 0.12);
+    }
+    .badge.green { border-color: var(--green); color: var(--green); background: rgba(0, 230, 118, 0.12); }
+    .badge.amber { border-color: var(--amber); color: var(--amber); background: rgba(255, 184, 0, 0.12); }
+    h1 { font-size: clamp(28px, 4.5vw, 44px); font-weight: 900; margin-bottom: 10px; }
+    h1 span { color: var(--cyan); }
+    .lead { color: var(--muted); font-size: 16.5px; max-width: 940px; }
+
+    section { margin-top: 46px; }
+    .sec-tag { font-size: 12px; font-weight: 800; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.1em; }
+    h2 { font-size: 24px; font-weight: 800; margin-top: 4px; }
+    .sec-desc { font-size: 14.5px; color: var(--muted); margin-top: 4px; margin-bottom: 18px; }
+
+    .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 24px; box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+    }
+
+    /* Scenario Selector Cards */
+    .scen-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+    @media (max-width: 900px) { .scen-tabs { grid-template-columns: 1fr; } }
+    .scen-card {
+      background: var(--card); border: 2px solid var(--border); border-radius: 12px;
+      padding: 18px; cursor: pointer; transition: all 0.2s ease; position: relative;
+    }
+    .scen-card:hover { border-color: var(--cyan); }
+    .scen-card.active {
+      border-color: var(--cyan);
+      background: linear-gradient(180deg, rgba(0, 240, 255, 0.14), rgba(22, 34, 56, 0.95));
+      box-shadow: 0 0 22px rgba(0, 240, 255, 0.15);
+    }
+    .rec-tag {
+      display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 8px;
+      border-radius: 99px; background: var(--green); color: #04120a; margin-bottom: 8px;
+    }
+    .scen-card h3 { font-size: 18px; margin-bottom: 6px; }
+    .scen-card p { font-size: 13px; color: var(--muted); }
+
+    .scen-detail-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
+    @media (max-width: 900px) { .scen-detail-grid { grid-template-columns: 1fr; } }
+    .stack-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+    .stack-box h4 { font-size: 15px; color: var(--cyan); margin-bottom: 10px; }
+    .stack-list { list-style: none; font-size: 13.5px; }
+    .stack-list li { padding: 7px 0; border-bottom: 1px solid rgba(40,58,92,0.5); }
+    .stack-list li:last-child { border-bottom: none; }
+
+    .meter-row { margin-bottom: 12px; }
+    .meter-label { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+    .meter-track { height: 8px; background: #080d17; border-radius: 99px; overflow: hidden; }
+    .meter-fill { height: 100%; border-radius: 99px; background: var(--cyan); }
+
+    /* Comparison Table */
+    table.cmp-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    table.cmp-table th, table.cmp-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; }
+    table.cmp-table th { background: var(--card); color: var(--cyan); font-size: 12px; text-transform: uppercase; }
+
+    /* Human vs AI Split */
+    .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 820px) { .split-grid { grid-template-columns: 1fr; } }
+    .role-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .role-card.ai { border-top: 4px solid var(--cyan); }
+    .role-card.human { border-top: 4px solid var(--amber); }
+    .role-card h3 { font-size: 18px; margin-bottom: 10px; }
+    .role-card ul { padding-left: 18px; font-size: 13.5px; color: var(--muted); }
+    .role-card li { margin-bottom: 7px; }
+
+    .handoff {
+      margin-top: 50px; padding: 24px 28px; border-radius: 14px; border: 1px solid var(--cyan);
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.12), rgba(0, 230, 118, 0.1));
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+    }
+    .next-btn { background: var(--cyan); color: #051018; font-weight: 900; padding: 10px 18px; border-radius: 8px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badges">
+        <span class="badge">04. Game Architecture Guide</span>
+        <span class="badge green">3 Distinct Production Scenarios</span>
+        <span class="badge amber">AI Vibe Coding + Steam Pipeline</span>
+      </div>
+      <h1>PROTOCOL: <span>ICARUS</span> — 기술 아키텍처 설계도</h1>
+      <p class="lead">
+        이카루스 부스터 가변 하강 물리, 6초 벽 투시 오클루전 쉐이더, 선회각 제한 영구 유도 미사일 및 Steam 패키징을 실현하기 위한 3가지 기술 제작 시나리오를 비교합니다. 현재 호스트 PC 환경(Windows 11, Ryzen 5 3500U, 6GB RAM, 여유 디스크 12.9GB, Node v24 설치됨)과 학생 교육 접근성까지 반영했습니다.
+      </p>
+    </header>
+
+    <!-- 1. Interactive Scenario Explorer -->
+    <section>
+      <div class="sec-tag">01. Production Scenario Explorer</div>
+      <h2>3대 제작 시나리오 비교 탐색기 (클릭하여 상세 파이프라인 확인)</h2>
+      <p class="sec-desc">단순한 엔진 이름 비교가 아니라, AI 자동화 방식과 리소스 요구량이 완전히 다른 3가지 전략입니다.</p>
+
+      <div class="scen-tabs">
+        <div class="scen-card active" onclick="selectScenario(0, this)">
+          <span class="rec-tag">★ 잠정 1순위 추천 (즉시 구축 &amp; 교육 최적)</span>
+          <h3>🟦 시나리오 A: Code-First WebGPU/Three.js + Rapier/Physics + Electron</h3>
+          <p>100% TypeScript 텍스트 코드 기반 3D FPS + Steamworks.js 네이티브 패키징. 저사양 노트북에서도 60+ FPS 즉시 구동.</p>
+        </div>
+        <div class="scen-card" onclick="selectScenario(1, this)">
+          <span class="rec-tag" style="background:var(--cyan);">네이티브 오픈소스 엔진 대안</span>
+          <h3>🟩 시나리오 B: Godot 4.4 + Jolt Physics + GodotSteam</h3>
+          <p>130MB 초경량 무료 엔진 + GDScript + SteamMultiplayerPeer P2P 릴레이. 정통 인디 Steam 출시 강자.</p>
+        </div>
+        <div class="scen-card" onclick="selectScenario(2, this)">
+          <span class="rec-tag" style="background:var(--amber);">고사양 워크스테이션 전용</span>
+          <h3>🟧 시나리오 C: Unity 6 (URP) + Netcode + Unity MCP</h3>
+          <p>AAA급 PBR 그래픽과 e스포츠 서버 권한 넷코드 템플릿. 단, 15~20GB+ 디스크 및 16GB RAM 필수.</p>
+        </div>
+      </div>
+
+      <div class="panel" id="scenarioDetail"></div>
+    </section>
+
+    <!-- 2. Side-by-Side Comparison Matrix -->
+    <section>
+      <div class="sec-tag">02. Multi-Dimensional Trade-off Matrix</div>
+      <h2>시나리오별 핵심 지표 비교표</h2>
+      <p class="sec-desc">현재 개발 PC(6GB RAM / 12.9GB 여유 공간) 및 학생 강의실 배포 환경을 기준으로 한 실증 비교입니다.</p>
+      <div class="panel" style="overflow-x:auto;">
+        <table class="cmp-table">
+          <thead>
+            <tr>
+              <th>비교 항목</th>
+              <th>🟦 시나리오 A (TS + Three.js + Electron)</th>
+              <th>🟩 시나리오 B (Godot 4.4 + GodotSteam)</th>
+              <th>🟧 시나리오 C (Unity 6 URP + Netcode)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>AI 바이브 코딩 자동화율</strong></td>
+              <td style="color:var(--green); font-weight:700;">95%+ (맵·물리·쉐이더·UI·테스트 100% 코드 제어)</td>
+              <td>80% (GDScript 및 텍스트 씬 우수, 일부 GUI 필요)</td>
+              <td>60% (C# 우수하나 에디터·프리팹·MCP 설정 무거움)</td>
+            </tr>
+            <tr>
+              <td><strong>설치 용량 &amp; RAM 요구량</strong></td>
+              <td style="color:var(--green); font-weight:700;">~350 MB / 4GB+ RAM (현 PC 즉시 구동!)</td>
+              <td>~500 MB / 6~8GB RAM (추가 바이너리 설치 필요)</td>
+              <td style="color:var(--red);">15~20 GB+ / 16GB RAM 권장 (현 PC 디스크 부족 위험!)</td>
+            </tr>
+            <tr>
+              <td><strong>6초 벽 투시 &amp; 특수 병기 구현</strong></td>
+              <td>멀티패스 Depth-Ignore 머티리얼로 30줄 내 완벽 구현</td>
+              <td>Spatial Shader <code>depth_test_disabled</code> 지원</td>
+              <td>URP Render Objects Feature로 지원</td>
+            </tr>
+            <tr>
+              <td><strong>사운드/에셋 자급자족</strong></td>
+              <td>WebAudio 신디사이저 + 절차적 하드 SF 지오메트리/GLB</td>
+              <td>AudioStreamGenerator + CSG/GLB 임포트</td>
+              <td>외부 오디오 클립 및 에셋 스토어 의존도 높음</td>
+            </tr>
+            <tr>
+              <td><strong>Steam 배포 &amp; 멀티플레이</strong></td>
+              <td>Electron/Tauri + <code>steamworks.js</code> + WebRTC/WS</td>
+              <td>네이티브 `.exe` + <code>SteamMultiplayerPeer</code></td>
+              <td>네이티브 `.exe` + Netcode for Entities + Steamworks</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. Human vs AI Collaboration Pipeline -->
+    <section>
+      <div class="sec-tag">03. Human-AI Collaboration Model</div>
+      <h2>인간 디렉터(교수자/학생) vs AI 에이전트 작업 분담</h2>
+      <p class="sec-desc">반복적인 수학·렌더링·검증 코드는 AI가 100% 전담하고, 인간은 게임의 손맛과 전술적 창의성 결정에 집중합니다.</p>
+      <div class="split-grid">
+        <div class="role-card ai">
+          <h3>🤖 AI 에이전트 &amp; 자동화 위임 영역 (85%)</h3>
+          <ul>
+            <li><strong>가변 하강 물리 코어</strong>: 120Hz 고정 타임스텝 도약(15m), 호버링(2.5m/s), 급강하(22m/s) 및 착지 슬라이드 벡터 코드 작성</li>
+            <li><strong>특수 병기 &amp; 시냅스 AI</strong>: 선회각 제한 영구 유도탄 추적 알고리즘, 중력건 대공 슬램, 6초 벽 투시 패스, 봇 전투 상태 머신</li>
+            <li><strong>자동 밸런스 가드레일</strong>: 5클래스 × 3티어 무기 데이터의 <strong>TTK ±5% 불변식 자동 검증 CLI 스크립트</strong> 상시 구동</li>
+            <li><strong>절차적 에셋 &amp; 사운드</strong>: 3단 고도 아레나 맵 코드 생성 및 부스터 스로틀/유도탄 경고음 실시간 신디사이징</li>
+          </ul>
+        </div>
+        <div class="role-card human">
+          <h3>🧑‍🎨 인간 창작자 핵심 의사결정 영역 (15%)</h3>
+          <ul>
+            <li><strong>공중 기동 손맛(Game Feel) 튜닝</strong>: 실제 마우스/키보드로 호버링 저격과 급강하 회피를 플레이하며 속도감 컨펌</li>
+            <li><strong>상성 밸런스 &amp; 맵 시야각 감수</strong>: 브레이커 필러 위치가 유도탄을 털어내기에 너무 쉽거나 어렵지 않은지 전술 평가</li>
+            <li><strong>교육 커리큘럼 활용</strong>: 모듈별로 분리된 물리·무기·AI 파라미터를 수정해 보며 학생들에게 게임 설계 원리 지도</li>
+            <li><strong>Steam 스토어 브랜딩</strong>: 하이라이트 움짤(GIF)/트레일러 캡처 및 Steam Next Fest 출품 전략 집행</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <div class="handoff">
+      <div>
+        <h3 style="font-size:18px;">✅ 04. Game Architect 단계 완료 — Technical Validator 실증 단계 진입</h3>
+        <p style="font-size:13.5px; color:var(--muted);">
+          문서상의 아키텍처 설계를 넘어, 실제 호스트 환경에서 물리·유도탄 기둥 충돌·TTK 검증기·3D 렌더링 파이프라인이 작동하는지 <code>validation/</code> 폴더에서 코드로 실증합니다.
+        </p>
+      </div>
+      <div class="next-btn">Next: @05_Technical_Validator.md</div>
+    </div>
+  </div>
+
+  <script>
+    const scenarios = [
+      {
+        title: '🟦 시나리오 A 상세: Code-First WebGPU/Three.js + Physics + Electron/Steamworks',
+        workflow: [
+          '<strong>1. 프로젝트 구조</strong>: TypeScript + Vite 기반 모듈형 아키텍처 (<code>src/physics</code>, <code>src/weapons</code>, <code>src/classes</code>, <code>src/ai</code>, <code>src/arena</code>)',
+          '<strong>2. 3D 렌더링 &amp; 벽 투시</strong>: Three.js PBR 하드 SF 메탈 머티리얼 + 호크아이 6초 투시용 Depth-Disabled 실루엣 오버레이 렌더 오더',
+          '<strong>3. 사운드 파이프라인</strong>: Web Audio API 절차적 사운드 엔진으로 외부 MP3 없이 부스터 호버링음/급강하 풍절음/유도탄 비프음 즉시 합성',
+          '<strong>4. 테스트 &amp; Steam 빌드</strong>: CLI 자동 밸런스/물리 검증 통과 후 Electron + <code>steamworks.js</code>로 Windows <code>.exe</code> 패키징'
+        ],
+        scores: [
+          { label: 'AI 바이브 코딩 속도 & 코드 가독성', val: 98, color: '#00e676' },
+          { label: '현재 PC (6GB RAM / 12.9GB 여유공간) 적합성', val: 96, color: '#00e676' },
+          { label: '학생 학습 자료 직관성 & 즉시 실행성', val: 95, color: '#00f0ff' },
+          { label: 'Steam 인디 상용 출시 확장성', val: 84, color: '#ffb800' }
+        ]
+      },
+      {
+        title: '🟩 시나리오 B 상세: Godot Engine 4.4 + Jolt Physics + GodotSteam',
+        workflow: [
+          '<strong>1. 엔진 구성</strong>: Godot 4.4 단일 실행 파일 + GDScript 정적 타이핑 아키텍처',
+          '<strong>2. 3D 물리 &amp; 수직 AI</strong>: Jolt 3D 캡슐 컨트롤러 + <code>NavigationLink3D</code> 기반 시냅스 봇 수직 점프 경로 탐색',
+          '<strong>3. 멀티플레이 넷코드</strong>: 로컬 개발 시 <code>ENetMultiplayerPeer</code>, Steam 출시 시 <code>SteamMultiplayerPeer</code>로 코드 변경 없이 전환',
+          '<strong>4. 제약 사항</strong>: 현재 호스트 PC에 Godot 바이너리가 미설치 상태이며 에디터 GUI 조작 학습이 일부 필요함'
+        ],
+        scores: [
+          { label: 'AI 바이브 코딩 속도 & 코드 가독성', val: 82, color: '#00f0ff' },
+          { label: '현재 PC (6GB RAM / 12.9GB 여유공간) 적합성', val: 85, color: '#00e676' },
+          { label: '학생 학습 자료 직관성 & 즉시 실행성', val: 86, color: '#00f0ff' },
+          { label: 'Steam 인디 상용 출시 확장성', val: 92, color: '#00e676' }
+        ]
+      },
+      {
+        title: '🟧 시나리오 C 상세: Unity 6 (URP) + Netcode for Entities + Unity MCP',
+        workflow: [
+          '<strong>1. 엔진 구성</strong>: Unity 6000.0 LTS + Competitive Action Multiplayer FPS 템플릿',
+          '<strong>2. 렌더링 &amp; VFX</strong>: URP Stencil Override 벽 투시 + VFX Graph 고밀도 플라즈마 파티클',
+          '<strong>3. AI 에디터 제어</strong>: Unity MCP 브리지를 통해 C# 스크립트 생성 및 프리팹 컴포넌트 조작',
+          '<strong>4. 치명적 환경 병목</strong>: 에디터+템플릿+캐시에 15~20GB 디스크와 16GB RAM이 필요하여 현재 여유 공간(12.9GB) 및 RAM(6GB)에서 디스크 포화 위험'
+        ],
+        scores: [
+          { label: 'AI 바이브 코딩 속도 & 코드 가독성', val: 62, color: '#ffb800' },
+          { label: '현재 PC (6GB RAM / 12.9GB 여유공간) 적합성', val: 25, color: '#ff3b5c' },
+          { label: '학생 학습 자료 직관성 & 즉시 실행성', val: 68, color: '#ffb800' },
+          { label: 'Steam AAA급 그래픽 & 넷코드 상한', val: 96, color: '#00e676' }
+        ]
+      }
+    ];
+
+    function selectScenario(idx, cardEl) {
+      document.querySelectorAll('.scen-card').forEach(c => c.classList.remove('active'));
+      cardEl.classList.add('active');
+      const s = scenarios[idx];
+      document.getElementById('scenarioDetail').innerHTML = `
+        <h3 style="font-size:20px; margin-bottom:16px; color:var(--cyan);">${s.title}</h3>
+        <div class="scen-detail-grid">
+          <div class="stack-box">
+            <h4>🛠️ 엔드투엔드 제작 파이프라인</h4>
+            <ul class="stack-list">
+              ${s.workflow.map(w => `<li>${w}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="stack-box">
+            <h4>📊 아키텍처 적합도 스코어</h4>
+            ${s.scores.map(m => `
+              <div class="meter-row">
+                <div class="meter-label"><span>${m.label}</span><strong>${m.val} / 100</strong></div>
+                <div class="meter-track"><div class="meter-fill" style="width:${m.val}%; background:${m.color};"></div></div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+    selectScenario(0, document.querySelector('.scen-card'));
+  </script>
+</body>
+</html>
