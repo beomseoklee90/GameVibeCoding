@@ -237,3 +237,77 @@ export const BOT_ROSTER = [
   { name: 'TITAN-X', color: '#a3ff2e', visor: '#ff2a54', skill: 0.72 },
   { name: 'ZERO-G', color: '#ff52d9', visor: '#ffffff', skill: 0.82 },
 ];
+
+export const DEFAULT_DIFFICULTY = 'normal';
+
+export const DIFFICULTY_PRESETS = {
+  easy: {
+    id: 'easy',
+    label: 'EASY',
+    krLabel: '입문 (EASY)',
+    badgeColor: '#16f48b',
+    desc: '봇 조준 오차 큼 · 사격 템포 느림 · 공격력 55% · 추락 실수 잦음 (편안한 도파민 학살 모드)',
+    aimLeadFactor: 0.08,
+    aimJitterRad: 0.42,
+    turnSpeed: 4.8,
+    fireRateMult: 2.1,      // Fires >2x slower
+    burstRestChance: 0.48,  // Frequently pauses trigger
+    botDamageToPlayerMult: 0.55,
+    moveSpeedMult: 0.78,
+    sightRange: 720,
+    retroSaveChance: 0.42,  // Bots frequently misjudge landing & crater!
+    highJumpGreed: 0.35,
+  },
+  normal: {
+    id: 'normal',
+    label: 'NORMAL',
+    krLabel: '표준 (NORMAL)',
+    badgeColor: '#00e5ff',
+    desc: '쾌적한 표준 밸런스 · 적당한 조준 오차와 사격 간격 · 공격력 78% (추천 기본 난이도)',
+    aimLeadFactor: 0.35,
+    aimJitterRad: 0.24,
+    turnSpeed: 7.5,
+    fireRateMult: 1.48,
+    burstRestChance: 0.26,
+    botDamageToPlayerMult: 0.78,
+    moveSpeedMult: 0.9,
+    sightRange: 860,
+    retroSaveChance: 0.64,
+    highJumpGreed: 0.65,
+  },
+  hard: {
+    id: 'hard',
+    label: 'HARD',
+    krLabel: '숙련 (HARD)',
+    badgeColor: '#ff9d1c',
+    desc: '날카로운 예측 사격 · 적극적인 고공 무기 독점 및 역분사 착지 · 공격력 100%',
+    aimLeadFactor: 0.75,
+    aimJitterRad: 0.11,
+    turnSpeed: 11.5,
+    fireRateMult: 1.08,
+    burstRestChance: 0.08,
+    botDamageToPlayerMult: 1.0,
+    moveSpeedMult: 1.0,
+    sightRange: 980,
+    retroSaveChance: 0.82,
+    highJumpGreed: 0.9,
+  },
+  nightmare: {
+    id: 'nightmare',
+    label: 'NIGHTMARE',
+    krLabel: '악몽 (NIGHTMARE)',
+    badgeColor: '#ff2a54',
+    desc: '퀘이크 3 프로급 에임봇 · 무자비한 추격과 회피 대시 · 공격력 115%',
+    aimLeadFactor: 1.0,
+    aimJitterRad: 0.03,
+    turnSpeed: 16.0,
+    fireRateMult: 0.92,
+    burstRestChance: 0.0,
+    botDamageToPlayerMult: 1.15,
+    moveSpeedMult: 1.06,
+    sightRange: 1120,
+    retroSaveChance: 0.95,
+    highJumpGreed: 1.0,
+  },
+};
+

@@ -92,6 +92,9 @@
           <!-- Populated dynamically with custom SVG weapon silhouettes -->
         </div>
         <div class="hud-actions">
+          <button id="btn-difficulty" class="sys-btn diff-hud-btn" type="button" title="봇 AI 난이도 전환">
+            AI: NORMAL
+          </button>
           <button id="btn-fullscreen" class="sys-btn fullscreen-btn" type="button" title="Toggle Fullscreen (F)">
             <svg id="icon-fs-enter" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
               <path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -190,6 +193,32 @@
               <span class="m-num">FFA</span>
               <span class="m-lbl">5 GLADIATORS</span>
             </div>
+          </div>
+        </div>
+
+        <!-- 4-Tier AI Difficulty Selector -->
+        <div class="difficulty-panel" role="radiogroup" aria-label="AI 난이도 선택">
+          <div class="diff-panel-header">
+            <span class="diff-title">AI BOT DIFFICULTY // 봇 난이도 설정</span>
+            <span id="diff-desc-text" class="diff-desc">쾌적한 표준 밸런스 · 적당한 조준 오차와 사격 간격 · 공격력 78% (추천 기본 난이도)</span>
+          </div>
+          <div id="difficulty-buttons" class="diff-btn-grid">
+            <button type="button" class="diff-option" data-diff="easy">
+              <span class="diff-tier-en">EASY</span>
+              <span class="diff-tier-kr">입문 · 학살모드</span>
+            </button>
+            <button type="button" class="diff-option active" data-diff="normal">
+              <span class="diff-tier-en">NORMAL</span>
+              <span class="diff-tier-kr">표준 · 추천</span>
+            </button>
+            <button type="button" class="diff-option" data-diff="hard">
+              <span class="diff-tier-en">HARD</span>
+              <span class="diff-tier-kr">숙련 · 아레나</span>
+            </button>
+            <button type="button" class="diff-option" data-diff="nightmare">
+              <span class="diff-tier-en">NIGHTMARE</span>
+              <span class="diff-tier-kr">악몽 · 프로봇</span>
+            </button>
           </div>
         </div>
 

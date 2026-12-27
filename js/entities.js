@@ -1,6 +1,16 @@
 // Fighter Entities (Player +Bots), Retro-Thrust Fall Survival, Pickups (15s respawn), and 5 Weapons Projectile System
 
-import { ARENA, PHYSICS, COMBAT, WEAPONS, PLATFORMS, PICKUP_PADS, SPAWN_POINTS } from './config.js';
+import {
+  ARENA,
+  PHYSICS,
+  COMBAT,
+  WEAPONS,
+  PLATFORMS,
+  PICKUP_PADS,
+  SPAWN_POINTS,
+  DIFFICULTY_PRESETS,
+  DEFAULT_DIFFICULTY,
+} from './config.js';
 
 export class Fighter {
   constructor({ id, name, isPlayer = false, color = '#00e5ff', visor = '#ffffff', skill = 0.8 }) {
@@ -287,15 +297,19 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
   }
   fighter.facing = Math.cos(fighter.aimAngle) >= 0 ? 1 : -1;
 
-  // Horizontal Acceleration
+  // Horizontal Acceleration (scaled for bots by selected difficulty preset)
+  const diffCfg = world.difficulty || DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
+  const speedCap = fighter.isPlayer
+    ? PHYSICS.MAX_RUN_SPEED
+    : PHYSICS.MAX_RUN_SPEED * (diffCfg.moveSpeedMult || 1.0);
   const accel = fighter.onGround ? PHYSICS.MOVE_ACCEL : PHYSICS.AIR_ACCEL;
   if (Math.abs(ctrl.moveX) > 0.08) {
-    const desiredVx = ctrl.moveX * PHYSICS.MAX_RUN_SPEED;
+    const desiredVx = ctrl.moveX * speedCap;
     // Preserve high knockback / dash speeds when moving in same direction
     if (Math.sign(desiredVx) !== Math.sign(fighter.vx) || Math.abs(fighter.vx) < Math.abs(desiredVx)) {
       fighter.vx += ctrl.moveX * accel * dt;
-      if (Math.abs(fighter.vx) > PHYSICS.MAX_RUN_SPEED && fighter.onGround) {
-        fighter.vx = Math.sign(fighter.vx) * Math.max(PHYSICS.MAX_RUN_SPEED, Math.abs(fighter.vx) * 0.92);
+      if (Math.abs(fighter.vx) > speedCap && fighter.onGround) {
+        fighter.vx = Math.sign(fighter.vx) * Math.max(speedCap, Math.abs(fighter.vx) * 0.92);
       }
     }
   } else if (fighter.onGround) {
@@ -503,7 +517,8 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
     if (!wSpec.infinite && fighter.ammo[fighter.weaponId] <= 0) {
       fighter.cycleWeapon(-1);
     } else {
-      fighter.fireCooldown = wSpec.fireInterval;
+      const rateMult = fighter.isPlayer ? 1.0 : diffCfg.fireRateMult || 1.0;
+      fighter.fireCooldown = wSpec.fireInterval * rateMult;
       if (!wSpec.infinite) {
         fighter.ammo[fighter.weaponId]--;
       }
@@ -816,6 +831,13 @@ function explodeProjectile(p, fighters, world, directHitTarget = null) {
 export function applyDamage(victim, amount, attackerId, weaponLabel, world) {
   if (!victim.alive || amount <= 0) return;
 
+  // Scale incoming bot damage against the human player according to selected difficulty!
+  const diffCfg = world.difficulty || DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
+  let finalAmount = amount;
+  if (victim.isPlayer && attackerId !== null && attackerId !== undefined && attackerId !== victim.id) {
+    finalAmount = Math.max(1, Math.round(amount * (diffCfg.botDamageToPlayerMult || 1.0)));
+  }
+
   victim.hitFlashTimer = 0.095;
   if (attackerId !== null && attackerId !== undefined && attackerId !== victim.id) {
     victim.lastAttackerId = attackerId;
@@ -826,10 +848,10 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world) {
   // Quake 3 Armor Absorption (66% absorbed by armor, 34% goes to HP)
   let absorbed = 0;
   if (victim.armor > 0) {
-    absorbed = Math.min(victim.armor, Math.ceil(amount * COMBAT.ARMOR_ABSORB_RATIO));
+    absorbed = Math.min(victim.armor, Math.ceil(finalAmount * COMBAT.ARMOR_ABSORB_RATIO));
     victim.armor -= absorbed;
   }
-  const hpDmg = Math.max(1, amount - absorbed);
+  const hpDmg = Math.max(1, finalAmount - absorbed);
   victim.hp -= hpDmg;
 
   if (attackerId === world.player.id && !victim.isPlayer) {
@@ -837,7 +859,7 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world) {
     world.vfx.spawnFloatingText(
       victim.x + (Math.random() - 0.5) * 18,
       victim.y - 34,
-      `-${amount}`,
+      `-${finalAmount}`,
       victim.hp <= 0 ? '#ff2a54' : '#ffd43b',
       victim.hp <= 0 ? 19 : 14
     );
@@ -874,12 +896,13 @@ export function killFighter(victim, killerId, methodLabel, world) {
 }
 
 // ============================================================================
-// Quake 3 Style Free-For-All (FFA) Bot AI
+// Quake 3 Style Free-For-All (FFA) Bot AI (Difficulty-Scaled: Easy / Normal / Hard / Nightmare)
 // - Fights ALL other bots + player (true FFA)
 // - Seeks health packs when low HP, high-jumps for upper-tier weapons when on basic MG
-// - Probabilistically engages retro-thrust booster before landing (sometimes misjudges & craters!)
+// - Probabilistically engages retro-thrust booster before landing (on Easy/Normal misjudges more often!)
 // ============================================================================
-export function computeBotControl(bot, fighters, pickups, dt) {
+export function computeBotControl(bot, fighters, pickups, dt, difficulty = DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY]) {
+  const diffCfg = difficulty || DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
   const ctrl = {
     moveX: 0,
     jumpPressed: false,
@@ -898,7 +921,9 @@ export function computeBotControl(bot, fighters, pickups, dt) {
 
   if (bot.ai.strafeTimer <= 0) {
     bot.ai.strafeDir = Math.random() > 0.5 ? 1 : -1;
-    bot.ai.strafeTimer = 0.65 + Math.random() * 1.1;
+    bot.ai.strafeTimer = 0.75 + Math.random() * 1.25;
+    // Decide whether bot takes a brief trigger breather during this window
+    bot.ai.triggerResting = Math.random() < (diffCfg.burstRestChance || 0);
   }
 
   // 1. Find nearest living opponent (any fighter, not just player!)
@@ -917,7 +942,7 @@ export function computeBotControl(bot, fighters, pickups, dt) {
   // 2. Evaluate Pickup Desire (Low HP -> Health Pack; Basic Pulse MG -> Upper-tier Weapon Pad)
   let desiredPickup = null;
   const needsHealth = bot.hp < 95;
-  const onlyBasicGun = bot.weaponId === 0;
+  const onlyBasicGun = bot.weaponId === 0 && Math.random() < (diffCfg.highJumpGreed || 0.7);
 
   if (needsHealth || onlyBasicGun || bestEnemyDist > 760) {
     let bestPadScore = Infinity;
@@ -928,8 +953,7 @@ export function computeBotControl(bot, fighters, pickups, dt) {
       if (!needsHealth && onlyBasicGun && p.kind !== 'weapon') continue;
 
       const d = Math.hypot(p.x - bot.x, p.y - bot.y);
-      // Higher tier weapons (Nova/Rocket) are extra attractive to bots
-      const tierBonus = p.kind === 'weapon' ? p.weaponId * 110 : 0;
+      const tierBonus = p.kind === 'weapon' ? p.weaponId * 110 * (diffCfg.highJumpGreed || 0.7) : 0;
       const score = d - tierBonus;
       if (score < bestPadScore) {
         bestPadScore = score;
@@ -944,8 +968,12 @@ export function computeBotControl(bot, fighters, pickups, dt) {
     const dy = desiredPickup.y - 26 - bot.y;
     ctrl.moveX = Math.abs(dx) > 18 ? Math.sign(dx) : 0;
 
-    // High Jump to reach upper-tier weapons or health pads!
-    if (dy < -170 && bot.highJumpCooldown <= 0 && bot.fuel >= PHYSICS.HIGH_JUMP_FUEL_COST) {
+    if (
+      dy < -170 &&
+      bot.highJumpCooldown <= 0 &&
+      bot.fuel >= PHYSICS.HIGH_JUMP_FUEL_COST &&
+      Math.random() < 0.08 * (diffCfg.highJumpGreed || 0.7)
+    ) {
       ctrl.highJumpPressed = true;
     } else if (dy < -55 && bot.onGround) {
       ctrl.jumpPressed = true;
@@ -965,16 +993,26 @@ export function computeBotControl(bot, fighters, pickups, dt) {
       ctrl.moveX = bot.ai.strafeDir;
     }
 
-    if (dy < -210 && bot.highJumpCooldown <= 0 && bot.fuel >= 45 && Math.random() < 0.04) {
+    if (
+      dy < -210 &&
+      bot.highJumpCooldown <= 0 &&
+      bot.fuel >= 45 &&
+      Math.random() < 0.035 * (diffCfg.highJumpGreed || 0.7)
+    ) {
       ctrl.highJumpPressed = true;
-    } else if (dy < -75 && bot.onGround && Math.random() < 0.12) {
+    } else if (dy < -75 && bot.onGround && Math.random() < 0.1) {
       ctrl.jumpPressed = true;
     } else if (dy > 180 && bot.onGround && Math.random() < 0.06) {
       ctrl.dropDown = true;
     }
 
-    // Combat tactical dash
-    if (bestEnemyDist < 480 && bot.boostDashCooldown <= 0 && bot.fuel > 68 && Math.random() < 0.018) {
+    // Combat tactical dash (rare on Easy, sharp on Hard/Nightmare)
+    if (
+      bestEnemyDist < 480 &&
+      bot.boostDashCooldown <= 0 &&
+      bot.fuel > 68 &&
+      Math.random() < 0.018 * (diffCfg.highJumpGreed || 0.6)
+    ) {
       ctrl.boostPressed = true;
     }
   }
@@ -992,12 +1030,12 @@ export function computeBotControl(bot, fighters, pickups, dt) {
     }
   }
 
-  // 4. Probabilistic Retro-Thrust Fall Survival (Bots save themselves ~80% of lethal falls, ~20% misjudge & CRATER!)
+  // 4. Probabilistic Retro-Thrust Fall Survival (Scaled by Difficulty!)
   if (!bot.onGround && bot.vy > PHYSICS.WARN_FALL_SPEED * 0.85) {
     if (!bot.ai.fallDecisionMade) {
       bot.ai.fallDecisionMade = true;
-      // Skill determines retro-landing success probability (72%~88%)
-      bot.ai.willRetroSave = Math.random() < bot.skill;
+      const saveProb = Math.min(0.97, (diffCfg.retroSaveChance || 0.65) * (0.85 + bot.skill * 0.2));
+      bot.ai.willRetroSave = Math.random() < saveProb;
     }
 
     const groundY = bot.predictedImpactY || bot.computeGroundImpactY();
@@ -1008,23 +1046,31 @@ export function computeBotControl(bot, fighters, pickups, dt) {
     }
   }
 
-  // 5. Aiming & Firing at Nearest Enemy
-  if (bestEnemy && bestEnemyDist < 1050) {
+  // 5. Aiming & Firing at Nearest Enemy (Difficulty-scaled lead, jitter, turn speed, sight range & trigger rest!)
+  const maxSight = diffCfg.sightRange || 900;
+  if (bestEnemy && bestEnemyDist < maxSight) {
     const wSpec = WEAPONS[bot.weaponId];
-    const leadTime = wSpec.type === 'lightning' ? 0 : Math.min(0.45, bestEnemyDist / (wSpec.speed || 1200));
-    const aimX = bestEnemy.x + bestEnemy.vx * leadTime * bot.skill;
-    const aimY = bestEnemy.y + bestEnemy.vy * leadTime * 0.45 * bot.skill;
-    const jitter = (1 - bot.skill) * 0.22 * Math.sin(performance.now() * 0.007 + bot.id);
+    const leadTime =
+      wSpec.type === 'lightning' ? 0 : Math.min(0.45, bestEnemyDist / (wSpec.speed || 1200));
+    const leadScale = (diffCfg.aimLeadFactor ?? 0.35) * bot.skill;
+    const aimX = bestEnemy.x + bestEnemy.vx * leadTime * leadScale;
+    const aimY = bestEnemy.y + bestEnemy.vy * leadTime * 0.45 * leadScale;
+
+    const jitterAmp = (diffCfg.aimJitterRad ?? 0.24) * (1.25 - bot.skill * 0.4);
+    const jitter = jitterAmp * Math.sin(performance.now() * 0.0055 + bot.id * 1.9);
     const desiredAngle = Math.atan2(aimY - bot.y, aimX - bot.x) + jitter;
 
-    // Smooth turn (safe O(1) angle wrap)
+    // Smooth turn scaled by difficulty turnSpeed
     const diff = normalizeAngleDiff(desiredAngle, bot.aimAngle);
-    ctrl.aimAngle = bot.aimAngle + diff * Math.min(1, dt * 13);
+    ctrl.aimAngle = bot.aimAngle + diff * Math.min(1, dt * (diffCfg.turnSpeed || 7.5));
 
-    const inEffectiveRange = wSpec.type === 'lightning' ? bestEnemyDist <= wSpec.range : bestEnemyDist <= 960;
-    // Avoid blowing self up point-blank with Rocket/Nova
+    const inEffectiveRange =
+      wSpec.type === 'lightning' ? bestEnemyDist <= wSpec.range : bestEnemyDist <= maxSight;
     const safeSplash = (wSpec.splashRadius || 0) === 0 || bestEnemyDist > 115;
-    if (inEffectiveRange && safeSplash) {
+    // Only pull trigger when roughly aimed toward target and not in a burst rest pause
+    const alignedEnough = Math.abs(diff) < 0.48;
+
+    if (inEffectiveRange && safeSplash && alignedEnough && !bot.ai.triggerResting) {
       ctrl.firing = true;
     }
   } else if (Math.abs(ctrl.moveX) > 0.1) {

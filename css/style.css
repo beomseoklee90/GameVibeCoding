@@ -807,6 +807,113 @@ body.pseudo-fullscreen #app-shell {
   color: var(--text-secondary);
 }
 
+/* 4-Tier AI Difficulty Selector Panel */
+.difficulty-panel {
+  background: rgba(7, 13, 24, 0.72);
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  padding: 13px 16px;
+  margin-bottom: 16px;
+}
+
+.diff-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.diff-title {
+  font-family: var(--font-hud);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cyan-core);
+}
+
+.diff-desc {
+  font-size: 12px;
+  color: #dce7f8;
+}
+
+.diff-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.diff-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-dim);
+  color: var(--text-secondary);
+  font-family: var(--font-hud);
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  transition: transform 0.1s, background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.diff-option:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-primary);
+}
+
+.diff-tier-en {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.diff-tier-kr {
+  font-size: 10.5px;
+  opacity: 0.85;
+}
+
+.diff-option.active[data-diff="easy"] {
+  background: rgba(22, 244, 139, 0.18);
+  border-color: var(--emerald-core);
+  color: var(--emerald-core);
+  box-shadow: inset 0 0 14px rgba(22, 244, 139, 0.22);
+}
+
+.diff-option.active[data-diff="normal"] {
+  background: rgba(0, 229, 255, 0.2);
+  border-color: var(--cyan-core);
+  color: var(--cyan-core);
+  box-shadow: inset 0 0 14px rgba(0, 229, 255, 0.22);
+}
+
+.diff-option.active[data-diff="hard"] {
+  background: rgba(255, 157, 28, 0.22);
+  border-color: var(--amber-core);
+  color: var(--amber-core);
+  box-shadow: inset 0 0 14px rgba(255, 157, 28, 0.24);
+}
+
+.diff-option.active[data-diff="nightmare"] {
+  background: rgba(255, 42, 84, 0.24);
+  border-color: var(--crimson-core);
+  color: #ff6b88;
+  box-shadow: inset 0 0 14px rgba(255, 42, 84, 0.26);
+}
+
+.diff-hud-btn {
+  border-color: rgba(0, 229, 255, 0.45);
+  color: var(--cyan-core);
+}
+
+@media (max-width: 620px) {
+  .diff-btn-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 .briefing-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;

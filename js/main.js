@@ -1,7 +1,14 @@
 // Main Commercial Game Controller, Fullscreen Manager (Native + Landscape Lock + iOS Fallback),
 // Hit-Stop Freeze Controller, SVG Weapon Loadout HUD, Killfeed & Match Lifecycle
 
-import { ARENA, COMBAT, WEAPONS, BOT_ROSTER } from './config.js';
+import {
+  ARENA,
+  COMBAT,
+  WEAPONS,
+  BOT_ROSTER,
+  DIFFICULTY_PRESETS,
+  DEFAULT_DIFFICULTY,
+} from './config.js';
 import { SoundEngine } from './audio.js';
 import { DynamicCamera } from './camera.js';
 import { VFXSystem } from './vfx.js';
@@ -17,6 +24,8 @@ import { InputController } from './input.js';
 import { ArenaRenderer } from './renderer.js';
 import { WEAPON_HUD_SVGS } from './sprites.js';
 
+const DIFF_ORDER = ['easy', 'normal', 'hard', 'nightmare'];
+
 class HyperDropGame {
   constructor() {
     this.appShell = document.getElementById('app-shell');
@@ -30,6 +39,10 @@ class HyperDropGame {
     this.viewportW = window.innerWidth;
     this.viewportH = window.innerHeight;
     this.isPseudoFullscreen = false;
+
+    const savedDiff = this._loadSavedDifficulty();
+    this.difficultyKey = DIFFICULTY_PRESETS[savedDiff] ? savedDiff : DEFAULT_DIFFICULTY;
+    this.difficulty = DIFFICULTY_PRESETS[this.difficultyKey];
 
     this.running = false;
     this.paused = true;
@@ -46,6 +59,7 @@ class HyperDropGame {
     this._cacheHudElements();
     this._buildWeaponRackUI();
     this._bindMenuAndFullscreen();
+    this._syncDifficultyUI();
     this._resizeCanvas();
 
     window.addEventListener('resize', () => this._resizeCanvas());
@@ -106,9 +120,59 @@ class HyperDropGame {
       iconFsEnter: document.getElementById('icon-fs-enter'),
       iconFsExit: document.getElementById('icon-fs-exit'),
       btnHelp: document.getElementById('btn-help'),
+      btnDifficulty: document.getElementById('btn-difficulty'),
+      diffDescText: document.getElementById('diff-desc-text'),
+      diffButtonsWrap: document.getElementById('difficulty-buttons'),
       landscapeToast: document.getElementById('landscape-toast'),
       btnToastFullscreen: document.getElementById('btn-toast-fullscreen'),
     };
+  }
+
+  _loadSavedDifficulty() {
+    try {
+      return localStorage.getItem('hyperdrop_difficulty') || DEFAULT_DIFFICULTY;
+    } catch {
+      return DEFAULT_DIFFICULTY;
+    }
+  }
+
+  setDifficulty(key, announceChange = false) {
+    if (!DIFFICULTY_PRESETS[key]) return;
+    this.difficultyKey = key;
+    this.difficulty = DIFFICULTY_PRESETS[key];
+    try {
+      localStorage.setItem('hyperdrop_difficulty', key);
+    } catch {
+      // Ignore storage restrictions
+    }
+    this._syncDifficultyUI();
+    if (announceChange) {
+      this._announce(`AI DIFFICULTY // ${this.difficulty.krLabel}`, this.difficulty.badgeColor);
+    }
+  }
+
+  cycleDifficulty() {
+    const idx = DIFF_ORDER.indexOf(this.difficultyKey);
+    const nextKey = DIFF_ORDER[(idx + 1) % DIFF_ORDER.length];
+    this.setDifficulty(nextKey, true);
+  }
+
+  _syncDifficultyUI() {
+    const preset = this.difficulty;
+    if (this.dom.btnDifficulty) {
+      this.dom.btnDifficulty.textContent = `AI: ${preset.label}`;
+      this.dom.btnDifficulty.style.color = preset.badgeColor;
+      this.dom.btnDifficulty.style.borderColor = preset.badgeColor;
+    }
+    if (this.dom.diffDescText) {
+      this.dom.diffDescText.textContent = preset.desc;
+    }
+    if (this.dom.diffButtonsWrap) {
+      const btns = this.dom.diffButtonsWrap.querySelectorAll('.diff-option');
+      btns.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.diff === this.difficultyKey);
+      });
+    }
   }
 
   _buildWeaponRackUI() {
@@ -276,6 +340,22 @@ class HyperDropGame {
       const muted = this.audio.toggleMute();
       this.dom.btnMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
     });
+
+    if (this.dom.btnDifficulty) {
+      this.dom.btnDifficulty.addEventListener('click', () => {
+        this.audio.unlock();
+        this.cycleDifficulty();
+      });
+    }
+
+    if (this.dom.diffButtonsWrap) {
+      this.dom.diffButtonsWrap.querySelectorAll('.diff-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.audio.unlock();
+          this.setDifficulty(btn.dataset.diff, false);
+        });
+      });
+    }
 
     this.dom.btnHelp.addEventListener('click', () => {
       if (this.matchEnded) return;
@@ -520,6 +600,7 @@ class HyperDropGame {
       audio: this.audio,
       camera: this.camera,
       player: this.player,
+      difficulty: this.difficulty,
       triggerHitStop: (sec) => this.triggerHitStop(sec),
       onKill: (killer, victim, method) => this._handleKill(killer, victim, method),
     };
@@ -528,7 +609,7 @@ class HyperDropGame {
       const f = this.fighters[i];
       const ctrl = f.isPlayer
         ? this.input.samplePlayerControl(f, this.camera, this.viewportW, this.viewportH)
-        : computeBotControl(f, this.fighters, this.pickups, dt);
+        : computeBotControl(f, this.fighters, this.pickups, dt, this.difficulty);
       updateFighterPhysics(f, ctrl, dt, world);
     }
 
