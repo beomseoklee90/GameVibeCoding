@@ -535,6 +535,7 @@ export class InputController {
       dropDown,
       firing,
       aimAngle: Number.isFinite(aimAngle) ? aimAngle : 0,
+      usingTouchAim: this.usingTouchAim,
     };
 
     this.jumpQueued = false;

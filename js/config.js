@@ -48,6 +48,13 @@ export const COMBAT = {
   FIGHTER_RESPAWN_SEC: 2.4,
 };
 
+export const AIM_ASSIST = {
+  MAX_RANGE: 580,             // Close-to-mid combat auto-aim range
+  TOUCH_MAX_CONE_RAD: 1.15,   // ~66° half-cone when pushing mobile aim stick
+  MOUSE_MAX_CONE_RAD: 0.62,   // ~35° half-cone around PC mouse cursor ray
+  ROCKET_MANUAL_PRIORITY: true, // Multi-Rocket (id=2) keeps manual aim priority so ground Rocket Jumps work seamlessly
+};
+
 export const WEAPONS = [
   {
     id: 0,
@@ -246,16 +253,15 @@ export const DIFFICULTY_PRESETS = {
     label: 'EASY',
     krLabel: '입문 (EASY)',
     badgeColor: '#16f48b',
-    desc: '봇 조준 오차 큼 · 사격 템포 느림 · 공격력 55% (낙하 대미지 없이 편안하게 즐기는 도파민 학살 모드)',
-    aimLeadFactor: 0.08,
-    aimJitterRad: 0.42,
-    turnSpeed: 4.8,
-    fireRateMult: 2.1,      // Fires >2x slower
-    burstRestChance: 0.48,  // Frequently pauses trigger
+    desc: '봇 조준 지연 0.40초 · 사격 오차 ±14° · 공격력 55% (편안하게 즐기는 도파민 학살 모드)',
+    aimLagSec: 0.4,          // 0.40s delayed tracking behind fast/boosting targets
+    fireSpreadDeg: 14.0,     // ±14° random angular error per shot
+    turnSpeed: 4.4,
+    fireRateMult: 2.0,
+    burstRestChance: 0.45,
     botDamageToPlayerMult: 0.55,
     moveSpeedMult: 0.78,
     sightRange: 720,
-    retroSaveChance: 0.42,  // Bots frequently misjudge landing & crater!
     highJumpGreed: 0.35,
   },
   normal: {
@@ -263,16 +269,15 @@ export const DIFFICULTY_PRESETS = {
     label: 'NORMAL',
     krLabel: '표준 (NORMAL)',
     badgeColor: '#00e5ff',
-    desc: '쾌적한 표준 밸런스 · 적당한 조준 오차와 사격 간격 · 공격력 78% (추천 기본 난이도)',
-    aimLeadFactor: 0.35,
-    aimJitterRad: 0.24,
-    turnSpeed: 7.5,
-    fireRateMult: 1.48,
-    burstRestChance: 0.26,
+    desc: '봇 조준 지연 0.33초 · 사격 오차 ±10.5° · 공격력 78% (부스터로 봇 탄막 회피 가능 · 추천)',
+    aimLagSec: 0.33,         // ~0.33s tracking delay (within 0.25~0.4s spec)
+    fireSpreadDeg: 10.5,     // ±10.5° random shot error
+    turnSpeed: 5.8,
+    fireRateMult: 1.45,
+    burstRestChance: 0.25,
     botDamageToPlayerMult: 0.78,
     moveSpeedMult: 0.9,
     sightRange: 860,
-    retroSaveChance: 0.64,
     highJumpGreed: 0.65,
   },
   hard: {
@@ -280,16 +285,15 @@ export const DIFFICULTY_PRESETS = {
     label: 'HARD',
     krLabel: '숙련 (HARD)',
     badgeColor: '#ff9d1c',
-    desc: '날카로운 예측 사격 · 적극적인 고공 무기 독점 및 역분사 착지 · 공격력 100%',
-    aimLeadFactor: 0.75,
-    aimJitterRad: 0.11,
-    turnSpeed: 11.5,
-    fireRateMult: 1.08,
-    burstRestChance: 0.08,
+    desc: '봇 조준 지연 0.27초 · 사격 오차 ±9° · 적극적 고지대 점령 · 공격력 100%',
+    aimLagSec: 0.27,         // ~0.27s tracking delay
+    fireSpreadDeg: 9.0,      // ±9° random shot error
+    turnSpeed: 7.4,
+    fireRateMult: 1.12,
+    burstRestChance: 0.1,
     botDamageToPlayerMult: 1.0,
     moveSpeedMult: 1.0,
-    sightRange: 980,
-    retroSaveChance: 0.82,
+    sightRange: 960,
     highJumpGreed: 0.9,
   },
   nightmare: {
@@ -297,16 +301,15 @@ export const DIFFICULTY_PRESETS = {
     label: 'NIGHTMARE',
     krLabel: '악몽 (NIGHTMARE)',
     badgeColor: '#ff2a54',
-    desc: '퀘이크 3 프로급 에임봇 · 무자비한 추격과 회피 대시 · 공격력 115%',
-    aimLeadFactor: 1.0,
-    aimJitterRad: 0.03,
-    turnSpeed: 16.0,
-    fireRateMult: 0.92,
-    burstRestChance: 0.0,
+    desc: '봇 조준 지연 0.25초 · 사격 오차 ±7.5° · 고속 추격전 · 공격력 115%',
+    aimLagSec: 0.25,         // 0.25s human-limit tracking delay (no 100% aimbot!)
+    fireSpreadDeg: 7.5,      // ±7.5° random shot error
+    turnSpeed: 9.2,
+    fireRateMult: 0.96,
+    burstRestChance: 0.04,
     botDamageToPlayerMult: 1.15,
-    moveSpeedMult: 1.06,
-    sightRange: 1120,
-    retroSaveChance: 0.95,
+    moveSpeedMult: 1.05,
+    sightRange: 1080,
     highJumpGreed: 1.0,
   },
 };

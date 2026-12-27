@@ -4,6 +4,7 @@ import {
   ARENA,
   PHYSICS,
   COMBAT,
+  AIM_ASSIST,
   WEAPONS,
   PLATFORMS,
   PICKUP_PADS,
@@ -47,13 +48,15 @@ export class Fighter {
 
     this.aimAngle = 0;
     this.facing = 1;
+    this.lockOnTargetId = null; // Active close/mid-range aim-assist target for player
+    this.posHistory = [];       // Time-stamped position trail so bots perceive fast/boosting motion 0.25~0.4s late!
 
     // Movement & Retro-Thrust States
     this.boostDashCooldown = 0;
     this.highJumpCooldown = 0;
     this.isRetroThrusting = false;
     this.fallWarningActive = false;
-    this.fallDangerRatio = 0; // 0..1+
+    this.fallDangerRatio = 0;
     this.predictedImpactY = null;
 
     // Hit Flash & Attribution for Knockback Ring-out / Fall Kills
@@ -74,7 +77,10 @@ export class Fighter {
       goalPickupIndex: -1,
       strafeDir: 1,
       strafeTimer: 0,
-      willRetroSave: true, // Decided per fall so bots occasionally misjudge and crater!
+      triggerResting: false,
+      trackedTargetId: null,
+      perceivedX: null,
+      perceivedY: null,
       fallDecisionMade: false,
     };
   }
@@ -118,6 +124,8 @@ export class Fighter {
     this.fallWarningActive = false;
     this.fallDangerRatio = 0;
     this.isRetroThrusting = false;
+    this.lockOnTargetId = null;
+    this.posHistory.length = 0;
   }
 
   cycleWeapon(dir = 1) {
@@ -261,7 +269,91 @@ function sanitizeFighterState(fighter, fighters) {
   if (!Number.isFinite(fighter.fuel)) fighter.fuel = PHYSICS.MAX_FUEL;
 }
 
-// Core Fighter Movement, Booster / Retro-Thrust, Fall-Death Detection & Weapon Firing
+// Segment-vs-AABB Line-of-Sight check against arena platforms so aim-assist only locks onto unobstructed enemies!
+export function hasClearLineOfSight(x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 16) return true;
+
+  const steps = Math.max(4, Math.ceil(dist / 24));
+  for (let s = 1; s < steps; s++) {
+    const t = s / steps;
+    const px = x1 + dx * t;
+    const py = y1 + dy * t;
+
+    for (let i = 0; i < PLATFORMS.length; i++) {
+      const pl = PLATFORMS[i];
+      // Check against platform body (solid decks + thick platform girders block direct line of fire)
+      if (px >= pl.x && px <= pl.x + pl.w && py >= pl.y && py <= pl.y + pl.h) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// Player Close-to-Mid Range Auto-Aim (Aim Assist)
+// - Auto-detects nearest enemy within range that has clear Line of Sight
+// - Multi-Rocket (Bazooka, weaponId === 2) preserves manual aim priority so ground Rocket Jumps are never hijacked!
+function applyPlayerAimAssist(player, rawAimAngle, usingTouchAim, fighters) {
+  player.lockOnTargetId = null;
+
+  const wSpec = WEAPONS[player.weaponId];
+  // Rocket Launcher keeps manual aim priority!
+  if (AIM_ASSIST.ROCKET_MANUAL_PRIORITY && wSpec && wSpec.type === 'rocket') {
+    return rawAimAngle;
+  }
+
+  const originX = player.x;
+  const originY = player.y - 6;
+  const maxRange =
+    wSpec && wSpec.type === 'lightning'
+      ? Math.min(AIM_ASSIST.MAX_RANGE, wSpec.range)
+      : AIM_ASSIST.MAX_RANGE;
+  const maxCone = usingTouchAim ? AIM_ASSIST.TOUCH_MAX_CONE_RAD : AIM_ASSIST.MOUSE_MAX_CONE_RAD;
+
+  let bestEnemy = null;
+  let bestDist = maxRange;
+
+  // Pass 1: Nearest unobstructed enemy within directional cone (or 360° ultra-close 190px self-defense bubble on touch!)
+  for (let i = 0; i < fighters.length; i++) {
+    const enemy = fighters[i];
+    if (!enemy.alive || enemy.id === player.id) continue;
+
+    const ex = enemy.x;
+    const ey = enemy.y - 6;
+    const dist = Math.hypot(ex - originX, ey - originY);
+    if (dist > maxRange || dist < 4) continue;
+
+    const angleToEnemy = Math.atan2(ey - originY, ex - originX);
+    const angleDiff = Math.abs(normalizeAngleDiff(angleToEnemy, rawAimAngle));
+    const inCloseTouchBubble = usingTouchAim && dist < 210;
+
+    if (angleDiff <= maxCone || inCloseTouchBubble) {
+      if (dist < bestDist && hasClearLineOfSight(originX, originY, ex, ey)) {
+        bestDist = dist;
+        bestEnemy = enemy;
+      }
+    }
+  }
+
+  if (!bestEnemy) {
+    return rawAimAngle;
+  }
+
+  player.lockOnTargetId = bestEnemy.id;
+
+  // Subtle velocity lead for projectile weapons so close-mid shots connect crisply
+  const projSpeed = wSpec && wSpec.speed ? wSpec.speed : 0;
+  const leadT = projSpeed > 0 ? Math.min(0.16, (bestDist / projSpeed) * 0.45) : 0;
+  const targetX = bestEnemy.x + bestEnemy.vx * leadT;
+  const targetY = bestEnemy.y - 6 + bestEnemy.vy * leadT * 0.35;
+
+  return Math.atan2(targetY - originY, targetX - originX);
+}
+
+// Core Fighter Movement, Booster / Retro-Thrust, Zero-Fall-Damage Landing & Weapon Firing
 export function updateFighterPhysics(fighter, ctrl, dt, world) {
   const { vfx, audio, camera, player, onKill, projectiles, fighters } = world;
   if (!Number.isFinite(dt) || dt <= 0) return;
@@ -269,12 +361,20 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
   sanitizeFighterState(fighter, fighters);
 
   if (!fighter.alive) {
+    fighter.lockOnTargetId = null;
     fighter.respawnTimer -= dt;
     if (fighter.respawnTimer <= 0) {
       fighter.spawn(fighters);
       vfx.spawnHitSparks(fighter.x, fighter.y, -Math.PI * 0.5, fighter.color, 16);
     }
     return;
+  }
+
+  // Record timestamped position history (last ~0.65s) so Bots track fast/boosting targets with 0.25~0.4s human delay!
+  const nowSec = world.matchTime || performance.now() * 0.001;
+  fighter.posHistory.push({ t: nowSec, x: fighter.x, y: fighter.y });
+  while (fighter.posHistory.length > 2 && nowSec - fighter.posHistory[0].t > 0.65) {
+    fighter.posHistory.shift();
   }
 
   // Cooldowns
@@ -291,9 +391,13 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
     }
   }
 
-  // Aim & Facing (strictly guarded against NaN)
-  if (Number.isFinite(ctrl.aimAngle)) {
-    fighter.aimAngle = ctrl.aimAngle;
+  // Aim & Facing (Player gets smart LOS close/mid-range Aim Assist except on Rocket Launcher!)
+  let nextAim = Number.isFinite(ctrl.aimAngle) ? ctrl.aimAngle : fighter.aimAngle;
+  if (fighter.isPlayer) {
+    nextAim = applyPlayerAimAssist(fighter, nextAim, Boolean(ctrl.usingTouchAim), fighters);
+  }
+  if (Number.isFinite(nextAim)) {
+    fighter.aimAngle = nextAim;
   }
   fighter.facing = Math.cos(fighter.aimAngle) >= 0 ? 1 : -1;
 
@@ -528,14 +632,25 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
 
 function spawnWeaponShot(shooter, wSpec, world, isBurstFollowup) {
   const { projectiles, fighters, vfx, audio, camera, player } = world;
+  const diffCfg = world.difficulty || DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
+
+  // Bots apply a humanized ±10° (or preset fireSpreadDeg) random angular error on every shot!
+  const botErrorMaxRad = shooter.isPlayer
+    ? 0
+    : ((diffCfg.fireSpreadDeg ?? 10.5) * Math.PI) / 180;
+  const botShotError = shooter.isPlayer
+    ? 0
+    : (Math.random() * 2 - 1) * botErrorMaxRad;
+
+  const baseShotAngle = shooter.aimAngle + botShotError;
   const muzzleDist = 28;
   const mx = shooter.x + Math.cos(shooter.aimAngle) * muzzleDist;
   const my = shooter.y - 6 + Math.sin(shooter.aimAngle) * muzzleDist;
 
   // Recoil impulse (shooting downward gives slight air hang / boost)
   const recoilFactor = isBurstFollowup ? 0.55 : 1.0;
-  shooter.vx -= Math.cos(shooter.aimAngle) * wSpec.recoil * recoilFactor;
-  shooter.vy -= Math.sin(shooter.aimAngle) * wSpec.recoil * 0.72 * recoilFactor;
+  shooter.vx -= Math.cos(baseShotAngle) * wSpec.recoil * recoilFactor;
+  shooter.vy -= Math.sin(baseShotAngle) * wSpec.recoil * 0.72 * recoilFactor;
 
   // Sound & Camera Shake
   const gain = shooter.isPlayer ? 1 : audio.spatialGain(mx, my, player.x, player.y);
@@ -545,21 +660,21 @@ function spawnWeaponShot(shooter, wSpec, world, isBurstFollowup) {
   }
 
   // Muzzle Flash & Ejected Shell Casing
-  vfx.spawnMuzzleFlash(mx, my, shooter.aimAngle, wSpec.color, wSpec.id === 1 ? 1.45 : 1.0);
+  vfx.spawnMuzzleFlash(mx, my, baseShotAngle, wSpec.color, wSpec.id === 1 ? 1.45 : 1.0);
   if (wSpec.shellCasing) {
     vfx.spawnShellCasing(shooter.x - shooter.facing * 6, shooter.y - 10, shooter.facing, wSpec.id === 1);
   }
 
   if (wSpec.type === 'lightning') {
-    // Instant Arc Lightning Beam + Chain Tracking within cone
-    fireArcLightning(shooter, mx, my, wSpec, world);
+    // Instant Arc Lightning Beam (uses baseShotAngle so bots also suffer ±10° dispersion and can't auto-snap!)
+    fireArcLightning(shooter, mx, my, baseShotAngle, wSpec, world);
     return;
   }
 
   const count = wSpec.pellets || 1;
   for (let i = 0; i < count; i++) {
     const spreadOffset = (Math.random() - 0.5) * wSpec.spread;
-    const angle = shooter.aimAngle + spreadOffset;
+    const angle = baseShotAngle + spreadOffset;
     const speedJitter = wSpec.type === 'shotgun' ? 0.88 + Math.random() * 0.24 : 1.0;
     const spd = wSpec.speed * speedJitter;
 
@@ -585,16 +700,17 @@ function spawnWeaponShot(shooter, wSpec, world, isBurstFollowup) {
   }
 }
 
-function fireArcLightning(shooter, mx, my, wSpec, world) {
+function fireArcLightning(shooter, mx, my, shotAngle, wSpec, world) {
   const { fighters, vfx } = world;
   const maxRange = wSpec.range;
-  const dirX = Math.cos(shooter.aimAngle);
-  const dirY = Math.sin(shooter.aimAngle);
+  const dirX = Math.cos(shotAngle);
+  const dirY = Math.sin(shotAngle);
+  // Player enjoys generous arc lock cone; Bots must actually intersect their dispersed ray!
+  const minDot = shooter.isPlayer ? 0.86 : 0.985;
 
   let hitTarget = null;
   let bestScore = Infinity;
 
-  // Lock onto closest enemy inside narrow forward electric arc cone
   for (let i = 0; i < fighters.length; i++) {
     const f = fighters[i];
     if (!f.alive || f.id === shooter.id) continue;
@@ -603,7 +719,7 @@ function fireArcLightning(shooter, mx, my, wSpec, world) {
     const dist = Math.hypot(dx, dy);
     if (dist > maxRange || dist < 1) continue;
     const dot = (dx * dirX + dy * dirY) / dist;
-    if (dot > 0.86) {
+    if (dot > minDot) {
       const perp = Math.abs(dx * -dirY + dy * dirX);
       const score = dist + perp * 2.2;
       if (score < bestScore) {
@@ -1024,31 +1140,61 @@ export function computeBotControl(bot, fighters, pickups, dt, difficulty = DIFFI
     }
   }
 
-  // 5. Aiming & Firing at Nearest Enemy (Difficulty-scaled lead, jitter, turn speed, sight range & trigger rest!)
+  // 5. Humanized Bot Aiming (NO predictive aimbot! 0.25~0.4s delayed position tracking + booster evasion lag!)
   const maxSight = diffCfg.sightRange || 900;
   if (bestEnemy && bestEnemyDist < maxSight) {
     const wSpec = WEAPONS[bot.weaponId];
-    const leadTime =
-      wSpec.type === 'lightning' ? 0 : Math.min(0.45, bestEnemyDist / (wSpec.speed || 1200));
-    const leadScale = (diffCfg.aimLeadFactor ?? 0.35) * bot.skill;
-    const aimX = bestEnemy.x + bestEnemy.vx * leadTime * leadScale;
-    const aimY = bestEnemy.y + bestEnemy.vy * leadTime * 0.45 * leadScale;
 
-    const jitterAmp = (diffCfg.aimJitterRad ?? 0.24) * (1.25 - bot.skill * 0.4);
-    const jitter = jitterAmp * Math.sin(performance.now() * 0.0055 + bot.id * 1.9);
-    const desiredAngle = Math.atan2(aimY - bot.y, aimX - bot.x) + jitter;
+    // Sample where the target WAS 0.25~0.40s ago (when target moves fast or boosts, bot aim trails behind!)
+    const baseLag = diffCfg.aimLagSec ?? 0.33; // 0.25s ~ 0.40s
+    const targetSpeed = Math.hypot(bestEnemy.vx, bestEnemy.vy);
+    // Fast movement or active booster adds extra human reaction delay up to 0.40s+
+    const boostExtraLag = targetSpeed > 460 || bestEnemy.isRetroThrusting ? 0.07 : 0;
+    const effectiveLag = Math.max(0.25, Math.min(0.44, baseLag + boostExtraLag));
 
-    // Smooth turn scaled by difficulty turnSpeed
+    let laggedX = bestEnemy.x;
+    let laggedY = bestEnemy.y;
+    const hist = bestEnemy.posHistory;
+    if (hist && hist.length > 0) {
+      const latestT = hist[hist.length - 1].t;
+      const desiredT = latestT - effectiveLag;
+      let sample = hist[0];
+      for (let h = hist.length - 1; h >= 0; h--) {
+        if (hist[h].t <= desiredT) {
+          sample = hist[h];
+          break;
+        }
+      }
+      laggedX = sample.x;
+      laggedY = sample.y;
+    }
+
+    // Smoothly interpolate bot's perceived target point so target switches don't snap instantaneously
+    if (bot.ai.trackedTargetId !== bestEnemy.id || !Number.isFinite(bot.ai.perceivedX)) {
+      bot.ai.trackedTargetId = bestEnemy.id;
+      bot.ai.perceivedX = laggedX;
+      bot.ai.perceivedY = laggedY;
+    } else {
+      const trackAlpha = Math.min(1, dt / Math.max(0.12, effectiveLag * 0.65));
+      bot.ai.perceivedX += (laggedX - bot.ai.perceivedX) * trackAlpha;
+      bot.ai.perceivedY += (laggedY - bot.ai.perceivedY) * trackAlpha;
+    }
+
+    // Subtle human hand sway (no predictive velocity lead!)
+    const handSway = 0.06 * Math.sin(performance.now() * 0.0042 + bot.id * 1.7);
+    const desiredAngle = Math.atan2(bot.ai.perceivedY - 6 - (bot.y - 6), bot.ai.perceivedX - bot.x) + handSway;
+
+    // Smooth barrel rotation capped by human turn speed
     const diff = normalizeAngleDiff(desiredAngle, bot.aimAngle);
-    ctrl.aimAngle = bot.aimAngle + diff * Math.min(1, dt * (diffCfg.turnSpeed || 7.5));
+    ctrl.aimAngle = bot.aimAngle + diff * Math.min(1, dt * (diffCfg.turnSpeed || 5.8));
 
     const inEffectiveRange =
       wSpec.type === 'lightning' ? bestEnemyDist <= wSpec.range : bestEnemyDist <= maxSight;
     const safeSplash = (wSpec.splashRadius || 0) === 0 || bestEnemyDist > 115;
-    // Only pull trigger when roughly aimed toward target and not in a burst rest pause
-    const alignedEnough = Math.abs(diff) < 0.48;
+    const alignedEnough = Math.abs(diff) < 0.52;
+    const hasSight = hasClearLineOfSight(bot.x, bot.y - 6, bot.ai.perceivedX, bot.ai.perceivedY - 6);
 
-    if (inEffectiveRange && safeSplash && alignedEnough && !bot.ai.triggerResting) {
+    if (inEffectiveRange && safeSplash && alignedEnough && hasSight && !bot.ai.triggerResting) {
       ctrl.firing = true;
     }
   } else if (Math.abs(ctrl.moveX) > 0.1) {

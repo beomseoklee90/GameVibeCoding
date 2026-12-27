@@ -53,11 +53,12 @@ export class ArenaRenderer {
       }
     }
 
-    // 6. Articulated Armored VR Gladiators + Sleek Tactical Nameplates
+    // 6. Articulated Armored VR Gladiators + Sleek Tactical Nameplates + Player Auto-Aim Lock-On Marker
+    const lockedEnemyId = player && player.alive ? player.lockOnTargetId : null;
     for (let i = 0; i < fighters.length; i++) {
       const f = fighters[i];
       if (f.alive) {
-        this._drawFighterWithPlate(ctx, f, time);
+        this._drawFighterWithPlate(ctx, f, time, f.id === lockedEnemyId, player);
       }
     }
 
@@ -550,14 +551,32 @@ export class ArenaRenderer {
     ctx.restore();
   }
 
-  _drawFighterWithPlate(ctx, f, time) {
+  _drawFighterWithPlate(ctx, f, time, isLockedOn = false, player = null) {
     const wSpec = WEAPONS[f.weaponId];
+
+    // Faint hairline sightline from player weapon muzzle to locked-on target
+    if (isLockedOn && player && player.alive) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.22)';
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y - 6);
+      ctx.lineTo(f.x, f.y - 4);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.save();
     ctx.translate(f.x, f.y);
 
     // Draw Full Articulated Armored Gladiator Character
     drawGladiatorCharacter(ctx, f, wSpec, time);
+
+    // Thin, Intuitive Auto-Aim Lock-On Marker around Target!
+    if (isLockedOn) {
+      this._drawLockOnReticle(ctx, time);
+    }
 
     // Sleek Skewed Esports Overhead HUD Plate
     ctx.save();
@@ -567,14 +586,14 @@ export class ArenaRenderer {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#050811';
     ctx.fillText(f.isPlayer ? '★ YOU' : f.name, 1, -10);
-    ctx.fillStyle = f.isPlayer ? '#00e5ff' : '#f1f5f9';
+    ctx.fillStyle = f.isPlayer ? '#00e5ff' : isLockedOn ? '#ffd43b' : '#f1f5f9';
     ctx.fillText(f.isPlayer ? '★ YOU' : f.name, 0, -11);
 
     // Skewed Dual-Layer Vitality + Aegis Shield Bar
     const bw = 46;
     ctx.transform(1, 0, -0.25, 1, 0, 0);
     ctx.fillStyle = 'rgba(6, 10, 18, 0.88)';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.strokeStyle = isLockedOn ? 'rgba(255, 212, 59, 0.7)' : 'rgba(255, 255, 255, 0.22)';
     ctx.lineWidth = 1;
     ctx.fillRect(-bw * 0.5, -7, bw, 8.5);
     ctx.strokeRect(-bw * 0.5, -7, bw, 8.5);
@@ -589,6 +608,62 @@ export class ArenaRenderer {
     ctx.fillRect(-bw * 0.5 + 1, -1.8, (bw - 2) * armorRatio, 2.4);
 
     ctx.restore();
+    ctx.restore();
+  }
+
+  _drawLockOnReticle(ctx, time) {
+    const breathe = Math.sin(time * 12) * 2.2;
+    const halfW = 24 + breathe;
+    const halfH = 31 + breathe;
+    const corner = 7;
+
+    ctx.save();
+    ctx.translate(0, -3);
+
+    // 1. Thin Corner Framing Brackets (1.4px crisp hairline)
+    ctx.strokeStyle = '#00e5ff';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    // Top-Left
+    ctx.moveTo(-halfW, -halfH + corner);
+    ctx.lineTo(-halfW, -halfH);
+    ctx.lineTo(-halfW + corner, -halfH);
+    // Top-Right
+    ctx.moveTo(halfW - corner, -halfH);
+    ctx.lineTo(halfW, -halfH);
+    ctx.lineTo(halfW, -halfH + corner);
+    // Bottom-Right
+    ctx.moveTo(halfW, halfH - corner);
+    ctx.lineTo(halfW, halfH);
+    ctx.lineTo(halfW - corner, halfH);
+    // Bottom-Left
+    ctx.moveTo(-halfW + corner, halfH);
+    ctx.lineTo(-halfW, halfH);
+    ctx.lineTo(-halfW, halfH - corner);
+    ctx.stroke();
+
+    // 2. Center Hairline Rotating Diamond Pip & Micro "LOCK" Tick
+    ctx.save();
+    ctx.rotate(time * 2.4);
+    ctx.strokeStyle = 'rgba(255, 212, 59, 0.9)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, -0.35, 0.35);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, Math.PI - 0.35, Math.PI + 0.35);
+    ctx.stroke();
+    ctx.restore();
+
+    // Top downward pointer chevron above nameplate
+    ctx.fillStyle = '#00e5ff';
+    ctx.beginPath();
+    ctx.moveTo(0, -58 + breathe * 0.5);
+    ctx.lineTo(-4.5, -65 + breathe * 0.5);
+    ctx.lineTo(4.5, -65 + breathe * 0.5);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
 

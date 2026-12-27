@@ -601,6 +601,7 @@ class HyperDropGame {
       camera: this.camera,
       player: this.player,
       difficulty: this.difficulty,
+      matchTime: this.matchTime,
       triggerHitStop: (sec) => this.triggerHitStop(sec),
       onKill: (killer, victim, method) => this._handleKill(killer, victim, method),
     };
