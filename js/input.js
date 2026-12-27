@@ -1,4 +1,5 @@
 // Unified Mobile Dual-Stick + Action Buttons Touch Input AND PC Keyboard/Mouse Controller
+// Protected against mobile synthetic mouse events (0,0 / NaN), missed touchend stick states, and multi-touch conflicts.
 
 export class InputController {
   constructor(canvas, onAudioUnlock) {
@@ -14,11 +15,12 @@ export class InputController {
     this.directWeaponSelect = -1;
 
     // Mouse state
-    this.mouseScreenX = window.innerWidth * 0.65;
-    this.mouseScreenY = window.innerHeight * 0.5;
+    this.mouseScreenX = (window.innerWidth || 960) * 0.65;
+    this.mouseScreenY = (window.innerHeight || 540) * 0.5;
     this.mouseDownLeft = false;
     this.mouseDownRight = false;
     this.usingTouchAim = false;
+    this.lastTouchTime = 0;
 
     // Mobile Touch Left Stick (Move + Upward Jump flick)
     this.moveStick = {
@@ -43,6 +45,7 @@ export class InputController {
 
     // Mobile Touch Action Buttons
     this.touchBoostHeld = false;
+    this.boostTouchId = null;
 
     this._bindKeyboardMouse();
     this._bindTouchControls();
@@ -50,6 +53,32 @@ export class InputController {
 
   _unlock() {
     if (this.onAudioUnlock) this.onAudioUnlock();
+  }
+
+  _isRecentTouch() {
+    return performance.now() - this.lastTouchTime < 850;
+  }
+
+  _resetAllTouches() {
+    const moveKnob = document.getElementById('stick-move-knob');
+    const aimKnob = document.getElementById('stick-aim-knob');
+    const btnBoost = document.getElementById('btn-touch-boost');
+
+    this.moveStick.touchId = null;
+    this.moveStick.dx = 0;
+    this.moveStick.dy = 0;
+    this.moveStick.upJumpTriggered = false;
+    if (moveKnob) moveKnob.style.transform = 'translate(0px, 0px)';
+
+    this.aimStick.touchId = null;
+    this.aimStick.dx = 0;
+    this.aimStick.dy = 0;
+    this.aimStick.active = false;
+    if (aimKnob) aimKnob.style.transform = 'translate(0px, 0px)';
+
+    this.touchBoostHeld = false;
+    this.boostTouchId = null;
+    if (btnBoost) btnBoost.classList.remove('pressed');
   }
 
   _bindKeyboardMouse() {
@@ -88,20 +117,36 @@ export class InputController {
       this.keys.clear();
       this.mouseDownLeft = false;
       this.mouseDownRight = false;
-      this.touchBoostHeld = false;
+      this._resetAllTouches();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.keys.clear();
+        this.mouseDownLeft = false;
+        this.mouseDownRight = false;
+        this._resetAllTouches();
+      }
     });
 
     this.canvas.addEventListener('mousemove', (e) => {
-      this.mouseScreenX = e.clientX;
-      this.mouseScreenY = e.clientY;
-      this.usingTouchAim = false;
+      // Ignore synthetic mouse events emitted by mobile touch browsers!
+      if (this._isRecentTouch()) return;
+      if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+        this.mouseScreenX = e.clientX;
+        this.mouseScreenY = e.clientY;
+        this.usingTouchAim = false;
+      }
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
+      if (this._isRecentTouch()) return;
       this._unlock();
       this.usingTouchAim = false;
-      this.mouseScreenX = e.clientX;
-      this.mouseScreenY = e.clientY;
+      if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+        this.mouseScreenX = e.clientX;
+        this.mouseScreenY = e.clientY;
+      }
       if (e.button === 0) {
         this.mouseDownLeft = true;
       } else if (e.button === 2) {
@@ -114,6 +159,17 @@ export class InputController {
       if (e.button === 0) this.mouseDownLeft = false;
       if (e.button === 2) this.mouseDownRight = false;
     });
+
+    // Any touch on canvas marks touch mode so PC cursor logic won't hijack mobile aim
+    this.canvas.addEventListener(
+      'touchstart',
+      () => {
+        this.lastTouchTime = performance.now();
+        this.usingTouchAim = true;
+        this._unlock();
+      },
+      { passive: true }
+    );
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -143,11 +199,47 @@ export class InputController {
     const btnWeapon = document.getElementById('btn-touch-weapon');
 
     const markTouchActive = () => {
+      this.lastTouchTime = performance.now();
+      this.usingTouchAim = true;
       this._unlock();
       if (touchLayer) touchLayer.classList.add('touch-active');
     };
 
     const maxRadius = 46;
+
+    // Reconcile active touch IDs globally so if Android/iOS drops a touchend during swipe/gesture, sticks never freeze!
+    const reconcileTouches = (e) => {
+      if (!e.touches) return;
+      const activeIds = new Set();
+      for (let i = 0; i < e.touches.length; i++) {
+        activeIds.add(e.touches[i].identifier);
+      }
+
+      if (this.moveStick.touchId !== null && !activeIds.has(this.moveStick.touchId)) {
+        this.moveStick.touchId = null;
+        this.moveStick.dx = 0;
+        this.moveStick.dy = 0;
+        this.moveStick.upJumpTriggered = false;
+        if (moveKnob) moveKnob.style.transform = 'translate(0px, 0px)';
+      }
+
+      if (this.aimStick.touchId !== null && !activeIds.has(this.aimStick.touchId)) {
+        this.aimStick.touchId = null;
+        this.aimStick.dx = 0;
+        this.aimStick.dy = 0;
+        this.aimStick.active = false;
+        if (aimKnob) aimKnob.style.transform = 'translate(0px, 0px)';
+      }
+
+      if (this.boostTouchId !== null && !activeIds.has(this.boostTouchId)) {
+        this.boostTouchId = null;
+        this.touchBoostHeld = false;
+        if (btnBoost) btnBoost.classList.remove('pressed');
+      }
+    };
+
+    window.addEventListener('touchend', reconcileTouches, { passive: true });
+    window.addEventListener('touchcancel', reconcileTouches, { passive: true });
 
     // Left Virtual Joystick: Horizontal movement + Upward Jump + Downward Drop
     if (moveZone) {
@@ -156,8 +248,10 @@ export class InputController {
         (e) => {
           e.preventDefault();
           markTouchActive();
+          reconcileTouches(e);
           if (this.moveStick.touchId !== null) return;
           const t = e.changedTouches[0];
+          if (!t) return;
           const rect = moveBase.getBoundingClientRect();
           this.moveStick.touchId = t.identifier;
           this.moveStick.originX = rect.left + rect.width * 0.5;
@@ -171,6 +265,7 @@ export class InputController {
         'touchmove',
         (e) => {
           e.preventDefault();
+          this.lastTouchTime = performance.now();
           for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
             if (t.identifier === this.moveStick.touchId) {
@@ -191,6 +286,7 @@ export class InputController {
             moveKnob.style.transform = 'translate(0px, 0px)';
           }
         }
+        reconcileTouches(e);
       };
       moveZone.addEventListener('touchend', endMoveStick, { passive: false });
       moveZone.addEventListener('touchcancel', endMoveStick, { passive: false });
@@ -203,8 +299,10 @@ export class InputController {
         (e) => {
           e.preventDefault();
           markTouchActive();
+          reconcileTouches(e);
           if (this.aimStick.touchId !== null) return;
           const t = e.changedTouches[0];
+          if (!t) return;
           const rect = aimBase.getBoundingClientRect();
           this.aimStick.touchId = t.identifier;
           this.aimStick.originX = rect.left + rect.width * 0.5;
@@ -219,6 +317,7 @@ export class InputController {
         'touchmove',
         (e) => {
           e.preventDefault();
+          this.lastTouchTime = performance.now();
           for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
             if (t.identifier === this.aimStick.touchId) {
@@ -239,65 +338,109 @@ export class InputController {
             aimKnob.style.transform = 'translate(0px, 0px)';
           }
         }
+        reconcileTouches(e);
       };
       aimZone.addEventListener('touchend', endAimStick, { passive: false });
       aimZone.addEventListener('touchcancel', endAimStick, { passive: false });
     }
 
-    // Action Button 1: Booster / Retro-Thrust (supports both tap dash AND continuous hold retro-brake!)
+    // Action Button 1: Booster / Retro-Thrust
     if (btnBoost) {
-      const pressBoost = (e) => {
+      btnBoost.addEventListener(
+        'touchstart',
+        (e) => {
+          e.preventDefault();
+          markTouchActive();
+          const t = e.changedTouches[0];
+          if (t) this.boostTouchId = t.identifier;
+          this.boostTapQueued = true;
+          this.touchBoostHeld = true;
+          btnBoost.classList.add('pressed');
+        },
+        { passive: false }
+      );
+      const releaseTouchBoost = (e) => {
         e.preventDefault();
-        markTouchActive();
+        this.boostTouchId = null;
+        this.touchBoostHeld = false;
+        btnBoost.classList.remove('pressed');
+        reconcileTouches(e);
+      };
+      btnBoost.addEventListener('touchend', releaseTouchBoost, { passive: false });
+      btnBoost.addEventListener('touchcancel', releaseTouchBoost, { passive: false });
+
+      btnBoost.addEventListener('mousedown', (e) => {
+        if (this._isRecentTouch()) return;
+        e.preventDefault();
+        this._unlock();
         this.boostTapQueued = true;
         this.touchBoostHeld = true;
         btnBoost.classList.add('pressed');
-      };
-      const releaseBoost = (e) => {
-        e.preventDefault();
+      });
+      const releaseMouseBoost = () => {
+        if (this._isRecentTouch()) return;
         this.touchBoostHeld = false;
         btnBoost.classList.remove('pressed');
       };
-      btnBoost.addEventListener('touchstart', pressBoost, { passive: false });
-      btnBoost.addEventListener('touchend', releaseBoost, { passive: false });
-      btnBoost.addEventListener('touchcancel', releaseBoost, { passive: false });
-      btnBoost.addEventListener('mousedown', pressBoost);
-      btnBoost.addEventListener('mouseup', releaseBoost);
-      btnBoost.addEventListener('mouseleave', releaseBoost);
+      btnBoost.addEventListener('mouseup', releaseMouseBoost);
+      btnBoost.addEventListener('mouseleave', releaseMouseBoost);
     }
 
-    // Action Button 2: High Jump (3~4 floor escape leap)
+    // Action Button 2: High Jump
     if (btnHighJump) {
-      const pressHighJump = (e) => {
+      btnHighJump.addEventListener(
+        'touchstart',
+        (e) => {
+          e.preventDefault();
+          markTouchActive();
+          this.highJumpQueued = true;
+          btnHighJump.classList.add('pressed');
+          setTimeout(() => btnHighJump.classList.remove('pressed'), 140);
+        },
+        { passive: false }
+      );
+      btnHighJump.addEventListener('mousedown', (e) => {
+        if (this._isRecentTouch()) return;
         e.preventDefault();
-        markTouchActive();
+        this._unlock();
         this.highJumpQueued = true;
         btnHighJump.classList.add('pressed');
         setTimeout(() => btnHighJump.classList.remove('pressed'), 140);
-      };
-      btnHighJump.addEventListener('touchstart', pressHighJump, { passive: false });
-      btnHighJump.addEventListener('mousedown', pressHighJump);
+      });
     }
 
     // Action Button 3: Weapon Swap
     if (btnWeapon) {
-      const pressSwap = (e) => {
+      btnWeapon.addEventListener(
+        'touchstart',
+        (e) => {
+          e.preventDefault();
+          markTouchActive();
+          this.weaponCycleQueued = 1;
+          btnWeapon.classList.add('pressed');
+          setTimeout(() => btnWeapon.classList.remove('pressed'), 140);
+        },
+        { passive: false }
+      );
+      btnWeapon.addEventListener('mousedown', (e) => {
+        if (this._isRecentTouch()) return;
         e.preventDefault();
-        markTouchActive();
+        this._unlock();
         this.weaponCycleQueued = 1;
         btnWeapon.classList.add('pressed');
         setTimeout(() => btnWeapon.classList.remove('pressed'), 140);
-      };
-      btnWeapon.addEventListener('touchstart', pressSwap, { passive: false });
-      btnWeapon.addEventListener('mousedown', pressSwap);
+      });
     }
   }
 
   _updateMoveStick(clientX, clientY, maxRadius, knobEl) {
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY) || !Number.isFinite(this.moveStick.originX)) {
+      return;
+    }
     let rawX = clientX - this.moveStick.originX;
     let rawY = clientY - this.moveStick.originY;
     const dist = Math.hypot(rawX, rawY);
-    if (dist > maxRadius) {
+    if (dist > maxRadius && dist > 0) {
       rawX = (rawX / dist) * maxRadius;
       rawY = (rawY / dist) * maxRadius;
     }
@@ -305,7 +448,6 @@ export class InputController {
     this.moveStick.dy = rawY / maxRadius;
     knobEl.style.transform = `translate(${rawX.toFixed(1)}px, ${rawY.toFixed(1)}px)`;
 
-    // Flick stick upward past -0.52 triggers jump cleanly
     if (this.moveStick.dy < -0.52) {
       if (!this.moveStick.upJumpTriggered) {
         this.jumpQueued = true;
@@ -317,10 +459,13 @@ export class InputController {
   }
 
   _updateAimStick(clientX, clientY, maxRadius, knobEl) {
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY) || !Number.isFinite(this.aimStick.originX)) {
+      return;
+    }
     let rawX = clientX - this.aimStick.originX;
     let rawY = clientY - this.aimStick.originY;
     const dist = Math.hypot(rawX, rawY);
-    if (dist > maxRadius) {
+    if (dist > maxRadius && dist > 0) {
       rawX = (rawX / dist) * maxRadius;
       rawY = (rawY / dist) * maxRadius;
     }
@@ -329,15 +474,17 @@ export class InputController {
     knobEl.style.transform = `translate(${rawX.toFixed(1)}px, ${rawY.toFixed(1)}px)`;
 
     if (dist > 10) {
-      this.aimStick.angle = Math.atan2(rawY, rawX);
-      this.aimStick.active = true;
+      const ang = Math.atan2(rawY, rawX);
+      if (Number.isFinite(ang)) {
+        this.aimStick.angle = ang;
+        this.aimStick.active = true;
+      }
     } else {
       this.aimStick.active = false;
     }
   }
 
   samplePlayerControl(player, camera, viewportW, viewportH) {
-    // Weapon switching
     if (this.directWeaponSelect >= 0) {
       player.selectWeapon(this.directWeaponSelect);
       this.directWeaponSelect = -1;
@@ -347,27 +494,28 @@ export class InputController {
       this.weaponCycleQueued = 0;
     }
 
-    // Horizontal move: combine keyboard A/D/Arrows + Left Touch Joystick
     let kbX = 0;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) kbX -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) kbX += 1;
-    const moveX = Math.abs(this.moveStick.dx) > 0.12 ? this.moveStick.dx : kbX;
+    const stickX = Number.isFinite(this.moveStick.dx) ? this.moveStick.dx : 0;
+    const moveX = Math.abs(stickX) > 0.12 ? stickX : kbX;
 
-    // Drop down through semi-solid platform
     const dropDown =
       this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.moveStick.dy > 0.64;
 
-    // Aim Angle: Touch right stick OR Mouse world cursor
-    let aimAngle = player.aimAngle;
+    let aimAngle = Number.isFinite(player.aimAngle) ? player.aimAngle : 0;
     if (this.usingTouchAim) {
-      if (this.aimStick.active) {
+      if (this.aimStick.active && Number.isFinite(this.aimStick.angle)) {
         aimAngle = this.aimStick.angle;
       } else if (Math.abs(moveX) > 0.2) {
         aimAngle = moveX >= 0 ? 0 : Math.PI;
       }
     } else {
       const worldMouse = camera.screenToWorld(this.mouseScreenX, this.mouseScreenY, viewportW, viewportH);
-      aimAngle = Math.atan2(worldMouse.y - (player.y - 6), worldMouse.x - player.x);
+      const computedAngle = Math.atan2(worldMouse.y - (player.y - 6), worldMouse.x - player.x);
+      if (Number.isFinite(computedAngle)) {
+        aimAngle = computedAngle;
+      }
     }
 
     const boostHeld =
@@ -379,17 +527,16 @@ export class InputController {
     const firing = this.mouseDownLeft || this.aimStick.active;
 
     const ctrl = {
-      moveX,
+      moveX: Number.isFinite(moveX) ? moveX : 0,
       jumpPressed: this.jumpQueued,
       highJumpPressed: this.highJumpQueued,
       boostPressed: this.boostTapQueued,
       boostHeld,
       dropDown,
       firing,
-      aimAngle,
+      aimAngle: Number.isFinite(aimAngle) ? aimAngle : 0,
     };
 
-    // Reset single-frame impulse triggers
     this.jumpQueued = false;
     this.highJumpQueued = false;
     this.boostTapQueued = false;

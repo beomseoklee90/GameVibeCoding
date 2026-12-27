@@ -1,4 +1,5 @@
 // Dynamic Vertical Arena Camera: Smooth follow, high-altitude / fast-fall auto zoom-out, and trauma screen shake
+// Includes strict finite-number guards so transient 0x0 resize or bad coordinates can never poison world/screen transforms.
 
 import { ARENA, PHYSICS } from './config.js';
 
@@ -14,49 +15,69 @@ export class DynamicCamera {
   }
 
   addShake(intensity) {
+    if (!Number.isFinite(intensity) || intensity <= 0) return;
     this.shakeAmount = Math.min(34, Math.max(this.shakeAmount, intensity));
   }
 
   snapTo(targetX, targetY) {
-    this.x = targetX;
-    this.y = targetY;
+    if (Number.isFinite(targetX)) this.x = targetX;
+    if (Number.isFinite(targetY)) this.y = targetY;
+  }
+
+  _recoverIfInvalid() {
+    if (!Number.isFinite(this.x)) this.x = ARENA.WIDTH * 0.5;
+    if (!Number.isFinite(this.y)) this.y = ARENA.FLOOR_Y - 220;
+    if (!Number.isFinite(this.zoom) || this.zoom < 0.25) this.zoom = 0.85;
+    if (!Number.isFinite(this.targetZoom) || this.targetZoom < 0.25) this.targetZoom = 0.85;
+    if (!Number.isFinite(this.shakeAmount)) this.shakeAmount = 0;
+    if (!Number.isFinite(this.offsetX)) this.offsetX = 0;
+    if (!Number.isFinite(this.offsetY)) this.offsetY = 0;
   }
 
   update(dt, player, viewportW, viewportH) {
-    if (!player) return;
+    this._recoverIfInvalid();
+    if (!player || !Number.isFinite(dt) || dt <= 0) return;
+
+    const safeW = Number.isFinite(viewportW) && viewportW > 60 ? viewportW : 960;
+    const safeH = Number.isFinite(viewportH) && viewportH > 60 ? viewportH : 540;
+    const px = Number.isFinite(player.x) ? player.x : this.x;
+    const py = Number.isFinite(player.y) ? player.y : this.y;
+    const pvy = Number.isFinite(player.vy) ? player.vy : 0;
+    const pAim = Number.isFinite(player.aimAngle) ? player.aimAngle : 0;
 
     // Responsive base scale so mobile small screens & desktop large monitors see balanced arena area
-    const refDiagonal = Math.hypot(viewportW, viewportH);
+    const refDiagonal = Math.hypot(safeW, safeH);
     const screenScale = Math.max(0.62, Math.min(1.08, refDiagonal / 1380));
 
     // Calculate altitude factor (higher up = wider view of floor and lower enemies)
-    const altitudeFromFloor = Math.max(0, ARENA.FLOOR_Y - player.y);
+    const altitudeFromFloor = Math.max(0, ARENA.FLOOR_Y - py);
     const altitudeRatio = Math.min(1, altitudeFromFloor / 1750);
 
     // Calculate velocity factor (high jump / terminal fall speed = zoom out rapidly to spot landing pad!)
-    const verticalSpeed = Math.abs(player.vy);
+    const verticalSpeed = Math.abs(pvy);
     const speedRatio = Math.min(1, Math.max(0, (verticalSpeed - 380) / (PHYSICS.LETHAL_FALL_SPEED - 200)));
 
     const zoomOutFactor = Math.max(altitudeRatio * 0.34, speedRatio * 0.42);
-    this.targetZoom = screenScale * (1.0 - zoomOutFactor);
+    this.targetZoom = Math.max(0.32, screenScale * (1.0 - zoomOutFactor));
 
     // Zoom out faster when falling fast so player always sees the red ground warning marker
-    const zoomLerp = player.vy > PHYSICS.WARN_FALL_SPEED * 0.8 ? 6.5 : 3.4;
+    const zoomLerp = pvy > PHYSICS.WARN_FALL_SPEED * 0.8 ? 6.5 : 3.4;
     this.zoom += (this.targetZoom - this.zoom) * Math.min(1, dt * zoomLerp);
+    this.zoom = Math.max(0.32, Math.min(1.5, this.zoom));
 
     // Look-ahead downward when falling rapidly, or slightly toward aim direction
-    const aimBiasX = Math.cos(player.aimAngle || 0) * 85;
-    const fallLookAheadY = player.vy > 300 ? Math.min(280, player.vy * 0.22) : player.vy * 0.06;
+    const aimBiasX = Math.cos(pAim) * 85;
+    const fallLookAheadY = pvy > 300 ? Math.min(280, pvy * 0.22) : pvy * 0.06;
 
-    const desiredX = player.x + aimBiasX;
-    const desiredY = player.y - 35 + fallLookAheadY;
+    const desiredX = px + aimBiasX;
+    const desiredY = py - 35 + fallLookAheadY;
 
     this.x += (desiredX - this.x) * Math.min(1, dt * 8.5);
     this.y += (desiredY - this.y) * Math.min(1, dt * 8.5);
 
     // Clamp camera softly inside outer arena bounds
-    const halfViewW = (viewportW * 0.5) / this.zoom;
-    const halfViewH = (viewportH * 0.5) / this.zoom;
+    const halfViewW = (safeW * 0.5) / this.zoom;
+    const halfViewH = (safeH * 0.5) / this.zoom;
     const marginX = 240;
     const minX = Math.min(ARENA.WIDTH * 0.5, halfViewW - marginX);
     const maxX = Math.max(ARENA.WIDTH * 0.5, ARENA.WIDTH + marginX - halfViewW);
@@ -77,16 +98,26 @@ export class DynamicCamera {
       this.offsetX = 0;
       this.offsetY = 0;
     }
+
+    this._recoverIfInvalid();
   }
 
   screenToWorld(screenX, screenY, viewportW, viewportH) {
-    const wx = (screenX - viewportW * 0.5) / this.zoom + this.x;
-    const wy = (screenY - viewportH * 0.5) / this.zoom + this.y;
+    this._recoverIfInvalid();
+    const safeW = Number.isFinite(viewportW) && viewportW > 0 ? viewportW : 960;
+    const safeH = Number.isFinite(viewportH) && viewportH > 0 ? viewportH : 540;
+    const sx = Number.isFinite(screenX) ? screenX : safeW * 0.5 + 100;
+    const sy = Number.isFinite(screenY) ? screenY : safeH * 0.5;
+    const wx = (sx - safeW * 0.5) / this.zoom + this.x;
+    const wy = (sy - safeH * 0.5) / this.zoom + this.y;
     return { x: wx, y: wy };
   }
 
   applyTransform(ctx, viewportW, viewportH) {
-    ctx.translate(viewportW * 0.5 + this.offsetX, viewportH * 0.5 + this.offsetY);
+    this._recoverIfInvalid();
+    const safeW = Number.isFinite(viewportW) && viewportW > 0 ? viewportW : 960;
+    const safeH = Number.isFinite(viewportH) && viewportH > 0 ? viewportH : 540;
+    ctx.translate(safeW * 0.5 + this.offsetX, safeH * 0.5 + this.offsetY);
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.x, -this.y);
   }

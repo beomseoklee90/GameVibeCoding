@@ -1018,12 +1018,66 @@ body.pseudo-fullscreen #app-shell {
   }
 
   .scoreboard-mini {
-    top: 68px;
-    min-width: 122px;
-    padding: 5px 8px;
+    top: 58px;
+    min-width: 112px;
+    padding: 4px 7px;
+  }
+
+  .score-row {
+    font-size: 9.5px;
+    padding: 1.5px 0;
   }
 
   .killfeed {
-    top: 96px;
+    top: 86px;
+  }
+
+  /* Prevent touch buttons from colliding with top HUD on short mobile landscape screens (e.g. 340~430px height) */
+  .stick-zone {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: 138px;
+    height: 138px;
+  }
+
+  .stick-base {
+    width: 108px;
+    height: 108px;
+  }
+
+  .stick-knob {
+    width: 46px;
+    height: 46px;
+  }
+
+  .right-cluster {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: 238px;
+    height: 174px;
+  }
+
+  .right-zone {
+    width: 136px;
+    height: 136px;
+  }
+
+  .boost-btn {
+    width: 64px;
+    height: 64px;
+    left: 2px;
+    bottom: 10px;
+  }
+
+  .highjump-btn {
+    width: 58px;
+    height: 58px;
+    left: 22px;
+    top: 26px;
+  }
+
+  .weapon-btn {
+    width: 54px;
+    height: 54px;
+    right: 12px;
+    top: -6px;
   }
 }

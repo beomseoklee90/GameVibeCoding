@@ -232,9 +232,31 @@ export function updatePickups(pickups, fighters, dt, vfx, audio, player) {
   }
 }
 
+// Safe bounded O(1) angle difference [-PI, PI] (eliminates while-loop hang on NaN/Infinity!)
+function normalizeAngleDiff(targetAngle, currentAngle) {
+  if (!Number.isFinite(targetAngle) || !Number.isFinite(currentAngle)) return 0;
+  const raw = (targetAngle - currentAngle) % (Math.PI * 2);
+  if (raw > Math.PI) return raw - Math.PI * 2;
+  if (raw < -Math.PI) return raw + Math.PI * 2;
+  return raw;
+}
+
+function sanitizeFighterState(fighter, fighters) {
+  if (!Number.isFinite(fighter.x) || !Number.isFinite(fighter.y)) {
+    fighter.spawn(fighters);
+  }
+  if (!Number.isFinite(fighter.vx)) fighter.vx = 0;
+  if (!Number.isFinite(fighter.vy)) fighter.vy = 0;
+  if (!Number.isFinite(fighter.aimAngle)) fighter.aimAngle = 0;
+  if (!Number.isFinite(fighter.fuel)) fighter.fuel = PHYSICS.MAX_FUEL;
+}
+
 // Core Fighter Movement, Booster / Retro-Thrust, Fall-Death Detection & Weapon Firing
 export function updateFighterPhysics(fighter, ctrl, dt, world) {
   const { vfx, audio, camera, player, onKill, projectiles, fighters } = world;
+  if (!Number.isFinite(dt) || dt <= 0) return;
+
+  sanitizeFighterState(fighter, fighters);
 
   if (!fighter.alive) {
     fighter.respawnTimer -= dt;
@@ -259,8 +281,10 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
     }
   }
 
-  // Aim & Facing
-  fighter.aimAngle = ctrl.aimAngle;
+  // Aim & Facing (strictly guarded against NaN)
+  if (Number.isFinite(ctrl.aimAngle)) {
+    fighter.aimAngle = ctrl.aimAngle;
+  }
   fighter.facing = Math.cos(fighter.aimAngle) >= 0 ? 1 : -1;
 
   // Horizontal Acceleration
@@ -657,14 +681,17 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
       }
       if (nearest) {
         const targetAngle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
-        let diff = targetAngle - p.angle;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
+        const diff = normalizeAngleDiff(targetAngle, p.angle);
         const maxTurn = p.turnRate * dt;
         p.angle += Math.max(-maxTurn, Math.min(maxTurn, diff));
         p.vx = Math.cos(p.angle) * p.speed;
         p.vy = Math.sin(p.angle) * p.speed;
       }
+    }
+
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.vx) || !Number.isFinite(p.vy)) {
+      projectiles.splice(i, 1);
+      continue;
     }
 
     // Trail particles for Rocket & Homing Nova
@@ -990,10 +1017,8 @@ export function computeBotControl(bot, fighters, pickups, dt) {
     const jitter = (1 - bot.skill) * 0.22 * Math.sin(performance.now() * 0.007 + bot.id);
     const desiredAngle = Math.atan2(aimY - bot.y, aimX - bot.x) + jitter;
 
-    // Smooth turn
-    let diff = desiredAngle - bot.aimAngle;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
+    // Smooth turn (safe O(1) angle wrap)
+    const diff = normalizeAngleDiff(desiredAngle, bot.aimAngle);
     ctrl.aimAngle = bot.aimAngle + diff * Math.min(1, dt * 13);
 
     const inEffectiveRange = wSpec.type === 'lightning' ? bestEnemyDist <= wSpec.range : bestEnemyDist <= 960;
