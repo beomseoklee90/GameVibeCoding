@@ -5,6 +5,7 @@ import {
   PHYSICS,
   COMBAT,
   AIM_ASSIST,
+  ARC_RELIC,
   WEAPONS,
   PLATFORMS,
   PICKUP_PADS,
@@ -153,7 +154,11 @@ export class Fighter {
     return false;
   }
 
-  // Raycast straight down to find landing Y for Red Ground Impact Warning Marker
+  hasArc() {
+    return Boolean(this.alive && this.unlocked[ARC_RELIC.WEAPON_ID] && this.ammo[ARC_RELIC.WEAPON_ID] > 0);
+  }
+
+  // Raycast straight down to find landing Y
   computeGroundImpactY() {
     const footY = this.y + this.h * 0.5;
     let closestY = null;
@@ -171,27 +176,57 @@ export class Fighter {
   }
 }
 
+// Check if the 1-of-1 Unique ARC weapon currently exists anywhere in the arena (held by a fighter OR lying on the ground)
+export function isArcActiveInWorld(fighters, droppedWeapons = []) {
+  for (let i = 0; i < fighters.length; i++) {
+    if (fighters[i].hasArc()) return true;
+  }
+  for (let i = 0; i < droppedWeapons.length; i++) {
+    if (droppedWeapons[i].weaponId === ARC_RELIC.WEAPON_ID) return true;
+  }
+  return false;
+}
+
 export function createPickups() {
   return PICKUP_PADS.map((pad, index) => ({
     index,
     ...pad,
     active: true,
+    lockedByUnique: false,
     timer: 0,
     phase: Math.random() * Math.PI * 2,
   }));
 }
 
-export function updatePickups(pickups, fighters, dt, vfx, audio, player) {
+export function updatePickups(pickups, fighters, droppedWeapons, dt, vfx, audio, player, onArcEvent) {
+  const arcAlreadyOut = isArcActiveInWorld(fighters, droppedWeapons);
+
   for (let i = 0; i < pickups.length; i++) {
     const p = pickups[i];
     p.phase += dt * 3.4;
+
+    // 1-of-1 UNIQUE ARC RULE:
+    // While ANY fighter holds ARC or a dropped ARC is on the ground, freeze the ARC Shrine Pad so a 2nd copy can NEVER spawn!
+    if (p.kind === 'weapon' && p.weaponId === ARC_RELIC.WEAPON_ID) {
+      if (arcAlreadyOut) {
+        p.active = false;
+        p.lockedByUnique = true;
+        p.timer = COMBAT.PICKUP_RESPAWN_SEC;
+        continue;
+      } else {
+        p.lockedByUnique = false;
+      }
+    }
 
     if (!p.active) {
       p.timer -= dt;
       if (p.timer <= 0) {
         p.active = true;
         p.timer = 0;
-        vfx.spawnHitSparks(p.x, p.y - 22, -Math.PI * 0.5, '#00e5ff', 8);
+        vfx.spawnHitSparks(p.x, p.y - 22, -Math.PI * 0.5, '#00e5ff', 10);
+        if (p.kind === 'weapon' && p.weaponId === ARC_RELIC.WEAPON_ID && onArcEvent) {
+          onArcEvent('spawn', null, p.x, p.y);
+        }
       }
       continue;
     }
@@ -216,21 +251,28 @@ export function updatePickups(pickups, fighters, dt, vfx, audio, player) {
             if (f.isPlayer) vfx.spawnFloatingText(f.x, f.y - 40, `+${p.amount} ARMOR`, '#00e5ff', 16);
           }
         } else if (p.kind === 'weapon') {
+          // Double-guard 1-of-1 ARC uniqueness at exact moment of pickup
+          if (p.weaponId === ARC_RELIC.WEAPON_ID && isArcActiveInWorld(fighters, droppedWeapons)) {
+            p.active = false;
+            p.lockedByUnique = true;
+            p.timer = COMBAT.PICKUP_RESPAWN_SEC;
+            break;
+          }
+
           const wSpec = WEAPONS[p.weaponId];
           if (!f.unlocked[p.weaponId] || f.ammo[p.weaponId] < wSpec.maxAmmo) {
             const wasNew = !f.unlocked[p.weaponId];
             f.unlocked[p.weaponId] = true;
             f.ammo[p.weaponId] = Math.min(wSpec.maxAmmo, f.ammo[p.weaponId] + wSpec.pickupAmmo);
-            // Auto-equip superior weapon if holding weaker weapon
-            if (wasNew && p.weaponId > f.weaponId) {
-              f.weaponId = p.weaponId;
-              f.burstQueue = 0;
-            } else if (!f.isPlayer && p.weaponId > f.weaponId) {
+            if (p.weaponId === ARC_RELIC.WEAPON_ID || (wasNew && p.weaponId > f.weaponId) || (!f.isPlayer && p.weaponId > f.weaponId)) {
               f.weaponId = p.weaponId;
               f.burstQueue = 0;
             }
             consumed = true;
-            if (f.isPlayer) {
+            if (p.weaponId === ARC_RELIC.WEAPON_ID) {
+              vfx.spawnLightningArc(p.x, p.y - 90, f.x, f.y);
+              if (onArcEvent) onArcEvent('pickup', f, p.x, p.y);
+            } else if (f.isPlayer) {
               vfx.spawnFloatingText(f.x, f.y - 44, `${wSpec.code} READY!`, wSpec.color, 17);
             }
           }
@@ -239,11 +281,177 @@ export function updatePickups(pickups, fighters, dt, vfx, audio, player) {
         if (consumed) {
           p.active = false;
           p.timer = COMBAT.PICKUP_RESPAWN_SEC;
-          vfx.spawnHitSparks(p.x, p.y - 24, -Math.PI * 0.5, '#ffd43b', 12);
+          if (p.weaponId === ARC_RELIC.WEAPON_ID) p.lockedByUnique = true;
+          vfx.spawnHitSparks(p.x, p.y - 24, -Math.PI * 0.5, p.weaponId === 3 ? '#00e5ff' : '#ffd43b', 14);
           if (player) {
             const g = f.isPlayer ? 1 : audio.spatialGain(p.x, p.y, player.x, player.y);
             if (g > 0.15) audio.playPickup(p.kind);
           }
+          break;
+        }
+      }
+    }
+  }
+}
+
+// Spawn Bouncy Physical Dropped ARC Weapon on Carrier Death (with Ring-Out Void Rescue!)
+export function spawnDroppedArcWeapon(victim, isRingOut, remainingAmmo, world) {
+  const { droppedWeapons, pickups, vfx, onArcEvent } = world;
+  if (!droppedWeapons) return;
+
+  // Enforce strict 1-of-1: clear any stale dropped ARC before spawning
+  for (let i = droppedWeapons.length - 1; i >= 0; i--) {
+    if (droppedWeapons[i].weaponId === ARC_RELIC.WEAPON_ID) {
+      droppedWeapons.splice(i, 1);
+    }
+  }
+
+  // Also ensure the ARC Shrine Pad stays deactivated while the dropped weapon is on the map
+  for (let i = 0; i < pickups.length; i++) {
+    if (pickups[i].kind === 'weapon' && pickups[i].weaponId === ARC_RELIC.WEAPON_ID) {
+      pickups[i].active = false;
+      pickups[i].lockedByUnique = true;
+      pickups[i].timer = COMBAT.PICKUP_RESPAWN_SEC;
+    }
+  }
+
+  const wSpec = WEAPONS[ARC_RELIC.WEAPON_ID];
+  const dropAmmo = Math.min(wSpec.maxAmmo, Math.max(ARC_RELIC.DROP_MIN_AMMO, remainingAmmo || 0));
+
+  // If carrier died by Ring-Out (fell off outer pit or below floor), rescue ARC to Top-Center Arena Sky dropping onto 3F/5F Center!
+  const outOfSafeBounds =
+    isRingOut || victim.y > ARENA.FLOOR_Y + 40 || victim.x < 245 || victim.x > ARENA.WIDTH - 245;
+
+  const spawnX = outOfSafeBounds ? ARC_RELIC.SHRINE_X : victim.x;
+  const spawnY = outOfSafeBounds ? 440 : victim.y - 14;
+  const initVx = outOfSafeBounds ? 0 : (Math.random() - 0.5) * 210;
+  const initVy = outOfSafeBounds ? 60 : -440;
+
+  droppedWeapons.push({
+    weaponId: ARC_RELIC.WEAPON_ID,
+    ammo: dropAmmo,
+    x: spawnX,
+    y: spawnY,
+    vx: initVx,
+    vy: initVy,
+    onGround: false,
+    bounces: 0,
+    graceTimer: ARC_RELIC.PICKUP_GRACE_SEC,
+    phase: 0,
+    sparkTimer: 0,
+  });
+
+  // Dramatic Electric Discharge Burst at Drop/Respawn Site!
+  vfx.spawnHitSparks(spawnX, spawnY, -Math.PI * 0.5, '#00e5ff', 22);
+  vfx.spawnLightningArc(spawnX, Math.max(70, spawnY - 130), spawnX, spawnY);
+  vfx.shockwaves.push({
+    x: spawnX,
+    y: spawnY,
+    r: 10,
+    maxR: 135,
+    color: '#00e5ff',
+    lineWidth: 6,
+    life: 0.28,
+    maxLife: 0.28,
+  });
+
+  if (onArcEvent) {
+    onArcEvent(outOfSafeBounds ? 'return_center' : 'drop', victim, spawnX, spawnY);
+  }
+}
+
+// Update Bouncy Physical Dropped Weapons (Gravity, Elastic Platform Bounce, Void Auto-Rescue, Lightning Sparks & Fighter Pickup)
+export function updateDroppedWeapons(droppedWeapons, fighters, dt, world) {
+  if (!droppedWeapons || droppedWeapons.length === 0) return;
+  const { vfx, audio, player, onArcEvent } = world;
+
+  for (let i = droppedWeapons.length - 1; i >= 0; i--) {
+    const dw = droppedWeapons[i];
+    dw.phase += dt * 5.2;
+    if (dw.graceTimer > 0) dw.graceTimer -= dt;
+
+    // Periodic ambient lightning crackle & sparks so dropped ARC stands out across the whole arena!
+    dw.sparkTimer -= dt;
+    if (dw.sparkTimer <= 0) {
+      dw.sparkTimer = 0.14 + Math.random() * 0.12;
+      vfx.spawnHitSparks(dw.x, dw.y - 12, -Math.PI * 0.5 + (Math.random() - 0.5) * 1.4, '#00e5ff', 4);
+      if (Math.random() < 0.45) {
+        const ang = Math.random() * Math.PI * 2;
+        vfx.spawnLightningArc(dw.x, dw.y - 14, dw.x + Math.cos(ang) * 42, dw.y - 14 + Math.sin(ang) * 32);
+      }
+    }
+
+    // Physics integration & bouncy landing on arena platforms
+    if (!dw.onGround) {
+      const prevY = dw.y;
+      dw.vy = Math.min(PHYSICS.MAX_FALL_SPEED * 0.8, dw.vy + PHYSICS.GRAVITY * 0.82 * dt);
+      dw.vx *= Math.max(0, 1 - 1.1 * dt);
+      dw.x += dw.vx * dt;
+      dw.y += dw.vy * dt;
+
+      // Keep horizontally inside main arena decks so a bounce never slides into outer void pits!
+      if (dw.x < 255) {
+        dw.x = 255;
+        dw.vx = Math.abs(dw.vx) * 0.65;
+      } else if (dw.x > ARENA.WIDTH - 255) {
+        dw.x = ARENA.WIDTH - 255;
+        dw.vx = -Math.abs(dw.vx) * 0.65;
+      }
+
+      if (dw.vy >= 0) {
+        for (let p = 0; p < PLATFORMS.length; p++) {
+          const pl = PLATFORMS[p];
+          if (dw.x >= pl.x + 10 && dw.x <= pl.x + pl.w - 10 && prevY <= pl.y + 14 && dw.y >= pl.y) {
+            dw.y = pl.y;
+            if (dw.vy > 150 && dw.bounces < 3) {
+              dw.vy = -dw.vy * 0.48; // Bouncy metallic weapon rebound!
+              dw.vx *= 0.72;
+              dw.bounces++;
+              vfx.spawnHitSparks(dw.x, pl.y, -Math.PI * 0.5, '#00e5ff', 7);
+            } else {
+              dw.vy = 0;
+              dw.vx = 0;
+              dw.onGround = true;
+            }
+            break;
+          }
+        }
+      }
+
+      // Safety Rescue: if dropped weapon ever falls below Floor 1 into void, teleport to Top-Center Shrine Axis!
+      if (dw.y > ARENA.FLOOR_Y + 90) {
+        dw.x = ARC_RELIC.SHRINE_X;
+        dw.y = 440;
+        dw.vx = 0;
+        dw.vy = 50;
+        dw.bounces = 0;
+        dw.onGround = false;
+        vfx.spawnLightningArc(dw.x, 120, dw.x, dw.y);
+        if (onArcEvent) onArcEvent('return_center', null, dw.x, dw.y);
+      }
+    }
+
+    // Check Fighter Pickup Collision
+    if (dw.graceTimer <= 0) {
+      for (let j = 0; j < fighters.length; j++) {
+        const f = fighters[j];
+        if (!f.alive) continue;
+        if (Math.abs(f.x - dw.x) < 42 && Math.abs(f.y - (dw.y - 22)) < 48) {
+          const wSpec = WEAPONS[dw.weaponId];
+          f.unlocked[dw.weaponId] = true;
+          f.ammo[dw.weaponId] = Math.min(wSpec.maxAmmo, dw.ammo);
+          f.weaponId = dw.weaponId; // Auto-equip contested ARC immediately!
+          f.burstQueue = 0;
+
+          vfx.spawnHitSparks(dw.x, dw.y - 20, -Math.PI * 0.5, '#00e5ff', 18);
+          vfx.spawnLightningArc(dw.x, Math.max(80, dw.y - 120), f.x, f.y - 10);
+          if (player) {
+            const g = f.isPlayer ? 1 : audio.spatialGain(dw.x, dw.y, player.x, player.y);
+            if (g > 0.1) audio.playPickup('weapon');
+          }
+          if (onArcEvent) onArcEvent('pickup', f, dw.x, dw.y);
+
+          droppedWeapons.splice(i, 1);
           break;
         }
       }
@@ -604,14 +812,16 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
 
   // Primary Weapon Trigger
   if (ctrl.firing && fighter.fireCooldown <= 0 && fighter.burstQueue <= 0) {
-    const wSpec = WEAPONS[fighter.weaponId];
-    if (!wSpec.infinite && fighter.ammo[fighter.weaponId] <= 0) {
+    const usedId = fighter.weaponId;
+    const wSpec = WEAPONS[usedId];
+    if (!wSpec.infinite && fighter.ammo[usedId] <= 0) {
+      if (wSpec.uniqueRelic) fighter.unlocked[usedId] = false;
       fighter.cycleWeapon(-1);
     } else {
       const rateMult = fighter.isPlayer ? 1.0 : diffCfg.fireRateMult || 1.0;
       fighter.fireCooldown = wSpec.fireInterval * rateMult;
       if (!wSpec.infinite) {
-        fighter.ammo[fighter.weaponId]--;
+        fighter.ammo[usedId]--;
       }
 
       if (wSpec.type === 'rocket') {
@@ -623,8 +833,12 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
         spawnWeaponShot(fighter, wSpec, world, false);
       }
 
-      // Auto fallback if out of ammo
-      if (!wSpec.infinite && fighter.ammo[fighter.weaponId] <= 0) {
+      // Auto fallback if out of ammo (relinquish 1-of-1 Unique ARC lock so Shrine can respawn!)
+      if (!wSpec.infinite && fighter.ammo[usedId] <= 0) {
+        if (wSpec.uniqueRelic) {
+          fighter.unlocked[usedId] = false;
+          if (world.onArcEvent) world.onArcEvent('depleted', fighter, fighter.x, fighter.y);
+        }
         fighter.cycleWeapon(-1);
       }
     }
@@ -976,6 +1190,15 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world) {
 
 export function killFighter(victim, killerId, methodLabel, world) {
   if (!victim.alive) return;
+
+  // Check if victim was carrying the 1-of-1 Unique ARC Lightning BEFORE marking dead!
+  const wasCarryingArc = Boolean(
+    victim.unlocked[ARC_RELIC.WEAPON_ID] && victim.ammo[ARC_RELIC.WEAPON_ID] > 0
+  );
+  const arcRemainingAmmo = victim.ammo[ARC_RELIC.WEAPON_ID];
+  victim.unlocked[ARC_RELIC.WEAPON_ID] = false;
+  victim.ammo[ARC_RELIC.WEAPON_ID] = 0;
+
   victim.alive = false;
   victim.hp = 0;
   victim.respawnTimer = COMBAT.FIGHTER_RESPAWN_SEC;
@@ -993,27 +1216,36 @@ export function killFighter(victim, killerId, methodLabel, world) {
     killer = world.fighters.find((f) => f.id === killerId) || null;
   }
 
+  const isRingOut = Boolean(methodLabel && methodLabel.includes('RING'));
   if (killer) {
     killer.frags++;
     killer.streak++;
-    if (methodLabel && methodLabel.includes('RING')) {
+    if (isRingOut) {
       killer.ringOutKills++;
     }
   } else {
-    // Self-ring-out / suicide costs 1 frag (min 0) like classic arena tournament
     victim.frags = Math.max(0, victim.frags - 1);
   }
 
   world.onKill(killer, victim, methodLabel);
+
+  // Drop the glowing contested ARC Lightning on death (or auto-rescue to Top-Center if Ring-Out!)
+  if (wasCarryingArc) {
+    spawnDroppedArcWeapon(victim, isRingOut, arcRemainingAmmo, world);
+  }
 }
 
 // ============================================================================
-// Quake 3 Style Free-For-All (FFA) Bot AI (Difficulty-Scaled: Easy / Normal / Hard / Nightmare)
-// - Fights ALL other bots + player (true FFA)
-// - Seeks health packs when low HP, high-jumps for upper-tier weapons when on basic MG
-// - Probabilistically engages retro-thrust booster before landing (on Easy/Normal misjudges more often!)
+// Quake 3 Style Free-For-All (FFA) Bot AI (Difficulty-Scaled + High-Priority ARC Scramble!)
 // ============================================================================
-export function computeBotControl(bot, fighters, pickups, dt, difficulty = DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY]) {
+export function computeBotControl(
+  bot,
+  fighters,
+  pickups,
+  dt,
+  difficulty = DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY],
+  droppedWeapons = []
+) {
   const diffCfg = difficulty || DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
   const ctrl = {
     moveX: 0,
@@ -1034,63 +1266,109 @@ export function computeBotControl(bot, fighters, pickups, dt, difficulty = DIFFI
   if (bot.ai.strafeTimer <= 0) {
     bot.ai.strafeDir = Math.random() > 0.5 ? 1 : -1;
     bot.ai.strafeTimer = 0.75 + Math.random() * 1.25;
-    // Decide whether bot takes a brief trigger breather during this window
     bot.ai.triggerResting = Math.random() < (diffCfg.burstRestChance || 0);
   }
 
-  // 1. Find nearest living opponent (any fighter, not just player!)
+  // 1. Find nearest living opponent (Bots slightly prioritize hunting the ARC Carrier Bounty too!)
   let bestEnemy = null;
   let bestEnemyDist = Infinity;
+  let bestEnemyScore = Infinity;
   for (let i = 0; i < fighters.length; i++) {
     const other = fighters[i];
     if (!other.alive || other.id === bot.id) continue;
     const d = Math.hypot(other.x - bot.x, other.y - bot.y);
-    if (d < bestEnemyDist) {
+    // Hunting bonus against whoever holds the glowing ARC Lightning!
+    const bountyWeight = other.hasArc() ? d * 0.72 : d;
+    if (bountyWeight < bestEnemyScore) {
+      bestEnemyScore = bountyWeight;
       bestEnemyDist = d;
       bestEnemy = other;
     }
   }
 
-  // 2. Evaluate Pickup Desire (Low HP -> Health Pack; Basic Pulse MG -> Upper-tier Weapon Pad)
+  // 2. Evaluate Pickup Desire + HIGH-PRIORITY CONTESTED ARC SCRAMBLE!
   let desiredPickup = null;
+  let chasingContestedArc = false;
   const needsHealth = bot.hp < 95;
+  const criticalHealth = bot.hp < 55;
   const onlyBasicGun = bot.weaponId === 0 && Math.random() < (diffCfg.highJumpGreed || 0.7);
 
-  if (needsHealth || onlyBasicGun || bestEnemyDist > 760) {
-    let bestPadScore = Infinity;
-    for (let i = 0; i < pickups.length; i++) {
-      const p = pickups[i];
-      if (!p.active) continue;
-      if (needsHealth && p.kind !== 'health' && p.kind !== 'armor') continue;
-      if (!needsHealth && onlyBasicGun && p.kind !== 'weapon') continue;
-
-      const d = Math.hypot(p.x - bot.x, p.y - bot.y);
-      const tierBonus = p.kind === 'weapon' ? p.weaponId * 110 * (diffCfg.highJumpGreed || 0.7) : 0;
-      const score = d - tierBonus;
-      if (score < bestPadScore) {
-        bestPadScore = score;
-        desiredPickup = p;
+  // Check if a Dropped ARC is lying on the arena floor right now!
+  if (!bot.hasArc() && !criticalHealth && droppedWeapons && droppedWeapons.length > 0) {
+    for (let i = 0; i < droppedWeapons.length; i++) {
+      const dw = droppedWeapons[i];
+      if (dw.weaponId === ARC_RELIC.WEAPON_ID) {
+        const distToArc = Math.hypot(dw.x - bot.x, dw.y - bot.y);
+        // Nearby bots within 1350px drop everything to scramble for the fallen ARC!
+        if (distToArc < 1350) {
+          desiredPickup = dw;
+          chasingContestedArc = true;
+          break;
+        }
       }
     }
   }
 
-  // 3. Movement & Vertical Navigation
-  if (desiredPickup && (needsHealth || onlyBasicGun || bestEnemyDist > 680)) {
+  if (!chasingContestedArc && (needsHealth || onlyBasicGun || bestEnemyDist > 760 || !bot.hasArc())) {
+    let bestPadScore = Infinity;
+    for (let i = 0; i < pickups.length; i++) {
+      const p = pickups[i];
+      if (!p.active) continue;
+
+      const isUniqueArcPad = p.kind === 'weapon' && p.weaponId === ARC_RELIC.WEAPON_ID;
+      if (!isUniqueArcPad) {
+        if (needsHealth && p.kind !== 'health' && p.kind !== 'armor') continue;
+        if (!needsHealth && !onlyBasicGun && bestEnemyDist <= 760) continue;
+        if (!needsHealth && onlyBasicGun && p.kind !== 'weapon') continue;
+      } else if (criticalHealth) {
+        continue;
+      }
+
+      const d = Math.hypot(p.x - bot.x, p.y - bot.y);
+      const tierBonus = isUniqueArcPad
+        ? ARC_RELIC.BOT_UTILITY_BONUS
+        : p.kind === 'weapon'
+        ? p.weaponId * 110 * (diffCfg.highJumpGreed || 0.7)
+        : 0;
+      const score = d - tierBonus;
+      if (score < bestPadScore) {
+        bestPadScore = score;
+        desiredPickup = p;
+        if (isUniqueArcPad && d < 1150) chasingContestedArc = true;
+      }
+    }
+  }
+
+  // 3. Movement & Vertical Navigation (Aggressive leaps/boosts when scrambling for Dropped ARC!)
+  if (desiredPickup && (chasingContestedArc || needsHealth || onlyBasicGun || bestEnemyDist > 680)) {
     const dx = desiredPickup.x - bot.x;
     const dy = desiredPickup.y - 26 - bot.y;
-    ctrl.moveX = Math.abs(dx) > 18 ? Math.sign(dx) : 0;
+    ctrl.moveX = Math.abs(dx) > 16 ? Math.sign(dx) : 0;
 
+    const highJumpChance = chasingContestedArc ? 0.28 : 0.08 * (diffCfg.highJumpGreed || 0.7);
     if (
-      dy < -170 &&
+      dy < -160 &&
       bot.highJumpCooldown <= 0 &&
       bot.fuel >= PHYSICS.HIGH_JUMP_FUEL_COST &&
-      Math.random() < 0.08 * (diffCfg.highJumpGreed || 0.7)
+      Math.random() < highJumpChance
     ) {
       ctrl.highJumpPressed = true;
-    } else if (dy < -55 && bot.onGround) {
+    } else if (dy < -50 && bot.onGround) {
       ctrl.jumpPressed = true;
-    } else if (dy > 140 && bot.onGround) {
+    } else if (dy > 130 && bot.onGround) {
       ctrl.dropDown = true;
+    }
+
+    // Bots even pop booster dash horizontally to beat rivals to a dropped ARC!
+    if (
+      chasingContestedArc &&
+      Math.abs(dx) > 190 &&
+      Math.abs(dy) < 120 &&
+      bot.boostDashCooldown <= 0 &&
+      bot.fuel > 55 &&
+      Math.random() < 0.06
+    ) {
+      ctrl.boostPressed = true;
     }
   } else if (bestEnemy) {
     const dx = bestEnemy.x - bot.x;

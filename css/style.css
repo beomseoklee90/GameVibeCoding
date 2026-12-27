@@ -450,6 +450,28 @@ body.pseudo-fullscreen #app-shell {
   color: #ffd6de;
 }
 
+.kill-item.arc-event {
+  border-left: 2.5px solid #00e5ff;
+  border-right: 2.5px solid #00e5ff;
+  background: linear-gradient(90deg, rgba(0, 42, 68, 0.92), rgba(8, 22, 42, 0.92));
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.36);
+}
+
+.kill-item.arc-event.arc-player {
+  border-left-color: var(--gold-core);
+  border-right-color: var(--gold-core);
+  box-shadow: 0 0 14px rgba(255, 212, 59, 0.42);
+}
+
+.kf-arc {
+  color: #7df9ff;
+  letter-spacing: 0.05em;
+}
+
+.kill-item.arc-player .kf-arc {
+  color: var(--gold-core);
+}
+
 .kf-killer {
   color: #f8fafc;
 }
@@ -507,6 +529,18 @@ body.pseudo-fullscreen #app-shell {
   color: var(--text-secondary);
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
   font-variant-numeric: tabular-nums;
+}
+
+.score-row.is-arc-carrier {
+  background: rgba(0, 229, 255, 0.11);
+  box-shadow: inset 2px 0 0 #00e5ff;
+}
+
+.s-arc-badge {
+  display: inline-block;
+  margin-left: 4px;
+  color: #00e5ff;
+  text-shadow: 0 0 6px rgba(0, 229, 255, 0.85);
 }
 
 .score-row:last-child {

@@ -128,15 +128,16 @@ export const WEAPONS = [
     name: '아크 라이트닝',
     color: '#00e5ff',
     fireInterval: 0.055,
-    damage: 14,
-    range: 560,
-    knockback: 95,
+    damage: 15,
+    range: 575,
+    knockback: 100,
     recoil: 20,
     hitStop: 0,
-    shake: 3.0,
+    shake: 3.2,
     infinite: false,
-    pickupAmmo: 90,
-    maxAmmo: 200,
+    uniqueRelic: true, // Map-wide 1-of-1 Unique contested weapon!
+    pickupAmmo: 140,
+    maxAmmo: 220,
     shellCasing: false,
     type: 'lightning',
   },
@@ -162,6 +163,15 @@ export const WEAPONS = [
     type: 'nova',
   },
 ];
+
+export const ARC_RELIC = {
+  WEAPON_ID: 3,
+  SHRINE_X: 1400, // Center 3F CORE HUB shrine
+  SHRINE_Y: 1500,
+  DROP_MIN_AMMO: 85, // Guaranteed juicy charge when picked up off a slain carrier!
+  PICKUP_GRACE_SEC: 0.32,
+  BOT_UTILITY_BONUS: 1250, // High Bot AI scramble priority when ARC is dropped on the ground!
+};
 
 // 5-Floor Vertical VR Arena Platforms
 // Floor 1 (Ground: y=2440) -> Floor 2 (y=2020) -> Floor 3 (y=1560) -> Floor 4 (y=1080) -> Floor 5 Apex (y=600)
@@ -189,13 +199,13 @@ export const PLATFORMS = [
   { x: 1600, y: 1040, w: 420, h: 26, tier: 4, solid: false, label: '4F MID R' },
   { x: 2160, y: 1100, w: 440, h: 26, tier: 4, solid: false, label: '4F SKY R' },
 
-  // Floor 5: Apex Nova Crown (y ~ 580) - Extreme fall hazard below!
+  // Floor 5: Apex Nova Crown (y ~ 580)
   { x: 600, y: 660, w: 340, h: 24, tier: 5, solid: false, label: '5F WING L' },
   { x: 1150, y: 560, w: 500, h: 30, tier: 5, solid: false, label: '5F APEX CROWN' },
   { x: 1860, y: 660, w: 340, h: 24, tier: 5, solid: false, label: '5F WING R' },
 ];
 
-// Glowing Pickup Pads (15s Respawn Rule)
+// Glowing Pickup Pads (15s Respawn Rule; ARC has a SINGLE 1-of-1 Unique Shrine on 3F CORE HUB!)
 export const PICKUP_PADS = [
   // Floor 1 Pads
   { x: 520, y: 2440, kind: 'weapon', weaponId: 1, label: 'SCATTER' },
@@ -207,21 +217,21 @@ export const PICKUP_PADS = [
   // Floor 2 Pads
   { x: 390, y: 2040, kind: 'armor', amount: 60, label: '+60 ARMOR' },
   { x: 1065, y: 1980, kind: 'weapon', weaponId: 2, label: 'ROCKET' },
-  { x: 1735, y: 1980, kind: 'weapon', weaponId: 3, label: 'ARC' },
+  { x: 1735, y: 1980, kind: 'weapon', weaponId: 1, label: 'SCATTER' },
   { x: 2410, y: 2040, kind: 'armor', amount: 60, label: '+60 ARMOR' },
 
-  // Floor 3 Pads
+  // Floor 3 Pads (Center 3F CORE HUB hosts the ONLY ARC LIGHTNING Shrine in the entire arena!)
   { x: 630, y: 1560, kind: 'health', amount: 100, label: '+100 HP' },
-  { x: 1400, y: 1500, kind: 'weapon', weaponId: 2, label: 'ROCKET' },
+  { x: 1400, y: 1500, kind: 'weapon', weaponId: 3, uniqueArc: true, label: '★ UNIQUE ARC' },
   { x: 2170, y: 1560, kind: 'health', amount: 100, label: '+100 HP' },
 
   // Floor 4 Pads
-  { x: 420, y: 1100, kind: 'weapon', weaponId: 3, label: 'ARC' },
+  { x: 420, y: 1100, kind: 'weapon', weaponId: 2, label: 'ROCKET' },
   { x: 990, y: 1040, kind: 'armor', amount: 100, label: 'MEGA ARMOR' },
   { x: 1810, y: 1040, kind: 'health', amount: 120, label: 'MEGA HP' },
   { x: 2380, y: 1100, kind: 'weapon', weaponId: 2, label: 'ROCKET' },
 
-  // Floor 5 Apex Pads (High Risk / Ultimate Reward!)
+  // Floor 5 Apex Pads
   { x: 770, y: 660, kind: 'armor', amount: 100, label: 'APEX ARMOR' },
   { x: 1400, y: 560, kind: 'weapon', weaponId: 4, label: 'HOMING NOVA' },
   { x: 2030, y: 660, kind: 'health', amount: 120, label: 'APEX HP' },

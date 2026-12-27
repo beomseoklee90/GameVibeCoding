@@ -221,7 +221,7 @@ export class ArenaRenderer {
 
   render(state, viewportW, viewportH) {
     const ctx = this.ctx;
-    const { camera, fighters, pickups, projectiles, vfx, player, time } = state;
+    const { camera, fighters, pickups, droppedWeapons = [], projectiles, vfx, player, time } = state;
 
     // 1. 4-Layer Deep Cyberpunk / VR Dome Parallax Background (Screen + Parallax Space)
     this._drawMultiLayerParallax(ctx, camera, viewportW, viewportH, time);
@@ -235,8 +235,11 @@ export class ArenaRenderer {
     // 3. Pre-Baked Riveted Steel & Truss Platforms + Animated Hover-Thruster Plumes
     this._drawPlatforms(ctx, time);
 
-    // 4. Fake-Glow Holographic Pedestal Pickups (15s radial respawn)
+    // 4. Fake-Glow Holographic Pedestal Pickups (15s radial respawn + 1-of-1 Unique ARC lock badge)
     this._drawPickups(ctx, pickups, time);
+
+    // 4b. Contested Dropped ARC Weapon on Arena Floor (Sky Beacon + Bouncing Neon Gun + Lightning Sparks!)
+    this._drawDroppedWeapons(ctx, droppedWeapons, time);
 
     // 5. Fast-Drop Aerodynamic Airflow Streaks & Landing Spot Ring
     for (let i = 0; i < fighters.length; i++) {
@@ -246,7 +249,7 @@ export class ArenaRenderer {
       }
     }
 
-    // 6. Futuristic Gladiator Exo-Suits + Neon Visors + Energy Scarves + Auto-Aim Lock-On Reticle
+    // 6. Futuristic Gladiator Exo-Suits + ARC Carrier Electric Bounty Aura/Crown + Auto-Aim Lock-On Reticle
     const lockedEnemyId = player && player.alive ? player.lockOnTargetId : null;
     for (let i = 0; i < fighters.length; i++) {
       const f = fighters[i];
@@ -263,8 +266,9 @@ export class ArenaRenderer {
 
     ctx.restore();
 
-    // 9. Cinematic Vignette & High-Speed Edge Wind Streaks
+    // 9. Cinematic Vignette, High-Speed Edge Wind Streaks & Off-Screen ARC Contested Radar Pointer
     this._drawPostAtmosphere(ctx, viewportW, viewportH, player, time);
+    this._drawOffscreenArcTracker(ctx, camera, viewportW, viewportH, fighters, droppedWeapons, player, time);
   }
 
   _drawMultiLayerParallax(ctx, camera, w, h, time) {
@@ -593,6 +597,24 @@ export class ArenaRenderer {
       }
 
       if (!p.active) {
+        if (p.lockedByUnique) {
+          // 1-of-1 Unique ARC is currently held by a fighter or dropped on the map!
+          ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - 30, 18, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.font = '700 9.5px "Chakra Petch", sans-serif';
+          ctx.fillStyle = '#00e5ff';
+          ctx.textAlign = 'center';
+          ctx.fillText('IN PLAY', p.x, p.y - 27);
+          ctx.restore();
+          continue;
+        }
+
         const progress = Math.max(0, 1 - p.timer / COMBAT.PICKUP_RESPAWN_SEC);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
         ctx.lineWidth = 3;
@@ -701,6 +723,83 @@ export class ArenaRenderer {
     }
   }
 
+  _drawDroppedWeapons(ctx, droppedWeapons, time) {
+    if (!droppedWeapons || droppedWeapons.length === 0) return;
+
+    for (let i = 0; i < droppedWeapons.length; i++) {
+      const dw = droppedWeapons[i];
+      const bob = dw.onGround ? Math.sin(dw.phase) * 6 : 0;
+      const gx = dw.x;
+      const gy = dw.y - 24 + bob;
+      const pulse = 0.72 + 0.28 * Math.sin(time * 14);
+
+      ctx.save();
+
+      // 1. Tall Vertical Sky-Beacon Beam so everyone sees where the Unique ARC fell!
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const pillarGrad = ctx.createLinearGradient(gx, dw.y - 240, gx, dw.y);
+      pillarGrad.addColorStop(0, 'rgba(0, 229, 255, 0)');
+      pillarGrad.addColorStop(0.65, `rgba(0, 229, 255, ${0.14 * pulse})`);
+      pillarGrad.addColorStop(1, `rgba(0, 229, 255, ${0.38 * pulse})`);
+      ctx.fillStyle = pillarGrad;
+      ctx.fillRect(gx - 20, dw.y - 240, 40, 240);
+      ctx.restore();
+
+      // Ground Electric Pulse Ellipse
+      ctx.strokeStyle = `rgba(0, 229, 255, ${0.8 * pulse})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(gx, dw.y - 2, 28 + Math.sin(time * 12) * 5, 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Intense Neon Fake Glow Halo around Dropped ARC
+      drawFakeGlow(ctx, gx, gy, 44, '#00e5ff', 0.75 * pulse);
+
+      // 2. Crackling Mini Jagged Lightning Ring around the Weapon
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = '#80f5ff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      const ringPts = 12;
+      for (let k = 0; k <= ringPts; k++) {
+        const a = (k / ringPts) * Math.PI * 2 + time * 4;
+        const rad = 22 + Math.sin(time * 48 + k * 3.7) * 5;
+        const px = gx + Math.cos(a) * rad;
+        const py = gy + Math.sin(a) * rad * 0.72;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. Detailed ARC Cannon Sprite Rotating Gently
+      ctx.save();
+      ctx.translate(gx, gy);
+      const tilt = dw.onGround ? Math.sin(time * 4) * 0.14 : dw.vy * 0.0008;
+      ctx.rotate(tilt);
+      ctx.scale(1.12, 1.12);
+      drawDetailedWeapon(ctx, dw.weaponId, '#00e5ff', 0, time, false);
+      ctx.restore();
+
+      // 4. Floating High-Visibility Contested Tag
+      const badgeText = '⚡ ARC DROPPED!';
+      ctx.font = '700 11.5px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      const tw = ctx.measureText(badgeText).width + 14;
+      ctx.fillStyle = 'rgba(5, 12, 24, 0.9)';
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(gx - tw * 0.5, gy - 39, tw, 18);
+      ctx.strokeRect(gx - tw * 0.5, gy - 39, tw, 18);
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillText(badgeText, gx, gy - 26);
+
+      ctx.restore();
+    }
+  }
+
   _drawFallHazardIndicators(ctx, f, time) {
     const isSuperDrop = f.vy >= PHYSICS.LETHAL_FALL_SPEED;
     const dropColor = '#00e5ff';
@@ -737,6 +836,7 @@ export class ArenaRenderer {
 
   _drawFighterWithPlate(ctx, f, time, isLockedOn = false, player = null) {
     const wSpec = WEAPONS[f.weaponId];
+    const isArcCarrier = typeof f.hasArc === 'function' && f.hasArc();
 
     if (isLockedOn && player && player.alive) {
       ctx.save();
@@ -753,6 +853,11 @@ export class ArenaRenderer {
     ctx.save();
     ctx.translate(f.x, f.y);
 
+    // 0. BOUNTY / AGGRO ELECTRIC AURA under & around whoever holds the 1-of-1 ARC Lightning!
+    if (isArcCarrier) {
+      this._drawArcCarrierAura(ctx, time);
+    }
+
     drawGladiatorCharacter(ctx, f, wSpec, time);
 
     if (isLockedOn) {
@@ -762,18 +867,34 @@ export class ArenaRenderer {
     ctx.save();
     ctx.translate(0, -46);
 
+    // Overhead Lightning Crown / Bounty Icon above Nameplate when carrying ARC!
+    if (isArcCarrier) {
+      this._drawArcCarrierCrown(ctx, time);
+    }
+
     ctx.font = '700 10.5px "Chakra Petch", sans-serif';
     ctx.textAlign = 'center';
+    const labelText = f.isPlayer
+      ? isArcCarrier
+        ? '⚡ YOU [ARC]'
+        : '★ YOU'
+      : isArcCarrier
+      ? `⚡ ${f.name}`
+      : f.name;
     ctx.fillStyle = '#050811';
-    ctx.fillText(f.isPlayer ? '★ YOU' : f.name, 1, -10);
-    ctx.fillStyle = f.isPlayer ? '#00e5ff' : isLockedOn ? '#ffd43b' : '#f1f5f9';
-    ctx.fillText(f.isPlayer ? '★ YOU' : f.name, 0, -11);
+    ctx.fillText(labelText, 1, -10);
+    ctx.fillStyle = isArcCarrier ? '#00e5ff' : f.isPlayer ? '#00e5ff' : isLockedOn ? '#ffd43b' : '#f1f5f9';
+    ctx.fillText(labelText, 0, -11);
 
     const bw = 46;
     ctx.transform(1, 0, -0.25, 1, 0, 0);
     ctx.fillStyle = 'rgba(6, 10, 18, 0.88)';
-    ctx.strokeStyle = isLockedOn ? 'rgba(255, 212, 59, 0.7)' : 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = isArcCarrier
+      ? '#00e5ff'
+      : isLockedOn
+      ? 'rgba(255, 212, 59, 0.7)'
+      : 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = isArcCarrier ? 1.5 : 1;
     ctx.fillRect(-bw * 0.5, -7, bw, 8.5);
     ctx.strokeRect(-bw * 0.5, -7, bw, 8.5);
 
@@ -787,6 +908,77 @@ export class ArenaRenderer {
     ctx.fillRect(-bw * 0.5 + 1, -1.8, (bw - 2) * armorRatio, 2.4);
 
     ctx.restore();
+    ctx.restore();
+  }
+
+  _drawArcCarrierAura(ctx, time) {
+    const pulse = 0.75 + 0.25 * Math.sin(time * 16);
+    drawFakeGlow(ctx, 0, 2, 46, '#00e5ff', 0.42 * pulse);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Underfoot Dual Electric Vortex Rings
+    ctx.strokeStyle = `rgba(0, 229, 255, ${0.85 * pulse})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 26, 26 + Math.sin(time * 18) * 3, 7.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 212, 59, 0.7)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 26, 17, 4.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Crackling Electric Arcs climbing around the Carrier's body
+    ctx.strokeStyle = '#9ef8ff';
+    ctx.lineWidth = 1.7;
+    for (let b = 0; b < 2; b++) {
+      const side = b === 0 ? -1 : 1;
+      const basePhase = time * 28 + b * 3.1;
+      ctx.beginPath();
+      ctx.moveTo(side * 18, 22);
+      ctx.lineTo(side * (23 + Math.sin(basePhase) * 5), 6);
+      ctx.lineTo(side * (16 + Math.cos(basePhase * 1.3) * 6), -10);
+      ctx.lineTo(side * (21 + Math.sin(basePhase * 1.7) * 4), -24);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  _drawArcCarrierCrown(ctx, time) {
+    const bob = Math.sin(time * 10) * 2.5;
+    const cy = -29 + bob;
+
+    drawFakeGlow(ctx, 0, cy, 18, '#ffd43b', 0.65);
+
+    ctx.save();
+    ctx.translate(0, cy);
+
+    // Golden-Cyan Bounty Crown + Central Lightning Bolt Crest
+    ctx.fillStyle = '#ffd43b';
+    ctx.strokeStyle = '#050811';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-11, 5);
+    ctx.lineTo(-13, -5);
+    ctx.lineTo(-5, 0);
+    ctx.lineTo(0, -9);
+    ctx.lineTo(5, 0);
+    ctx.lineTo(13, -5);
+    ctx.lineTo(11, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Neon Cyan Gem inside Crown
+    ctx.fillStyle = '#00e5ff';
+    ctx.beginPath();
+    ctx.arc(0, 0.5, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -974,5 +1166,82 @@ export class ArenaRenderer {
       }
       ctx.restore();
     }
+  }
+
+  _drawOffscreenArcTracker(ctx, camera, w, h, fighters, droppedWeapons, player, time) {
+    if (!player || (typeof player.hasArc === 'function' && player.hasArc())) return;
+
+    let targetX = null;
+    let targetY = null;
+    let tag = '⚡ ARC';
+    let badgeColor = '#00e5ff';
+
+    if (droppedWeapons && droppedWeapons.length > 0) {
+      targetX = droppedWeapons[0].x;
+      targetY = droppedWeapons[0].y - 20;
+      tag = '⚡ ARC DROP';
+      badgeColor = '#00e5ff';
+    } else {
+      for (let i = 0; i < fighters.length; i++) {
+        const f = fighters[i];
+        if (!f.isPlayer && typeof f.hasArc === 'function' && f.hasArc()) {
+          targetX = f.x;
+          targetY = f.y;
+          tag = `👑 ${f.name}`;
+          badgeColor = '#ffd43b';
+          break;
+        }
+      }
+    }
+
+    if (targetX === null || targetY === null) return;
+
+    const sx = (targetX - camera.x) * camera.zoom + w * 0.5;
+    const sy = (targetY - camera.y) * camera.zoom + h * 0.5;
+    const padX = 56;
+    const padTop = 94;
+    const padBot = 64;
+
+    // Only draw edge radar pointer when the ARC drop or carrier is outside the current viewport
+    if (sx >= padX && sx <= w - padX && sy >= padTop && sy <= h - padBot) {
+      return;
+    }
+
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const ang = Math.atan2(sy - cy, sx - cx);
+    const clampedX = Math.max(padX, Math.min(w - padX, sx));
+    const clampedY = Math.max(padTop, Math.min(h - padBot, sy));
+
+    ctx.save();
+    ctx.translate(clampedX, clampedY);
+
+    const pulse = 0.72 + 0.28 * Math.sin(time * 12);
+    ctx.fillStyle = 'rgba(6, 12, 24, 0.88)';
+    ctx.strokeStyle = badgeColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Directional chevron arrow pointing toward offscreen ARC
+    ctx.save();
+    ctx.rotate(ang);
+    ctx.fillStyle = badgeColor;
+    ctx.globalAlpha = pulse;
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(14, -6);
+    ctx.lineTo(14, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.font = '700 8.5px "Chakra Petch", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(tag, 0, 3);
+    ctx.restore();
   }
 }

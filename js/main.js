@@ -16,6 +16,7 @@ import {
   Fighter,
   createPickups,
   updatePickups,
+  updateDroppedWeapons,
   updateFighterPhysics,
   updateProjectiles,
   computeBotControl,
@@ -54,6 +55,7 @@ class HyperDropGame {
     this.fighters = [];
     this.player = null;
     this.pickups = [];
+    this.droppedWeapons = [];
     this.projectiles = [];
 
     this._cacheHudElements();
@@ -387,6 +389,7 @@ class HyperDropGame {
   resetMatch() {
     this.vfx.clear();
     this.projectiles.length = 0;
+    this.droppedWeapons.length = 0;
     this.pickups = createPickups();
     this.fighters = [];
     this.matchTime = 0;
@@ -435,22 +438,11 @@ class HyperDropGame {
     this.announcerTimer = 2.1;
   }
 
-  _handleKill(killer, victim, methodLabel) {
+  _pushFeedItem(htmlText, extraClass = '') {
+    if (!this.dom.killfeed) return;
     const item = document.createElement('div');
-    const isFall =
-      methodLabel.includes('FALL') || methodLabel.includes('RING') || methodLabel.includes('LANDING');
-    const involvesPlayer = (killer && killer.isPlayer) || (victim && victim.isPlayer);
-    item.className = `kill-item${isFall ? ' fall-death' : ''}${involvesPlayer ? ' player-involved' : ''}`;
-
-    const killerTag = killer ? (killer.isPlayer ? 'YOU' : killer.name) : null;
-    const victimTag = victim.isPlayer ? 'YOU' : victim.name;
-
-    if (killerTag) {
-      item.innerHTML = `<span class="kf-killer">${killerTag}</span> <span class="kf-method">[${methodLabel}]</span> <span class="kf-victim">${victimTag}</span>`;
-    } else {
-      item.innerHTML = `<span class="kf-victim">${victimTag}</span> <span class="kf-method">[${methodLabel}]</span>`;
-    }
-
+    item.className = `kill-item${extraClass ? ` ${extraClass}` : ''}`;
+    item.innerHTML = htmlText;
     this.dom.killfeed.prepend(item);
     // Keep at most 3 compact lines under center timer so combat view stays completely clear!
     while (this.dom.killfeed.children.length > 3) {
@@ -461,6 +453,53 @@ class HyperDropGame {
         item.remove();
       }
     }, 4500);
+  }
+
+  _handleArcEvent(type, actor, x, y) {
+    if (type === 'drop') {
+      this._pushFeedItem('<span class="kf-arc">⚡ [ARC DROPPED!]</span>', 'arc-event');
+      this._announce('⚡ [ARC DROPPED!] SCRAMBLE!', '#00e5ff');
+      this.vfx.spawnFloatingText(x, y - 34, '⚡ ARC DROPPED!', '#00e5ff', 18);
+    } else if (type === 'return_center') {
+      this._pushFeedItem('<span class="kf-arc">⚡ [ARC RETURNED TO 3F CENTER!]</span>', 'arc-event');
+      this._announce('⚡ [ARC RETURNED TO 3F CENTER!]', '#00e5ff');
+      this.vfx.spawnFloatingText(x, y - 24, '⚡ ARC RESCUED TO CENTER!', '#00e5ff', 18);
+    } else if (type === 'pickup' && actor) {
+      const tag = actor.isPlayer ? 'YOU' : actor.name;
+      this._pushFeedItem(
+        `<span class="kf-arc">⚡ [${tag} PICKED UP ARC!]</span>`,
+        actor.isPlayer ? 'arc-event arc-player' : 'arc-event'
+      );
+      if (actor.isPlayer) {
+        this._announce('⚡ [YOU PICKED UP ARC!]', '#ffd43b');
+        this.vfx.spawnFloatingText(actor.x, actor.y - 48, '⚡ ARC EQUIPPED!', '#ffd43b', 19);
+      } else {
+        if (this.announcerTimer <= 0.3) {
+          this._announce(`⚡ [${actor.name} PICKED UP ARC!]`, '#00e5ff');
+        }
+        this.vfx.spawnFloatingText(actor.x, actor.y - 46, '⚡ ARC CARRIER!', '#00e5ff', 16);
+      }
+    } else if (type === 'spawn') {
+      this._pushFeedItem('<span class="kf-arc">⚡ [ARC SPAWNED AT 3F HUB!]</span>', 'arc-event');
+    } else if (type === 'depleted') {
+      this._pushFeedItem('<span class="kf-arc">⚡ [ARC DEPLETED // 3F RECHARGING]</span>', 'arc-event');
+    }
+    this._syncScoreboard();
+  }
+
+  _handleKill(killer, victim, methodLabel) {
+    const isFall =
+      methodLabel.includes('FALL') || methodLabel.includes('RING') || methodLabel.includes('LANDING');
+    const involvesPlayer = (killer && killer.isPlayer) || (victim && victim.isPlayer);
+    const extraClass = `${isFall ? 'fall-death ' : ''}${involvesPlayer ? 'player-involved' : ''}`.trim();
+
+    const killerTag = killer ? (killer.isPlayer ? 'YOU' : killer.name) : null;
+    const victimTag = victim.isPlayer ? 'YOU' : victim.name;
+
+    const html = killerTag
+      ? `<span class="kf-killer">${killerTag}</span> <span class="kf-method">[${methodLabel}]</span> <span class="kf-victim">${victimTag}</span>`
+      : `<span class="kf-victim">${victimTag}</span> <span class="kf-method">[${methodLabel}]</span>`;
+    this._pushFeedItem(html, extraClass);
 
     if (killer && killer.isPlayer) {
       if (killer.streak === 2) this._announce('DOUBLE FRAG!', '#ffd43b');
@@ -561,14 +600,15 @@ class HyperDropGame {
     `;
 
     const rowsHtml = sorted
-      .map(
-        (f, idx) => `
-        <div class="score-row ${f.isPlayer ? 'is-player' : ''}">
-          <span class="s-name"><em class="s-rank">#${idx + 1}</em> ${f.isPlayer ? '★ YOU' : f.name}</span>
+      .map((f, idx) => {
+        const arcBadge = f.hasArc && f.hasArc() ? '<span class="s-arc-badge" title="ARC Carrier">⚡</span>' : '';
+        return `
+        <div class="score-row ${f.isPlayer ? 'is-player' : ''} ${arcBadge ? 'is-arc-carrier' : ''}">
+          <span class="s-name"><em class="s-rank">#${idx + 1}</em> ${f.isPlayer ? '★ YOU' : f.name}${arcBadge}</span>
           <span class="s-kd"><b>${f.frags}K</b> <i class="s-sep">/</i> <span class="s-d">${f.deaths}D</span></span>
         </div>
-      `
-      )
+      `;
+      })
       .join('');
 
     this.dom.scoreboardMini.innerHTML = headerHtml + rowsHtml;
@@ -636,6 +676,7 @@ class HyperDropGame {
     const world = {
       fighters: this.fighters,
       pickups: this.pickups,
+      droppedWeapons: this.droppedWeapons,
       projectiles: this.projectiles,
       vfx: this.vfx,
       audio: this.audio,
@@ -645,18 +686,29 @@ class HyperDropGame {
       matchTime: this.matchTime,
       triggerHitStop: (sec) => this.triggerHitStop(sec),
       onKill: (killer, victim, method) => this._handleKill(killer, victim, method),
+      onArcEvent: (type, actor, x, y) => this._handleArcEvent(type, actor, x, y),
     };
 
     for (let i = 0; i < this.fighters.length; i++) {
       const f = this.fighters[i];
       const ctrl = f.isPlayer
         ? this.input.samplePlayerControl(f, this.camera, this.viewportW, this.viewportH)
-        : computeBotControl(f, this.fighters, this.pickups, dt, this.difficulty);
+        : computeBotControl(f, this.fighters, this.pickups, dt, this.difficulty, this.droppedWeapons);
       updateFighterPhysics(f, ctrl, dt, world);
     }
 
     updateProjectiles(this.projectiles, this.fighters, dt, world);
-    updatePickups(this.pickups, this.fighters, dt, this.vfx, this.audio, this.player);
+    updateDroppedWeapons(this.droppedWeapons, this.fighters, dt, world);
+    updatePickups(
+      this.pickups,
+      this.fighters,
+      this.droppedWeapons,
+      dt,
+      this.vfx,
+      this.audio,
+      this.player,
+      world.onArcEvent
+    );
     this.vfx.update(dt);
     this.camera.update(dt, this.player, this.viewportW, this.viewportH);
 
@@ -680,6 +732,7 @@ class HyperDropGame {
           camera: this.camera,
           fighters: this.fighters,
           pickups: this.pickups,
+          droppedWeapons: this.droppedWeapons,
           projectiles: this.projectiles,
           vfx: this.vfx,
           player: this.player,
