@@ -276,6 +276,63 @@ body.pseudo-fullscreen #app-shell {
   animation: pulseAlert 0.2s infinite alternate;
 }
 
+/* Top-Center 30-Second Golden Aegis Invincibility Gauge & Enemy Counter Banner */
+.invincible-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 248px;
+  background: linear-gradient(90deg, rgba(42, 30, 4, 0.94), rgba(66, 48, 8, 0.94));
+  border: 1px solid #ffd43b;
+  box-shadow: 0 0 16px rgba(255, 212, 59, 0.42);
+  padding: 3px 12px 4px;
+  pointer-events: none;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+.invincible-banner.enemy-warning {
+  background: linear-gradient(90deg, rgba(58, 8, 24, 0.94), rgba(32, 14, 34, 0.94));
+  border-color: #ff1e56;
+  box-shadow: 0 0 16px rgba(255, 30, 86, 0.45);
+}
+
+.inv-banner-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.inv-banner-text {
+  font-family: var(--font-hud);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #ffe57f;
+  white-space: nowrap;
+}
+
+.invincible-banner.enemy-warning .inv-banner-text {
+  color: #ff9eb5;
+}
+
+.inv-bar-track {
+  width: 100%;
+  height: 4px;
+  background: rgba(5, 8, 16, 0.85);
+  overflow: hidden;
+}
+
+.inv-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #00e5ff, #ffd43b);
+  transition: width 0.08s linear;
+}
+
+.invincible-banner.enemy-warning .inv-bar-fill {
+  background: linear-gradient(90deg, #ffd43b, #ff1e56);
+}
+
 @keyframes pulseAlert {
   from { transform: scale(0.99); filter: brightness(0.95); }
   to { transform: scale(1.03); filter: brightness(1.15); }
@@ -293,9 +350,9 @@ body.pseudo-fullscreen #app-shell {
 
 .weapon-rack {
   display: flex;
-  gap: 5px;
+  gap: 4px;
   background: linear-gradient(135deg, rgba(11, 18, 31, 0.9) 0%, rgba(16, 26, 44, 0.85) 100%);
-  padding: 5px 7px;
+  padding: 5px 6px;
   border: 1px solid var(--border-dim);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(10px);
@@ -308,9 +365,9 @@ body.pseudo-fullscreen #app-shell {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  min-width: 60px;
+  min-width: 54px;
   height: 48px;
-  padding: 3px 6px;
+  padding: 3px 5px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);
   font-family: var(--font-hud);
@@ -334,6 +391,12 @@ body.pseudo-fullscreen #app-shell {
   border-color: var(--amber-core);
   box-shadow: inset 0 0 12px rgba(255, 157, 28, 0.25);
   transform: translateY(-1px);
+}
+
+.weapon-slot.hyper-slot.active {
+  background: linear-gradient(180deg, rgba(255, 30, 86, 0.36) 0%, rgba(255, 30, 86, 0.1) 100%);
+  border-color: #ff1e56;
+  box-shadow: 0 0 14px rgba(255, 30, 86, 0.4), inset 0 0 12px rgba(255, 30, 86, 0.3);
 }
 
 .w-slot-top {
@@ -383,7 +446,8 @@ body.pseudo-fullscreen #app-shell {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
-  padding: 6px 11px;
+  padding: 6px 10px;
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
   transition: background 0.14s, transform 0.1s, border-color 0.14s;
@@ -463,6 +527,31 @@ body.pseudo-fullscreen #app-shell {
   box-shadow: 0 0 14px rgba(255, 212, 59, 0.42);
 }
 
+.kill-item.hyper-event {
+  border-left: 2.5px solid #ff1e56;
+  border-right: 2.5px solid #ff1e56;
+  background: linear-gradient(90deg, rgba(64, 8, 26, 0.94), rgba(24, 10, 28, 0.94));
+  box-shadow: 0 0 14px rgba(255, 30, 86, 0.45);
+  color: #ffb3c6;
+}
+
+.kill-item.invincible-event {
+  border-left: 2.5px solid #ffd43b;
+  border-right: 2.5px solid #ffd43b;
+  background: linear-gradient(90deg, rgba(56, 42, 6, 0.94), rgba(22, 24, 38, 0.94));
+  box-shadow: 0 0 14px rgba(255, 212, 59, 0.45);
+  color: #ffe885;
+}
+
+.kill-item.shield-breaker {
+  border-left: 3px solid #ff1e56;
+  border-right: 3px solid #ffd43b;
+  background: linear-gradient(90deg, rgba(90, 10, 34, 0.96), rgba(64, 42, 8, 0.96));
+  box-shadow: 0 0 18px rgba(255, 30, 86, 0.65);
+  color: #ffffff;
+  font-size: 10.5px;
+}
+
 .kf-arc {
   color: #7df9ff;
   letter-spacing: 0.05em;
@@ -536,11 +625,35 @@ body.pseudo-fullscreen #app-shell {
   box-shadow: inset 2px 0 0 #00e5ff;
 }
 
+.score-row.is-hyper-carrier {
+  background: rgba(255, 30, 86, 0.14);
+  box-shadow: inset 2px 0 0 #ff1e56;
+}
+
+.score-row.is-invincible-carrier {
+  background: rgba(255, 212, 59, 0.14);
+  box-shadow: inset 2px 0 0 #ffd43b;
+}
+
 .s-arc-badge {
   display: inline-block;
-  margin-left: 4px;
+  margin-left: 3px;
   color: #00e5ff;
   text-shadow: 0 0 6px rgba(0, 229, 255, 0.85);
+}
+
+.s-hyper-badge {
+  display: inline-block;
+  margin-left: 3px;
+  color: #ff1e56;
+  text-shadow: 0 0 6px rgba(255, 30, 86, 0.9);
+}
+
+.s-inv-badge {
+  display: inline-block;
+  margin-left: 3px;
+  color: #ffd43b;
+  text-shadow: 0 0 6px rgba(255, 212, 59, 0.9);
 }
 
 .score-row:last-child {
@@ -1016,6 +1129,115 @@ body.pseudo-fullscreen #app-shell {
   color: var(--cyan-core);
 }
 
+.map-hud-btn {
+  border-color: rgba(255, 212, 59, 0.52);
+  color: var(--gold-core);
+  background: linear-gradient(135deg, rgba(255, 212, 59, 0.14) 0%, rgba(13, 22, 38, 0.92) 100%);
+}
+
+.map-hud-btn.is-map2 {
+  border-color: #ff1e56;
+  color: #ff9eb5;
+  background: linear-gradient(135deg, rgba(255, 30, 86, 0.24) 0%, rgba(28, 16, 34, 0.94) 100%);
+}
+
+/* Arena Map Selector Panel (Map 01 Coliseum vs Map 02 Trinity Crossroads) */
+.map-select-panel {
+  background: rgba(7, 13, 24, 0.82);
+  border: 1px solid rgba(255, 212, 59, 0.34);
+  padding: 13px 16px;
+  margin-bottom: 14px;
+}
+
+.map-panel-title {
+  color: var(--gold-core);
+}
+
+.map-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.map-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 11px 13px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border-dim);
+  color: var(--text-secondary);
+  font-family: var(--font-hud);
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  transition: transform 0.1s, background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.map-option:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.map-opt-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.map-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  background: rgba(0, 229, 255, 0.2);
+  border: 1px solid rgba(0, 229, 255, 0.5);
+  color: var(--cyan-core);
+}
+
+.map2-badge {
+  background: rgba(255, 30, 86, 0.24);
+  border-color: #ff1e56;
+  color: #ff85a2;
+}
+
+.map-name-en {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+}
+
+.map-name-kr {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2efff;
+}
+
+.map-gimmick {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #9bb3d4;
+}
+
+.map-option.active[data-map="coliseum"] {
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.18) 0%, rgba(10, 22, 40, 0.9) 100%);
+  border-color: var(--cyan-core);
+  box-shadow: inset 0 0 16px rgba(0, 229, 255, 0.22);
+}
+
+.map-option.active[data-map="trinity"] {
+  background: linear-gradient(135deg, rgba(255, 30, 86, 0.22) 0%, rgba(255, 212, 59, 0.15) 100%);
+  border-color: #ff1e56;
+  box-shadow: 0 0 16px rgba(255, 30, 86, 0.24), inset 0 0 16px rgba(255, 212, 59, 0.18);
+}
+
+@media (max-width: 680px) {
+  .map-btn-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 620px) {
   .diff-btn-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -1071,7 +1293,7 @@ body.pseudo-fullscreen #app-shell {
   font-weight: 700;
   font-size: 10.5px;
   padding: 2px 7px;
-  min-width: 108px;
+  min-width: 118px;
   text-align: center;
   color: #060d18;
   clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
@@ -1082,6 +1304,7 @@ body.pseudo-fullscreen #app-shell {
 .w3 { background: #ff3b5c; color: #fff; }
 .w4 { background: #00e5ff; }
 .w5 { background: #ffd43b; }
+.w6 { background: linear-gradient(90deg, #ff1e56, #ffd43b); color: #050811; }
 
 .controls-summary {
   margin-top: 11px;

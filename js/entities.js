@@ -6,12 +6,14 @@ import {
   COMBAT,
   AIM_ASSIST,
   ARC_RELIC,
+  HYPER_RELIC,
   WEAPONS,
   PLATFORMS,
   PICKUP_PADS,
   SPAWN_POINTS,
   DIFFICULTY_PRESETS,
   DEFAULT_DIFFICULTY,
+  getActiveMapId,
 } from './config.js';
 
 export class Fighter {
@@ -39,9 +41,14 @@ export class Fighter {
     this.alive = true;
     this.respawnTimer = 0;
 
-    // Weapon inventory: slot 0 (Pulse MG) always unlocked
-    this.unlocked = [true, false, false, false, false];
-    this.ammo = [999, 0, 0, 0, 0];
+    // 30-Second Golden Aegis Invincibility Buff (Map 2 Right Tunnel Core)
+    this.invincibleTimer = 0;
+    this.invincibleMax = COMBAT.INVINCIBLE_DURATION_SEC;
+    this.immuneTextCooldown = 0;
+
+    // Weapon inventory: slot 0 (Pulse MG) always unlocked; supports all 6 weapons (0..5 including HYPER-CANON)
+    this.unlocked = WEAPONS.map((_, idx) => idx === 0);
+    this.ammo = WEAPONS.map((w) => (w.infinite ? 999 : 0));
     this.weaponId = 0;
     this.fireCooldown = 0;
     this.burstQueue = 0;
@@ -49,8 +56,8 @@ export class Fighter {
 
     this.aimAngle = 0;
     this.facing = 1;
-    this.lockOnTargetId = null; // Active close/mid-range aim-assist target for player
-    this.posHistory = [];       // Time-stamped position trail so bots perceive fast/boosting motion 0.25~0.4s late!
+    this.lockOnTargetId = null;
+    this.posHistory = [];
 
     // Movement & Retro-Thrust States
     this.boostDashCooldown = 0;
@@ -115,8 +122,10 @@ export class Fighter {
     this.armor = COMBAT.SPAWN_ARMOR;
     this.fuel = PHYSICS.MAX_FUEL;
     this.alive = true;
-    this.unlocked = [true, false, false, false, false];
-    this.ammo = [999, 0, 0, 0, 0];
+    this.invincibleTimer = 0;
+    this.immuneTextCooldown = 0;
+    this.unlocked = WEAPONS.map((_, idx) => idx === 0);
+    this.ammo = WEAPONS.map((w) => (w.infinite ? 999 : 0));
     this.weaponId = 0;
     this.fireCooldown = 0.25;
     this.burstQueue = 0;
@@ -154,8 +163,20 @@ export class Fighter {
     return false;
   }
 
+  hasWeapon(weaponId) {
+    return Boolean(this.alive && this.unlocked[weaponId] && this.ammo[weaponId] > 0);
+  }
+
   hasArc() {
-    return Boolean(this.alive && this.unlocked[ARC_RELIC.WEAPON_ID] && this.ammo[ARC_RELIC.WEAPON_ID] > 0);
+    return this.hasWeapon(ARC_RELIC.WEAPON_ID);
+  }
+
+  hasHyper() {
+    return this.hasWeapon(HYPER_RELIC.WEAPON_ID);
+  }
+
+  isInvincible() {
+    return Boolean(this.alive && this.invincibleTimer > 0);
   }
 
   // Raycast straight down to find landing Y
@@ -176,15 +197,23 @@ export class Fighter {
   }
 }
 
-// Check if the 1-of-1 Unique ARC weapon currently exists anywhere in the arena (held by a fighter OR lying on the ground)
-export function isArcActiveInWorld(fighters, droppedWeapons = []) {
+// Check if a 1-of-1 Unique Weapon (ARC id=3 or HYPER-CANON id=5) currently exists anywhere in the arena
+export function isUniqueWeaponActiveInWorld(weaponId, fighters, droppedWeapons = []) {
   for (let i = 0; i < fighters.length; i++) {
-    if (fighters[i].hasArc()) return true;
+    if (fighters[i].hasWeapon(weaponId)) return true;
   }
   for (let i = 0; i < droppedWeapons.length; i++) {
-    if (droppedWeapons[i].weaponId === ARC_RELIC.WEAPON_ID) return true;
+    if (droppedWeapons[i].weaponId === weaponId) return true;
   }
   return false;
+}
+
+export function isArcActiveInWorld(fighters, droppedWeapons = []) {
+  return isUniqueWeaponActiveInWorld(ARC_RELIC.WEAPON_ID, fighters, droppedWeapons);
+}
+
+export function isHyperActiveInWorld(fighters, droppedWeapons = []) {
+  return isUniqueWeaponActiveInWorld(HYPER_RELIC.WEAPON_ID, fighters, droppedWeapons);
 }
 
 export function createPickups() {
@@ -194,24 +223,25 @@ export function createPickups() {
     active: true,
     lockedByUnique: false,
     timer: 0,
+    maxTimer: pad.respawnSec || COMBAT.PICKUP_RESPAWN_SEC,
     phase: Math.random() * Math.PI * 2,
   }));
 }
 
 export function updatePickups(pickups, fighters, droppedWeapons, dt, vfx, audio, player, onArcEvent) {
-  const arcAlreadyOut = isArcActiveInWorld(fighters, droppedWeapons);
-
   for (let i = 0; i < pickups.length; i++) {
     const p = pickups[i];
     p.phase += dt * 3.4;
 
-    // 1-of-1 UNIQUE ARC RULE:
-    // While ANY fighter holds ARC or a dropped ARC is on the ground, freeze the ARC Shrine Pad so a 2nd copy can NEVER spawn!
-    if (p.kind === 'weapon' && p.weaponId === ARC_RELIC.WEAPON_ID) {
-      if (arcAlreadyOut) {
+    // 1-of-1 UNIQUE WEAPON RULE (Applies to both ARC id=3 and Map 2's HYPER-CANON id=5!):
+    // While ANY fighter holds the weapon or a dropped copy is on the ground, freeze its spawn pad!
+    const isUniqueWeaponPad = p.kind === 'weapon' && WEAPONS[p.weaponId] && WEAPONS[p.weaponId].uniqueRelic;
+    if (isUniqueWeaponPad) {
+      const alreadyOut = isUniqueWeaponActiveInWorld(p.weaponId, fighters, droppedWeapons);
+      if (alreadyOut) {
         p.active = false;
         p.lockedByUnique = true;
-        p.timer = COMBAT.PICKUP_RESPAWN_SEC;
+        p.timer = p.respawnSec || COMBAT.PICKUP_RESPAWN_SEC;
         continue;
       } else {
         p.lockedByUnique = false;
@@ -223,9 +253,21 @@ export function updatePickups(pickups, fighters, droppedWeapons, dt, vfx, audio,
       if (p.timer <= 0) {
         p.active = true;
         p.timer = 0;
-        vfx.spawnHitSparks(p.x, p.y - 22, -Math.PI * 0.5, '#00e5ff', 10);
-        if (p.kind === 'weapon' && p.weaponId === ARC_RELIC.WEAPON_ID && onArcEvent) {
-          onArcEvent('spawn', null, p.x, p.y);
+        const sparkCol =
+          p.kind === 'invincible'
+            ? '#ffd43b'
+            : p.kind === 'weapon' && p.weaponId === HYPER_RELIC.WEAPON_ID
+            ? '#ff1e56'
+            : '#00e5ff';
+        vfx.spawnHitSparks(p.x, p.y - 22, -Math.PI * 0.5, sparkCol, 12);
+        if (onArcEvent) {
+          if (p.kind === 'weapon' && p.weaponId === ARC_RELIC.WEAPON_ID) {
+            onArcEvent('spawn', null, p.x, p.y);
+          } else if (p.kind === 'weapon' && p.weaponId === HYPER_RELIC.WEAPON_ID) {
+            onArcEvent('hyper_spawn', null, p.x, p.y);
+          } else if (p.kind === 'invincible') {
+            onArcEvent('invincible_spawn', null, p.x, p.y);
+          }
         }
       }
       continue;
@@ -235,7 +277,7 @@ export function updatePickups(pickups, fighters, droppedWeapons, dt, vfx, audio,
     for (let j = 0; j < fighters.length; j++) {
       const f = fighters[j];
       if (!f.alive) continue;
-      if (Math.abs(f.x - p.x) < 34 && Math.abs(f.y - (p.y - 26)) < 42) {
+      if (Math.abs(f.x - p.x) < 36 && Math.abs(f.y - (p.y - 26)) < 44) {
         let consumed = false;
 
         if (p.kind === 'health') {
@@ -250,27 +292,52 @@ export function updatePickups(pickups, fighters, droppedWeapons, dt, vfx, audio,
             consumed = true;
             if (f.isPlayer) vfx.spawnFloatingText(f.x, f.y - 40, `+${p.amount} ARMOR`, '#00e5ff', 16);
           }
+        } else if (p.kind === 'invincible') {
+          // 30-SECOND GOLDEN AEGIS INVINCIBILITY BUFF CORE (Map 2 Right Tunnel!)
+          const dur = p.duration || COMBAT.INVINCIBLE_DURATION_SEC;
+          f.invincibleTimer = dur;
+          f.invincibleMax = dur;
+          consumed = true;
+          vfx.shockwaves.push({
+            x: f.x,
+            y: f.y,
+            r: 14,
+            maxR: 155,
+            color: '#ffd43b',
+            lineWidth: 8,
+            life: 0.3,
+            maxLife: 0.3,
+          });
+          vfx.spawnHitSparks(f.x, f.y - 10, -Math.PI * 0.5, '#ffd43b', 22);
+          if (onArcEvent) onArcEvent('invincible_pickup', f, p.x, p.y);
         } else if (p.kind === 'weapon') {
-          // Double-guard 1-of-1 ARC uniqueness at exact moment of pickup
-          if (p.weaponId === ARC_RELIC.WEAPON_ID && isArcActiveInWorld(fighters, droppedWeapons)) {
+          const wSpec = WEAPONS[p.weaponId];
+          // Double-guard 1-of-1 uniqueness at exact moment of pickup
+          if (wSpec.uniqueRelic && isUniqueWeaponActiveInWorld(p.weaponId, fighters, droppedWeapons)) {
             p.active = false;
             p.lockedByUnique = true;
-            p.timer = COMBAT.PICKUP_RESPAWN_SEC;
+            p.timer = p.respawnSec || COMBAT.PICKUP_RESPAWN_SEC;
             break;
           }
 
-          const wSpec = WEAPONS[p.weaponId];
           if (!f.unlocked[p.weaponId] || f.ammo[p.weaponId] < wSpec.maxAmmo) {
             const wasNew = !f.unlocked[p.weaponId];
             f.unlocked[p.weaponId] = true;
             f.ammo[p.weaponId] = Math.min(wSpec.maxAmmo, f.ammo[p.weaponId] + wSpec.pickupAmmo);
-            if (p.weaponId === ARC_RELIC.WEAPON_ID || (wasNew && p.weaponId > f.weaponId) || (!f.isPlayer && p.weaponId > f.weaponId)) {
+            if (
+              wSpec.uniqueRelic ||
+              (wasNew && p.weaponId > f.weaponId) ||
+              (!f.isPlayer && p.weaponId > f.weaponId)
+            ) {
               f.weaponId = p.weaponId;
               f.burstQueue = 0;
             }
             consumed = true;
-            if (p.weaponId === ARC_RELIC.WEAPON_ID) {
-              vfx.spawnLightningArc(p.x, p.y - 90, f.x, f.y);
+            if (p.weaponId === HYPER_RELIC.WEAPON_ID) {
+              vfx.spawnLightningArc(p.x, p.y - 95, f.x, f.y, '#ff1e56');
+              if (onArcEvent) onArcEvent('hyper_pickup', f, p.x, p.y);
+            } else if (p.weaponId === ARC_RELIC.WEAPON_ID) {
+              vfx.spawnLightningArc(p.x, p.y - 90, f.x, f.y, '#00e5ff');
               if (onArcEvent) onArcEvent('pickup', f, p.x, p.y);
             } else if (f.isPlayer) {
               vfx.spawnFloatingText(f.x, f.y - 44, `${wSpec.code} READY!`, wSpec.color, 17);
@@ -280,12 +347,22 @@ export function updatePickups(pickups, fighters, droppedWeapons, dt, vfx, audio,
 
         if (consumed) {
           p.active = false;
-          p.timer = COMBAT.PICKUP_RESPAWN_SEC;
-          if (p.weaponId === ARC_RELIC.WEAPON_ID) p.lockedByUnique = true;
-          vfx.spawnHitSparks(p.x, p.y - 24, -Math.PI * 0.5, p.weaponId === 3 ? '#00e5ff' : '#ffd43b', 14);
+          p.maxTimer = p.respawnSec || COMBAT.PICKUP_RESPAWN_SEC;
+          p.timer = p.maxTimer;
+          if (isUniqueWeaponPad) p.lockedByUnique = true;
+
+          const burstColor =
+            p.kind === 'invincible'
+              ? '#ffd43b'
+              : p.weaponId === HYPER_RELIC.WEAPON_ID
+              ? '#ff1e56'
+              : p.weaponId === ARC_RELIC.WEAPON_ID
+              ? '#00e5ff'
+              : '#ffd43b';
+          vfx.spawnHitSparks(p.x, p.y - 24, -Math.PI * 0.5, burstColor, 14);
           if (player) {
             const g = f.isPlayer ? 1 : audio.spatialGain(p.x, p.y, player.x, player.y);
-            if (g > 0.15) audio.playPickup(p.kind);
+            if (g > 0.12) audio.playPickup(p.kind === 'invincible' ? 'invincible' : p.kind);
           }
           break;
         }
@@ -294,41 +371,67 @@ export function updatePickups(pickups, fighters, droppedWeapons, dt, vfx, audio,
   }
 }
 
-// Spawn Bouncy Physical Dropped ARC Weapon on Carrier Death (with Ring-Out Void Rescue!)
-export function spawnDroppedArcWeapon(victim, isRingOut, remainingAmmo, world) {
+// Spawn Bouncy Physical Dropped Unique Weapon (ARC or Map 2 HYPER-CANON) on Carrier Death!
+// - Ring-Out Rescue Rule:
+//   * HYPER-CANON (weaponId=5) respawns back in place at the Left Crimson Tunnel Pedestal (x=280, y=2412)!
+//   * ARC Lightning (weaponId=3) respawns at Top-Center Arena Sky (x=1400, y=440)!
+export function spawnDroppedUniqueWeapon(weaponId, victim, isRingOut, remainingAmmo, world) {
   const { droppedWeapons, pickups, vfx, onArcEvent } = world;
   if (!droppedWeapons) return;
 
-  // Enforce strict 1-of-1: clear any stale dropped ARC before spawning
+  const isHyper = weaponId === HYPER_RELIC.WEAPON_ID;
+  const relicCfg = isHyper ? HYPER_RELIC : ARC_RELIC;
+  const themeColor = isHyper ? '#ff1e56' : '#00e5ff';
+
+  // Enforce strict 1-of-1 per unique weaponId
   for (let i = droppedWeapons.length - 1; i >= 0; i--) {
-    if (droppedWeapons[i].weaponId === ARC_RELIC.WEAPON_ID) {
+    if (droppedWeapons[i].weaponId === weaponId) {
       droppedWeapons.splice(i, 1);
     }
   }
 
-  // Also ensure the ARC Shrine Pad stays deactivated while the dropped weapon is on the map
+  // Ensure corresponding Shrine Pad stays deactivated while the dropped weapon is on the map
   for (let i = 0; i < pickups.length; i++) {
-    if (pickups[i].kind === 'weapon' && pickups[i].weaponId === ARC_RELIC.WEAPON_ID) {
+    if (pickups[i].kind === 'weapon' && pickups[i].weaponId === weaponId) {
       pickups[i].active = false;
       pickups[i].lockedByUnique = true;
       pickups[i].timer = COMBAT.PICKUP_RESPAWN_SEC;
     }
   }
 
-  const wSpec = WEAPONS[ARC_RELIC.WEAPON_ID];
-  const dropAmmo = Math.min(wSpec.maxAmmo, Math.max(ARC_RELIC.DROP_MIN_AMMO, remainingAmmo || 0));
+  const wSpec = WEAPONS[weaponId];
+  const dropAmmo = Math.min(wSpec.maxAmmo, Math.max(relicCfg.DROP_MIN_AMMO, remainingAmmo || 0));
 
-  // If carrier died by Ring-Out (fell off outer pit or below floor), rescue ARC to Top-Center Arena Sky dropping onto 3F/5F Center!
+  const safeEdgeX = getActiveMapId() === 'trinity' ? 182 : 245;
   const outOfSafeBounds =
-    isRingOut || victim.y > ARENA.FLOOR_Y + 40 || victim.x < 245 || victim.x > ARENA.WIDTH - 245;
+    isRingOut || victim.y > ARENA.FLOOR_Y + 40 || victim.x < safeEdgeX || victim.x > ARENA.WIDTH - safeEdgeX;
 
-  const spawnX = outOfSafeBounds ? ARC_RELIC.SHRINE_X : victim.x;
-  const spawnY = outOfSafeBounds ? 440 : victim.y - 14;
-  const initVx = outOfSafeBounds ? 0 : (Math.random() - 0.5) * 210;
-  const initVy = outOfSafeBounds ? 60 : -440;
+  let spawnX = victim.x;
+  let spawnY = victim.y - 14;
+  let initVx = (Math.random() - 0.5) * 200;
+  let initVy = -420;
+
+  if (outOfSafeBounds) {
+    if (isHyper) {
+      // HYPER-CANON Ring-Out Rescue -> Respawns directly back at Left Crimson Tunnel Pedestal!
+      spawnX = HYPER_RELIC.SHRINE_X;
+      spawnY = HYPER_RELIC.SHRINE_Y - 28;
+      initVx = 0;
+      initVy = -140;
+    } else {
+      // ARC Ring-Out Rescue -> Top-Center Sky dropping onto 3F/5F Center!
+      spawnX = ARC_RELIC.SHRINE_X;
+      spawnY = 440;
+      initVx = 0;
+      initVy = 60;
+    }
+  } else if (getActiveMapId() === 'trinity' && victim.y > 2246 && (victim.x < 1080 || victim.x > 1720)) {
+    // Inside tight Left/Right tunnel: lower pop velocity so weapon doesn't clip through the tunnel ceiling!
+    initVy = -250;
+  }
 
   droppedWeapons.push({
-    weaponId: ARC_RELIC.WEAPON_ID,
+    weaponId,
     ammo: dropAmmo,
     x: spawnX,
     y: spawnY,
@@ -336,52 +439,62 @@ export function spawnDroppedArcWeapon(victim, isRingOut, remainingAmmo, world) {
     vy: initVy,
     onGround: false,
     bounces: 0,
-    graceTimer: ARC_RELIC.PICKUP_GRACE_SEC,
+    graceTimer: relicCfg.PICKUP_GRACE_SEC,
     phase: 0,
     sparkTimer: 0,
   });
 
-  // Dramatic Electric Discharge Burst at Drop/Respawn Site!
-  vfx.spawnHitSparks(spawnX, spawnY, -Math.PI * 0.5, '#00e5ff', 22);
-  vfx.spawnLightningArc(spawnX, Math.max(70, spawnY - 130), spawnX, spawnY);
+  vfx.spawnHitSparks(spawnX, spawnY, -Math.PI * 0.5, themeColor, 22);
+  vfx.spawnLightningArc(spawnX, Math.max(70, spawnY - 120), spawnX, spawnY, themeColor);
   vfx.shockwaves.push({
     x: spawnX,
     y: spawnY,
     r: 10,
-    maxR: 135,
-    color: '#00e5ff',
+    maxR: 140,
+    color: themeColor,
     lineWidth: 6,
     life: 0.28,
     maxLife: 0.28,
   });
 
   if (onArcEvent) {
-    onArcEvent(outOfSafeBounds ? 'return_center' : 'drop', victim, spawnX, spawnY);
+    if (isHyper) {
+      onArcEvent(outOfSafeBounds ? 'hyper_return_left' : 'hyper_drop', victim, spawnX, spawnY);
+    } else {
+      onArcEvent(outOfSafeBounds ? 'return_center' : 'drop', victim, spawnX, spawnY);
+    }
   }
 }
 
-// Update Bouncy Physical Dropped Weapons (Gravity, Elastic Platform Bounce, Void Auto-Rescue, Lightning Sparks & Fighter Pickup)
+export function spawnDroppedArcWeapon(victim, isRingOut, remainingAmmo, world) {
+  return spawnDroppedUniqueWeapon(ARC_RELIC.WEAPON_ID, victim, isRingOut, remainingAmmo, world);
+}
+
+// Update Bouncy Physical Dropped Unique Weapons (ARC & HYPER-CANON)
 export function updateDroppedWeapons(droppedWeapons, fighters, dt, world) {
   if (!droppedWeapons || droppedWeapons.length === 0) return;
   const { vfx, audio, player, onArcEvent } = world;
+  const minSafeX = getActiveMapId() === 'trinity' ? 195 : 255;
 
   for (let i = droppedWeapons.length - 1; i >= 0; i--) {
     const dw = droppedWeapons[i];
+    const isHyper = dw.weaponId === HYPER_RELIC.WEAPON_ID;
+    const themeColor = isHyper ? '#ff1e56' : '#00e5ff';
+
     dw.phase += dt * 5.2;
     if (dw.graceTimer > 0) dw.graceTimer -= dt;
 
-    // Periodic ambient lightning crackle & sparks so dropped ARC stands out across the whole arena!
+    // Periodic ambient lightning crackle & sparks
     dw.sparkTimer -= dt;
     if (dw.sparkTimer <= 0) {
       dw.sparkTimer = 0.14 + Math.random() * 0.12;
-      vfx.spawnHitSparks(dw.x, dw.y - 12, -Math.PI * 0.5 + (Math.random() - 0.5) * 1.4, '#00e5ff', 4);
+      vfx.spawnHitSparks(dw.x, dw.y - 12, -Math.PI * 0.5 + (Math.random() - 0.5) * 1.4, themeColor, 4);
       if (Math.random() < 0.45) {
         const ang = Math.random() * Math.PI * 2;
-        vfx.spawnLightningArc(dw.x, dw.y - 14, dw.x + Math.cos(ang) * 42, dw.y - 14 + Math.sin(ang) * 32);
+        vfx.spawnLightningArc(dw.x, dw.y - 14, dw.x + Math.cos(ang) * 42, dw.y - 14 + Math.sin(ang) * 32, themeColor);
       }
     }
 
-    // Physics integration & bouncy landing on arena platforms
     if (!dw.onGround) {
       const prevY = dw.y;
       dw.vy = Math.min(PHYSICS.MAX_FALL_SPEED * 0.8, dw.vy + PHYSICS.GRAVITY * 0.82 * dt);
@@ -389,13 +502,25 @@ export function updateDroppedWeapons(droppedWeapons, fighters, dt, world) {
       dw.x += dw.vx * dt;
       dw.y += dw.vy * dt;
 
-      // Keep horizontally inside main arena decks so a bounce never slides into outer void pits!
-      if (dw.x < 255) {
-        dw.x = 255;
+      // Keep horizontally inside main arena / tunnel decks so a bounce never slides into outer void pits!
+      if (dw.x < minSafeX) {
+        dw.x = minSafeX;
         dw.vx = Math.abs(dw.vx) * 0.65;
-      } else if (dw.x > ARENA.WIDTH - 255) {
-        dw.x = ARENA.WIDTH - 255;
+      } else if (dw.x > ARENA.WIDTH - minSafeX) {
+        dw.x = ARENA.WIDTH - minSafeX;
         dw.vx = -Math.abs(dw.vx) * 0.65;
+      }
+
+      // Prevent bouncing upward through solid tunnel ceilings!
+      if (dw.vy < 0) {
+        for (let p = 0; p < PLATFORMS.length; p++) {
+          const pl = PLATFORMS[p];
+          if (pl.blockBottom && dw.x >= pl.x && dw.x <= pl.x + pl.w && prevY >= pl.y + pl.h && dw.y <= pl.y + pl.h + 18) {
+            dw.y = pl.y + pl.h + 18;
+            dw.vy = Math.abs(dw.vy) * 0.35;
+            break;
+          }
+        }
       }
 
       if (dw.vy >= 0) {
@@ -404,10 +529,10 @@ export function updateDroppedWeapons(droppedWeapons, fighters, dt, world) {
           if (dw.x >= pl.x + 10 && dw.x <= pl.x + pl.w - 10 && prevY <= pl.y + 14 && dw.y >= pl.y) {
             dw.y = pl.y;
             if (dw.vy > 150 && dw.bounces < 3) {
-              dw.vy = -dw.vy * 0.48; // Bouncy metallic weapon rebound!
+              dw.vy = -dw.vy * 0.48;
               dw.vx *= 0.72;
               dw.bounces++;
-              vfx.spawnHitSparks(dw.x, pl.y, -Math.PI * 0.5, '#00e5ff', 7);
+              vfx.spawnHitSparks(dw.x, pl.y, -Math.PI * 0.5, themeColor, 7);
             } else {
               dw.vy = 0;
               dw.vx = 0;
@@ -418,16 +543,27 @@ export function updateDroppedWeapons(droppedWeapons, fighters, dt, world) {
         }
       }
 
-      // Safety Rescue: if dropped weapon ever falls below Floor 1 into void, teleport to Top-Center Shrine Axis!
+      // Safety Rescue if dropped weapon ever falls below Floor 1 into void
       if (dw.y > ARENA.FLOOR_Y + 90) {
-        dw.x = ARC_RELIC.SHRINE_X;
-        dw.y = 440;
-        dw.vx = 0;
-        dw.vy = 50;
-        dw.bounces = 0;
-        dw.onGround = false;
-        vfx.spawnLightningArc(dw.x, 120, dw.x, dw.y);
-        if (onArcEvent) onArcEvent('return_center', null, dw.x, dw.y);
+        if (isHyper) {
+          dw.x = HYPER_RELIC.SHRINE_X;
+          dw.y = HYPER_RELIC.SHRINE_Y - 24;
+          dw.vx = 0;
+          dw.vy = 40;
+          dw.bounces = 0;
+          dw.onGround = false;
+          vfx.spawnLightningArc(dw.x, dw.y - 120, dw.x, dw.y, '#ff1e56');
+          if (onArcEvent) onArcEvent('hyper_return_left', null, dw.x, dw.y);
+        } else {
+          dw.x = ARC_RELIC.SHRINE_X;
+          dw.y = 440;
+          dw.vx = 0;
+          dw.vy = 50;
+          dw.bounces = 0;
+          dw.onGround = false;
+          vfx.spawnLightningArc(dw.x, 120, dw.x, dw.y, '#00e5ff');
+          if (onArcEvent) onArcEvent('return_center', null, dw.x, dw.y);
+        }
       }
     }
 
@@ -440,16 +576,18 @@ export function updateDroppedWeapons(droppedWeapons, fighters, dt, world) {
           const wSpec = WEAPONS[dw.weaponId];
           f.unlocked[dw.weaponId] = true;
           f.ammo[dw.weaponId] = Math.min(wSpec.maxAmmo, dw.ammo);
-          f.weaponId = dw.weaponId; // Auto-equip contested ARC immediately!
+          f.weaponId = dw.weaponId; // Auto-equip contested unique weapon immediately!
           f.burstQueue = 0;
 
-          vfx.spawnHitSparks(dw.x, dw.y - 20, -Math.PI * 0.5, '#00e5ff', 18);
-          vfx.spawnLightningArc(dw.x, Math.max(80, dw.y - 120), f.x, f.y - 10);
+          vfx.spawnHitSparks(dw.x, dw.y - 20, -Math.PI * 0.5, themeColor, 18);
+          vfx.spawnLightningArc(dw.x, Math.max(80, dw.y - 120), f.x, f.y - 10, themeColor);
           if (player) {
             const g = f.isPlayer ? 1 : audio.spatialGain(dw.x, dw.y, player.x, player.y);
             if (g > 0.1) audio.playPickup('weapon');
           }
-          if (onArcEvent) onArcEvent('pickup', f, dw.x, dw.y);
+          if (onArcEvent) {
+            onArcEvent(isHyper ? 'hyper_pickup' : 'pickup', f, dw.x, dw.y);
+          }
 
           droppedWeapons.splice(i, 1);
           break;
@@ -586,12 +724,16 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
     fighter.posHistory.shift();
   }
 
-  // Cooldowns
+  // Cooldowns & 30s Golden Aegis Invincibility Countdown
   if (fighter.fireCooldown > 0) fighter.fireCooldown -= dt;
   if (fighter.boostDashCooldown > 0) fighter.boostDashCooldown -= dt;
   if (fighter.highJumpCooldown > 0) fighter.highJumpCooldown -= dt;
   if (fighter.hitFlashTimer > 0) fighter.hitFlashTimer -= dt;
   if (fighter.dropThroughTimer > 0) fighter.dropThroughTimer -= dt;
+  if (fighter.immuneTextCooldown > 0) fighter.immuneTextCooldown -= dt;
+  if (fighter.invincibleTimer > 0) {
+    fighter.invincibleTimer = Math.max(0, fighter.invincibleTimer - dt);
+  }
   if (fighter.lastHitTimer > 0) {
     fighter.lastHitTimer -= dt;
     if (fighter.lastHitTimer <= 0) {
@@ -618,7 +760,6 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
   const accel = fighter.onGround ? PHYSICS.MOVE_ACCEL : PHYSICS.AIR_ACCEL;
   if (Math.abs(ctrl.moveX) > 0.08) {
     const desiredVx = ctrl.moveX * speedCap;
-    // Preserve high knockback / dash speeds when moving in same direction
     if (Math.sign(desiredVx) !== Math.sign(fighter.vx) || Math.abs(fighter.vx) < Math.abs(desiredVx)) {
       fighter.vx += ctrl.moveX * accel * dt;
       if (Math.abs(fighter.vx) > speedCap && fighter.onGround) {
@@ -646,7 +787,7 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
     vfx.spawnHitSparks(fighter.x, fighter.y + fighter.h * 0.5, -Math.PI * 0.5, '#cbd5e1', 5);
   }
 
-  // High Jump (Escapes straight up 2~3 tiers!)
+  // High Jump (Escapes straight up 2~3 tiers — especially through Map 2's Open Center Escape Chimney!)
   if (
     ctrl.highJumpPressed &&
     fighter.highJumpCooldown <= 0 &&
@@ -668,10 +809,8 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
   const isFallingFast = !fighter.onGround && fighter.vy > 260;
 
   if (ctrl.boostHeld && isFallingFast && fighter.fuel > 1) {
-    // RETRO-THRUST LANDING BRAKE (Critical Fall-Death Counter!)
     fighter.isRetroThrusting = true;
     fighter.vy -= PHYSICS.RETRO_UP_ACCEL * dt;
-    // Slight horizontal steering assist during retro burn
     fighter.vx += ctrl.moveX * 900 * dt;
     fighter.fuel = Math.max(0, fighter.fuel - PHYSICS.RETRO_FUEL_PER_SEC * dt);
 
@@ -683,14 +822,12 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
     fighter.boostDashCooldown <= 0 &&
     fighter.fuel >= PHYSICS.BOOST_DASH_COST
   ) {
-    // Forward / Directional Combat Booster Dash (or instant upward emergency save kick!)
     fighter.fuel -= PHYSICS.BOOST_DASH_COST;
     fighter.boostDashCooldown = PHYSICS.BOOST_DASH_COOLDOWN;
 
     let dirX = Math.abs(ctrl.moveX) > 0.15 ? Math.sign(ctrl.moveX) : fighter.facing;
     let dirY = -0.18;
     if (!fighter.onGround && fighter.vy > 180) {
-      // Mid-air boost tap also cuts downward momentum immediately
       fighter.vy = Math.min(fighter.vy * 0.25, -220);
       dirY = -0.65;
     } else {
@@ -715,7 +852,7 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
   // Gravity
   fighter.vy = Math.min(PHYSICS.MAX_FALL_SPEED, fighter.vy + PHYSICS.GRAVITY * dt);
 
-  // Fast Descent Speed-Line & Landing Zone Indicator (Visual cool factor only — ZERO fall damage!)
+  // Fast Descent Speed-Line & Landing Zone Indicator (Visual cool factor — ZERO fall damage!)
   if (!fighter.onGround && fighter.vy >= PHYSICS.WARN_FALL_SPEED) {
     fighter.fallWarningActive = true;
     fighter.fallDangerRatio = Math.min(
@@ -729,12 +866,13 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
     fighter.predictedImpactY = null;
   }
 
-  // Integrate Position & Resolve Platform Landing (Zero Fall Damage!)
+  // Integrate Position & Resolve Tunnel Ceiling + Platform Top Landing
   const prevFootY = fighter.y + fighter.h * 0.5;
+  const prevHeadY = fighter.y - fighter.h * 0.5;
   fighter.x += fighter.vx * dt;
   fighter.y += fighter.vy * dt;
 
-  // Arena Side Walls (high walls keep horizontal range inside 60..2740, while Floor 1 gaps at <240 and >2560 allow ring-outs!)
+  // Arena Outer Side Walls
   if (fighter.x < 45) {
     fighter.x = 45;
     fighter.vx = Math.abs(fighter.vx) * 0.4;
@@ -746,6 +884,23 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
   if (fighter.y < 80) {
     fighter.y = 80;
     if (fighter.vy < 0) fighter.vy = 0;
+  }
+
+  // Hard Tunnel Ceiling Collision (Map 2 Left Crimson & Right Aegis Tunnels block upward escape, while Center is OPEN!)
+  if (fighter.vy < 0) {
+    const newHeadY = fighter.y - fighter.h * 0.5;
+    for (let i = 0; i < PLATFORMS.length; i++) {
+      const pl = PLATFORMS[i];
+      if (!pl.blockBottom) continue;
+      const withinX = fighter.x + fighter.w * 0.36 >= pl.x && fighter.x - fighter.w * 0.36 <= pl.x + pl.w;
+      const ceilingBottom = pl.y + pl.h;
+      if (withinX && prevHeadY >= ceilingBottom - 16 && newHeadY <= ceilingBottom) {
+        fighter.y = ceilingBottom + fighter.h * 0.5;
+        fighter.vy = 25;
+        vfx.spawnHitSparks(fighter.x, ceilingBottom, Math.PI * 0.5, '#94a3b8', 4);
+        break;
+      }
+    }
   }
 
   // Platform One-Way / Solid Top Landing Check
@@ -767,7 +922,6 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
         fighter.currentPlatform = pl;
         fighter.ai.fallDecisionMade = false;
 
-        // Zero Fall Damage! High-speed drops trigger a satisfying Heavy Mech Touchdown Shockwave instead!
         if (impactSpeed >= PHYSICS.WARN_FALL_SPEED) {
           const isSuperDrop = impactSpeed >= PHYSICS.LETHAL_FALL_SPEED;
           vfx.spawnHitSparks(fighter.x, pl.y, -Math.PI * 0.5, isSuperDrop ? '#00e5ff' : '#cbd5e1', isSuperDrop ? 16 : 9);
@@ -790,7 +944,7 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
     }
   }
 
-  // Ring-Out Void Pit Death (Knocked off the outer edges of Floor 1)
+  // Ring-Out Void Pit Death (Knocked off the outer edges of Floor 1 — ignores Invincibility!)
   if (fighter.y > ARENA.VOID_LIMIT_Y) {
     vfx.spawnExplosion(fighter.x, ARENA.VOID_LIMIT_Y - 40, 180, '#ff2a54', false);
     const gain = fighter.isPlayer ? 1 : audio.spatialGain(fighter.x, fighter.y, player.x, player.y);
@@ -825,7 +979,6 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
       }
 
       if (wSpec.type === 'rocket') {
-        // Multi-Rocket fires 3-round rapid volley!
         spawnWeaponShot(fighter, wSpec, world, false);
         fighter.burstQueue = (wSpec.burstCount || 3) - 1;
         fighter.burstTimer = 0.095;
@@ -833,11 +986,14 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
         spawnWeaponShot(fighter, wSpec, world, false);
       }
 
-      // Auto fallback if out of ammo (relinquish 1-of-1 Unique ARC lock so Shrine can respawn!)
+      // Auto fallback if out of ammo (relinquish 1-of-1 Unique lock so Shrine can respawn!)
       if (!wSpec.infinite && fighter.ammo[usedId] <= 0) {
         if (wSpec.uniqueRelic) {
           fighter.unlocked[usedId] = false;
-          if (world.onArcEvent) world.onArcEvent('depleted', fighter, fighter.x, fighter.y);
+          if (world.onArcEvent) {
+            const evt = usedId === HYPER_RELIC.WEAPON_ID ? 'hyper_depleted' : 'depleted';
+            world.onArcEvent(evt, fighter, fighter.x, fighter.y);
+          }
         }
         fighter.cycleWeapon(-1);
       }
@@ -846,7 +1002,7 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
 }
 
 function spawnWeaponShot(shooter, wSpec, world, isBurstFollowup) {
-  const { projectiles, fighters, vfx, audio, camera, player } = world;
+  const { projectiles, vfx, audio, camera, player } = world;
   const diffCfg = world.difficulty || DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
 
   // Bots apply a humanized ±10° (or preset fireSpreadDeg) random angular error on every shot!
@@ -858,11 +1014,11 @@ function spawnWeaponShot(shooter, wSpec, world, isBurstFollowup) {
     : (Math.random() * 2 - 1) * botErrorMaxRad;
 
   const baseShotAngle = shooter.aimAngle + botShotError;
-  const muzzleDist = 28;
+  const muzzleDist = wSpec.type === 'hyper' ? 34 : 28;
   const mx = shooter.x + Math.cos(shooter.aimAngle) * muzzleDist;
   const my = shooter.y - 6 + Math.sin(shooter.aimAngle) * muzzleDist;
 
-  // Recoil impulse (shooting downward gives slight air hang / boost)
+  // Recoil impulse
   const recoilFactor = isBurstFollowup ? 0.55 : 1.0;
   shooter.vx -= Math.cos(baseShotAngle) * wSpec.recoil * recoilFactor;
   shooter.vy -= Math.sin(baseShotAngle) * wSpec.recoil * 0.72 * recoilFactor;
@@ -875,20 +1031,20 @@ function spawnWeaponShot(shooter, wSpec, world, isBurstFollowup) {
   }
 
   // Muzzle Flash & Ejected Shell Casing
-  vfx.spawnMuzzleFlash(mx, my, baseShotAngle, wSpec.color, wSpec.id === 1 ? 1.45 : 1.0);
+  const flashScale = wSpec.type === 'hyper' ? 2.1 : wSpec.id === 1 ? 1.45 : 1.0;
+  vfx.spawnMuzzleFlash(mx, my, baseShotAngle, wSpec.color, flashScale);
   if (wSpec.shellCasing) {
     vfx.spawnShellCasing(shooter.x - shooter.facing * 6, shooter.y - 10, shooter.facing, wSpec.id === 1);
   }
 
   if (wSpec.type === 'lightning') {
-    // Instant Arc Lightning Beam (uses baseShotAngle so bots also suffer ±10° dispersion and can't auto-snap!)
     fireArcLightning(shooter, mx, my, baseShotAngle, wSpec, world);
     return;
   }
 
   const count = wSpec.pellets || 1;
   for (let i = 0; i < count; i++) {
-    const spreadOffset = (Math.random() - 0.5) * wSpec.spread;
+    const spreadOffset = (Math.random() - 0.5) * (wSpec.spread || 0);
     const angle = baseShotAngle + spreadOffset;
     const speedJitter = wSpec.type === 'shotgun' ? 0.88 + Math.random() * 0.24 : 1.0;
     const spd = wSpec.speed * speedJitter;
@@ -897,6 +1053,7 @@ function spawnWeaponShot(shooter, wSpec, world, isBurstFollowup) {
       ownerId: shooter.id,
       weaponId: wSpec.id,
       type: wSpec.type,
+      piercesInvincible: Boolean(wSpec.piercesInvincible),
       x: mx,
       y: my,
       vx: Math.cos(angle) * spd,
@@ -910,7 +1067,8 @@ function spawnWeaponShot(shooter, wSpec, world, isBurstFollowup) {
       hitStop: wSpec.hitStop || 0,
       shake: wSpec.shake || 0,
       color: wSpec.color,
-      life: wSpec.life || (wSpec.type === 'nova' ? 3.8 : 2.2),
+      zapTimer: 0,
+      life: wSpec.life || (wSpec.type === 'nova' || wSpec.type === 'hyper' ? 3.8 : 2.2),
     });
   }
 }
@@ -920,7 +1078,6 @@ function fireArcLightning(shooter, mx, my, shotAngle, wSpec, world) {
   const maxRange = wSpec.range;
   const dirX = Math.cos(shotAngle);
   const dirY = Math.sin(shotAngle);
-  // Player enjoys generous arc lock cone; Bots must actually intersect their dispersed ray!
   const minDot = shooter.isPlayer ? 0.86 : 0.985;
 
   let hitTarget = null;
@@ -947,7 +1104,6 @@ function fireArcLightning(shooter, mx, my, shotAngle, wSpec, world) {
   let endX = mx + dirX * maxRange;
   let endY = my + dirY * maxRange;
 
-  // Clip against solid platforms if no closer fighter
   for (let step = 40; step <= maxRange; step += 32) {
     const tx = mx + dirX * step;
     const ty = my + dirY * step;
@@ -976,7 +1132,7 @@ function fireArcLightning(shooter, mx, my, shotAngle, wSpec, world) {
     hitTarget.vx += dirX * wSpec.knockback;
     hitTarget.vy += dirY * wSpec.knockback * 0.5 - 35;
     vfx.spawnHitSparks(endX, endY, shooter.aimAngle + Math.PI, '#00e5ff', 5);
-    applyDamage(hitTarget, wSpec.damage, shooter.id, wSpec.code, world);
+    applyDamage(hitTarget, wSpec.damage, shooter.id, wSpec.code, world, { piercesInvincible: false });
   } else {
     vfx.spawnHitSparks(endX, endY, shooter.aimAngle + Math.PI, '#00e5ff', 2);
   }
@@ -985,7 +1141,7 @@ function fireArcLightning(shooter, mx, my, shotAngle, wSpec, world) {
 }
 
 export function updateProjectiles(projectiles, fighters, dt, world) {
-  const { vfx, audio, camera, player } = world;
+  const { vfx, player } = world;
 
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
@@ -1021,26 +1177,44 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
       }
     }
 
+    // HYPER-CANON (BFG-Class Sphere): Emits shield-piercing crimson tendrils to nearby enemies in flight!
+    if (p.type === 'hyper') {
+      p.zapTimer = (p.zapTimer || 0) - dt;
+      if (p.zapTimer <= 0) {
+        p.zapTimer = 0.11;
+        for (let j = 0; j < fighters.length; j++) {
+          const f = fighters[j];
+          if (!f.alive || f.id === p.ownerId) continue;
+          const d = Math.hypot(f.x - p.x, f.y - p.y);
+          if (d < 205 && hasClearLineOfSight(p.x, p.y, f.x, f.y - 6)) {
+            vfx.spawnLightningArc(p.x, p.y, f.x, f.y - 6, '#ff1e56');
+            applyDamage(f, 32, p.ownerId, 'HYPER', world, { piercesInvincible: true });
+          }
+        }
+      }
+    }
+
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.vx) || !Number.isFinite(p.vy)) {
       projectiles.splice(i, 1);
       continue;
     }
 
-    // Trail particles for Rocket & Homing Nova
-    if (p.type === 'rocket' || p.type === 'nova') {
-      if (Math.random() < 0.75) {
+    // Trail particles for Rocket, Homing Nova, and HYPER-CANON
+    if (p.type === 'rocket' || p.type === 'nova' || p.type === 'hyper') {
+      if (Math.random() < 0.8) {
         vfx.particles.push({
           x: p.x - Math.cos(p.angle) * 10,
           y: p.y - Math.sin(p.angle) * 10,
-          vx: (Math.random() - 0.5) * 45,
-          vy: (Math.random() - 0.5) * 45,
-          size: p.type === 'nova' ? 7 : 5,
-          color: p.type === 'nova' ? '#ffd43b' : '#ff7b25',
+          vx: (Math.random() - 0.5) * (p.type === 'hyper' ? 85 : 45),
+          vy: (Math.random() - 0.5) * (p.type === 'hyper' ? 85 : 45),
+          size: p.type === 'hyper' ? 12 : p.type === 'nova' ? 7 : 5,
+          color: p.type === 'hyper' ? '#ff1e56' : p.type === 'nova' ? '#ffd43b' : '#ff7b25',
           gravity: -40,
           drag: 3,
-          life: 0.18,
-          maxLife: 0.18,
-          shape: 'circle',
+          life: p.type === 'hyper' ? 0.24 : 0.18,
+          maxLife: p.type === 'hyper' ? 0.24 : 0.18,
+          shape: p.type === 'hyper' ? 'glow' : 'circle',
+          additive: p.type === 'hyper',
         });
       }
     }
@@ -1055,7 +1229,7 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
       continue;
     }
 
-    // Platform Collision (Explosives collide with all platform tops/solids so players can Rocket Jump on any floor!)
+    // Platform Collision
     let hitPlat = false;
     for (let j = 0; j < PLATFORMS.length; j++) {
       const pl = PLATFORMS[j];
@@ -1077,12 +1251,14 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
       continue;
     }
 
-    // Fighter Direct Hit Check
+    // Fighter Direct Hit Check (HYPER sphere has wider lethal core radius!)
+    const hitPadX = p.type === 'hyper' ? 18 : 0;
+    const hitPadY = p.type === 'hyper' ? 14 : 0;
     let hitEnemy = null;
     for (let j = 0; j < fighters.length; j++) {
       const f = fighters[j];
       if (!f.alive || f.id === p.ownerId) continue;
-      if (Math.abs(p.x - f.x) <= f.w * 0.62 && Math.abs(p.y - f.y) <= f.h * 0.58) {
+      if (Math.abs(p.x - f.x) <= f.w * 0.62 + hitPadX && Math.abs(p.y - f.y) <= f.h * 0.58 + hitPadY) {
         hitEnemy = f;
         break;
       }
@@ -1090,20 +1266,23 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
 
     if (hitEnemy) {
       if (p.splashRadius > 0) {
-        // Direct hit bonus + Splash explosion + Mandatory Hit Stop (0.03~0.05s)
         world.triggerHitStop(p.hitStop);
         explodeProjectile(p, fighters, world, hitEnemy);
       } else {
         const dirX = Math.cos(p.angle);
         const dirY = Math.sin(p.angle);
-        hitEnemy.vx += dirX * p.knockback;
-        hitEnemy.vy += dirY * p.knockback * 0.55 - 65;
+        if (!hitEnemy.isInvincible() || p.piercesInvincible) {
+          hitEnemy.vx += dirX * p.knockback;
+          hitEnemy.vy += dirY * p.knockback * 0.55 - 65;
+        }
         vfx.spawnHitSparks(p.x, p.y, p.angle + Math.PI, p.color, p.type === 'shotgun' ? 7 : 5);
 
         if (p.hitStop > 0 && (p.ownerId === player.id || hitEnemy.isPlayer)) {
           world.triggerHitStop(p.hitStop);
         }
-        applyDamage(hitEnemy, p.damage, p.ownerId, WEAPONS[p.weaponId].code, world);
+        applyDamage(hitEnemy, p.damage, p.ownerId, WEAPONS[p.weaponId].code, world, {
+          piercesInvincible: Boolean(p.piercesInvincible),
+        });
       }
       projectiles.splice(i, 1);
     }
@@ -1112,12 +1291,24 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
 
 function explodeProjectile(p, fighters, world, directHitTarget = null) {
   const { vfx, audio, camera, player } = world;
-  const isNova = p.type === 'nova';
-  vfx.spawnExplosion(p.x, p.y, p.splashRadius, p.color, isNova);
+  const isNovaOrHyper = p.type === 'nova' || p.type === 'hyper';
+  vfx.spawnExplosion(p.x, p.y, p.splashRadius, p.color, isNovaOrHyper);
+  if (p.type === 'hyper') {
+    vfx.shockwaves.push({
+      x: p.x,
+      y: p.y,
+      r: 16,
+      maxR: p.splashRadius * 1.18,
+      color: '#ff1e56',
+      lineWidth: 12,
+      life: 0.34,
+      maxLife: 0.34,
+    });
+  }
 
   const gain = audio.spatialGain(p.x, p.y, player.x, player.y);
-  audio.playExplosion(isNova ? 1.55 : 1.0, Math.max(p.ownerId === player.id ? 0.65 : 0, gain));
-  camera.addShake(p.shake * Math.max(p.ownerId === player.id ? 0.75 : 0, gain));
+  audio.playExplosion(p.type === 'hyper' ? 1.85 : isNovaOrHyper ? 1.55 : 1.0, Math.max(p.ownerId === player.id ? 0.7 : 0, gain));
+  camera.addShake(p.shake * Math.max(p.ownerId === player.id ? 0.8 : 0, gain));
 
   for (let i = 0; i < fighters.length; i++) {
     const f = fighters[i];
@@ -1127,31 +1318,99 @@ function explodeProjectile(p, fighters, world, directHitTarget = null) {
     const dist = Math.hypot(dx, dy);
     if (dist > p.splashRadius) continue;
 
-    const falloff = directHitTarget && f.id === directHitTarget.id ? 1.0 : Math.max(0.22, 1 - dist / p.splashRadius);
+    const falloff =
+      directHitTarget && f.id === directHitTarget.id
+        ? 1.0
+        : Math.max(p.type === 'hyper' ? 0.45 : 0.22, 1 - dist / p.splashRadius);
     const nx = dist > 1 ? dx / dist : 0;
     const ny = dist > 1 ? dy / dist : -1;
 
-    // Rocket Jump Friendly Self-Damage Reduction (Quake 3 style!)
     const isSelf = f.id === p.ownerId;
-    const kbForce = p.knockback * falloff * (isSelf ? 1.18 : 1.0);
-    f.vx += nx * kbForce;
-    f.vy += ny * kbForce - (isSelf ? 140 : 90);
-    f.onGround = false;
+    if (!f.isInvincible() || p.piercesInvincible || isSelf) {
+      const kbForce = p.knockback * falloff * (isSelf ? (p.type === 'hyper' ? 0.55 : 1.18) : 1.0);
+      f.vx += nx * kbForce;
+      f.vy += ny * kbForce - (isSelf ? 140 : 90);
+      f.onGround = false;
+    }
 
-    const rawDmg = Math.round(p.damage * falloff * (isSelf ? 0.32 : 1.0));
+    const selfMult = p.type === 'hyper' ? 0.16 : 0.32;
+    const rawDmg = Math.round(p.damage * falloff * (isSelf ? selfMult : 1.0));
     if (rawDmg > 0) {
-      applyDamage(f, rawDmg, isSelf ? f.lastAttackerId : p.ownerId, WEAPONS[p.weaponId].code, world);
+      applyDamage(f, rawDmg, isSelf ? f.lastAttackerId : p.ownerId, WEAPONS[p.weaponId].code, world, {
+        // Don't break own shield from self-splash; pierce enemy shields!
+        piercesInvincible: Boolean(p.piercesInvincible && !isSelf),
+      });
     }
   }
 }
 
-export function applyDamage(victim, amount, attackerId, weaponLabel, world) {
-  if (!victim.alive || amount <= 0) return;
+export function applyDamage(victim, amount, attackerId, weaponLabel, world, options = {}) {
+  if (!victim.alive || amount <= 0) return 0;
 
-  // Scale incoming bot damage against the human player according to selected difficulty!
+  const piercesInvincible = Boolean(options.piercesInvincible || weaponLabel === 'HYPER');
+
+  // ==========================================================================
+  // SPEAR vs SHIELD COUNTER MECHANIC:
+  // 1) 30s Invincible Barrier nullifies ALL normal weapons (PULSE, SCATTER, ROCKET, ARC, NOVA) to 0 damage!
+  // 2) Left-Tunnel Ultimate HYPER-CANON pierces & shatters Invincibility with SHIELD BREAKER critical damage!
+  // ==========================================================================
+  if (victim.isInvincible()) {
+    if (!piercesInvincible) {
+      if (world.vfx && world.vfx.spawnShieldDeflect) {
+        world.vfx.spawnShieldDeflect(victim.x, victim.y - 4);
+      }
+      if (world.audio && world.audio.playShieldDeflect && world.player) {
+        const gain =
+          victim.isPlayer || attackerId === world.player.id
+            ? 1
+            : world.audio.spatialGain(victim.x, victim.y, world.player.x, world.player.y);
+        world.audio.playShieldDeflect(gain);
+      }
+      if (
+        victim.immuneTextCooldown <= 0 &&
+        world.vfx &&
+        (victim.isPlayer || (world.player && attackerId === world.player.id))
+      ) {
+        victim.immuneTextCooldown = 0.24;
+        world.vfx.spawnFloatingText(victim.x, victim.y - 44, '🛡️ IMMUNE (0)', '#ffd43b', 15);
+      }
+      return 0;
+    }
+
+    // HYPER-CANON PIERCES & SHATTERS THE GOLDEN AEGIS SHIELD!
+    victim.invincibleTimer = 0;
+    if (world.vfx && world.vfx.spawnShieldBreaker) {
+      world.vfx.spawnShieldBreaker(victim.x, victim.y);
+    }
+    if (world.audio && world.audio.playShieldBreaker) {
+      world.audio.playShieldBreaker(1.0);
+    }
+    if (world.triggerHitStop) {
+      world.triggerHitStop(0.075);
+    }
+    if (world.camera) {
+      world.camera.addShake(28);
+    }
+    if (world.vfx) {
+      world.vfx.spawnFloatingText(victim.x, victim.y - 58, '💥 SHIELD BREAKER!', '#ff1e56', 22);
+    }
+    if (world.onArcEvent) {
+      const attacker = world.fighters ? world.fighters.find((f) => f.id === attackerId) || null : null;
+      world.onArcEvent('shield_breaker', attacker, victim.x, victim.y, victim);
+    }
+  }
+
+  // Scale incoming bot damage against the human player according to selected difficulty
+  // (HYPER-CANON critical counter retains full lethal punch!)
   const diffCfg = world.difficulty || DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
   let finalAmount = amount;
-  if (victim.isPlayer && attackerId !== null && attackerId !== undefined && attackerId !== victim.id) {
+  if (
+    !piercesInvincible &&
+    victim.isPlayer &&
+    attackerId !== null &&
+    attackerId !== undefined &&
+    attackerId !== victim.id
+  ) {
     finalAmount = Math.max(1, Math.round(amount * (diffCfg.botDamageToPlayerMult || 1.0)));
   }
 
@@ -1159,7 +1418,7 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world) {
   if (attackerId !== null && attackerId !== undefined && attackerId !== victim.id) {
     victim.lastAttackerId = attackerId;
     victim.lastAttackWeapon = weaponLabel;
-    victim.lastHitTimer = 4.5; // Credit ring-out / fall kills within 4.5s!
+    victim.lastHitTimer = 4.5;
   }
 
   // Quake 3 Armor Absorption (66% absorbed by armor, 34% goes to HP)
@@ -1171,27 +1430,29 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world) {
   const hpDmg = Math.max(1, finalAmount - absorbed);
   victim.hp -= hpDmg;
 
-  if (attackerId === world.player.id && !victim.isPlayer) {
+  if (world.player && attackerId === world.player.id && !victim.isPlayer) {
     world.audio.playHitConfirm(victim.hp <= 0);
     world.vfx.spawnFloatingText(
       victim.x + (Math.random() - 0.5) * 18,
       victim.y - 34,
-      `-${finalAmount}`,
-      victim.hp <= 0 ? '#ff2a54' : '#ffd43b',
-      victim.hp <= 0 ? 19 : 14
+      piercesInvincible ? `CRIT -${finalAmount}!` : `-${finalAmount}`,
+      piercesInvincible || victim.hp <= 0 ? '#ff1e56' : '#ffd43b',
+      piercesInvincible || victim.hp <= 0 ? 20 : 14
     );
   }
 
   if (victim.hp <= 0) {
-    world.vfx.spawnExplosion(victim.x, victim.y, 115, victim.color, false);
+    world.vfx.spawnExplosion(victim.x, victim.y, piercesInvincible ? 165 : 115, victim.color, piercesInvincible);
     killFighter(victim, attackerId, weaponLabel, world);
   }
+
+  return finalAmount;
 }
 
 export function killFighter(victim, killerId, methodLabel, world) {
   if (!victim.alive) return;
 
-  // Check if victim was carrying the 1-of-1 Unique ARC Lightning BEFORE marking dead!
+  // Check if victim was carrying 1-of-1 Unique Weapons (ARC id=3 and/or HYPER-CANON id=5) BEFORE marking dead!
   const wasCarryingArc = Boolean(
     victim.unlocked[ARC_RELIC.WEAPON_ID] && victim.ammo[ARC_RELIC.WEAPON_ID] > 0
   );
@@ -1199,13 +1460,20 @@ export function killFighter(victim, killerId, methodLabel, world) {
   victim.unlocked[ARC_RELIC.WEAPON_ID] = false;
   victim.ammo[ARC_RELIC.WEAPON_ID] = 0;
 
+  const wasCarryingHyper = Boolean(
+    victim.unlocked[HYPER_RELIC.WEAPON_ID] && victim.ammo[HYPER_RELIC.WEAPON_ID] > 0
+  );
+  const hyperRemainingAmmo = victim.ammo[HYPER_RELIC.WEAPON_ID];
+  victim.unlocked[HYPER_RELIC.WEAPON_ID] = false;
+  victim.ammo[HYPER_RELIC.WEAPON_ID] = 0;
+
+  victim.invincibleTimer = 0;
   victim.alive = false;
   victim.hp = 0;
   victim.respawnTimer = COMBAT.FIGHTER_RESPAWN_SEC;
   victim.deaths++;
   victim.streak = 0;
 
-  // Shatter gladiator exo-suit armor fragments in all directions!
   if (world.vfx && world.vfx.spawnArmorShatter) {
     const shatterY = Math.min(victim.y, ARENA.VOID_LIMIT_Y - 50);
     world.vfx.spawnArmorShatter(victim.x, shatterY, victim.color, victim.visor);
@@ -1229,14 +1497,45 @@ export function killFighter(victim, killerId, methodLabel, world) {
 
   world.onKill(killer, victim, methodLabel);
 
-  // Drop the glowing contested ARC Lightning on death (or auto-rescue to Top-Center if Ring-Out!)
+  // Drop unique weapons on death (Ring-Out rescues HYPER-CANON to Left Tunnel Pedestal, ARC to Top-Center!)
+  if (wasCarryingHyper) {
+    spawnDroppedUniqueWeapon(HYPER_RELIC.WEAPON_ID, victim, isRingOut, hyperRemainingAmmo, world);
+  }
   if (wasCarryingArc) {
-    spawnDroppedArcWeapon(victim, isRingOut, arcRemainingAmmo, world);
+    spawnDroppedUniqueWeapon(ARC_RELIC.WEAPON_ID, victim, isRingOut, arcRemainingAmmo, world);
   }
 }
 
+// Helper for Map 2 Tunnel Navigation: routes bots cleanly around the solid Left/Right Tunnel Roofs via Center Junction!
+function resolveTunnelWaypoint(botX, botY, goalX, goalY) {
+  if (getActiveMapId() !== 'trinity') {
+    return { x: goalX, y: goalY };
+  }
+  const goalInLeftTunnel = goalY > 2242 && goalX < 1075;
+  const goalInRightTunnel = goalY > 2242 && goalX > 1725;
+  const botAboveTunnelRoof = botY < 2215;
+
+  // If goal is deep inside a 1F tunnel, but bot is up on/above the tunnel roof, drop down through Center Junction first!
+  if ((goalInLeftTunnel || goalInRightTunnel) && botAboveTunnelRoof) {
+    if (botX < 1120 || botX > 1680) {
+      return { x: 1400, y: botY };
+    }
+    return { x: 1400, y: 2410 };
+  }
+
+  // If bot is currently inside a 1F tunnel (under roof), and goal is high up or in the opposite tunnel while roof blocks jump:
+  const botInLeftTunnel = botY > 2230 && botX < 1075;
+  const botInRightTunnel = botY > 2230 && botX > 1725;
+  if ((botInLeftTunnel || botInRightTunnel) && goalY < 2215) {
+    return { x: 1380, y: 2410 };
+  }
+
+  return { x: goalX, y: goalY };
+}
+
 // ============================================================================
-// Quake 3 Style Free-For-All (FFA) Bot AI (Difficulty-Scaled + High-Priority ARC Scramble!)
+// Quake 3 Style Free-For-All (FFA) Bot AI
+// + Map 2 Spear-vs-Shield Counter AI (Max Priority Left HYPER-CANON rush when any rival is Invincible!)
 // ============================================================================
 export function computeBotControl(
   bot,
@@ -1260,6 +1559,11 @@ export function computeBotControl(
 
   if (!bot.alive) return ctrl;
 
+  // Ensure bots holding HYPER-CANON keep it drawn to counter enemies!
+  if (bot.hasHyper() && bot.weaponId !== HYPER_RELIC.WEAPON_ID) {
+    bot.weaponId = HYPER_RELIC.WEAPON_ID;
+  }
+
   bot.ai.thinkTimer -= dt;
   bot.ai.strafeTimer -= dt;
 
@@ -1269,16 +1573,38 @@ export function computeBotControl(
     bot.ai.triggerResting = Math.random() < (diffCfg.burstRestChance || 0);
   }
 
-  // 1. Find nearest living opponent (Bots slightly prioritize hunting the ARC Carrier Bounty too!)
+  // Detect if ANY rival fighter currently holds the 30s Invincibility Buff!
+  let rivalInvincibleEnemy = null;
+  for (let i = 0; i < fighters.length; i++) {
+    const other = fighters[i];
+    if (other.alive && other.id !== bot.id && other.isInvincible()) {
+      rivalInvincibleEnemy = other;
+      break;
+    }
+  }
+
+  // 1. Select Combat Target:
+  // - If bot holds HYPER-CANON, prioritize hunting the Invincible rival to trigger SHIELD BREAKER!
+  // - If bot only has normal weapons, avoid wasting shots on an Invincible rival when mortal targets exist!
   let bestEnemy = null;
   let bestEnemyDist = Infinity;
   let bestEnemyScore = Infinity;
+  const botCanPierce = bot.hasHyper();
+
   for (let i = 0; i < fighters.length; i++) {
     const other = fighters[i];
     if (!other.alive || other.id === bot.id) continue;
     const d = Math.hypot(other.x - bot.x, other.y - bot.y);
-    // Hunting bonus against whoever holds the glowing ARC Lightning!
-    const bountyWeight = other.hasArc() ? d * 0.72 : d;
+
+    let bountyWeight = d;
+    if (other.isInvincible()) {
+      bountyWeight = botCanPierce ? d * 0.35 - 450 : d * 3.2 + 950;
+    } else if (other.hasHyper()) {
+      bountyWeight = d * 0.65;
+    } else if (other.hasArc()) {
+      bountyWeight = d * 0.72;
+    }
+
     if (bountyWeight < bestEnemyScore) {
       bestEnemyScore = bountyWeight;
       bestEnemyDist = d;
@@ -1286,94 +1612,165 @@ export function computeBotControl(
     }
   }
 
-  // 2. Evaluate Pickup Desire + HIGH-PRIORITY CONTESTED ARC SCRAMBLE!
+  // 2. Evaluate Pickup Utility + MAX-PRIORITY HYPER-CANON COUNTER RUSH when a rival is Invincible!
   let desiredPickup = null;
-  let chasingContestedArc = false;
-  const needsHealth = bot.hp < 95;
-  const criticalHealth = bot.hp < 55;
+  let chasingContestedRelic = false;
+  let chasingUltimateCounter = false;
+  const needsHealth = bot.hp < 95 && !bot.isInvincible();
+  const criticalHealth = bot.hp < 55 && !bot.isInvincible();
   const onlyBasicGun = bot.weaponId === 0 && Math.random() < (diffCfg.highJumpGreed || 0.7);
+  const urgentHyperCounter = Boolean(rivalInvincibleEnemy && !bot.hasHyper());
 
-  // Check if a Dropped ARC is lying on the arena floor right now!
-  if (!bot.hasArc() && !criticalHealth && droppedWeapons && droppedWeapons.length > 0) {
+  // 2a. Check Dropped Unique Weapons (HYPER-CANON first when rival is invincible, then ARC/HYPER within 1400px)
+  if (droppedWeapons && droppedWeapons.length > 0) {
+    let bestDrop = null;
+    let bestDropScore = Infinity;
     for (let i = 0; i < droppedWeapons.length; i++) {
       const dw = droppedWeapons[i];
-      if (dw.weaponId === ARC_RELIC.WEAPON_ID) {
-        const distToArc = Math.hypot(dw.x - bot.x, dw.y - bot.y);
-        // Nearby bots within 1350px drop everything to scramble for the fallen ARC!
-        if (distToArc < 1350) {
-          desiredPickup = dw;
-          chasingContestedArc = true;
-          break;
+      const dist = Math.hypot(dw.x - bot.x, dw.y - bot.y);
+      if (dw.weaponId === HYPER_RELIC.WEAPON_ID && !bot.hasHyper()) {
+        const bonus = urgentHyperCounter
+          ? HYPER_RELIC.BOT_COUNTER_INVINCIBLE_BONUS
+          : HYPER_RELIC.BOT_BASE_BONUS;
+        if (urgentHyperCounter || (!criticalHealth && dist < 1750)) {
+          const score = dist - bonus;
+          if (score < bestDropScore) {
+            bestDropScore = score;
+            bestDrop = dw;
+          }
+        }
+      } else if (dw.weaponId === ARC_RELIC.WEAPON_ID && !bot.hasArc() && !criticalHealth && dist < 1350) {
+        const score = dist - ARC_RELIC.BOT_UTILITY_BONUS;
+        if (score < bestDropScore) {
+          bestDropScore = score;
+          bestDrop = dw;
+        }
+      }
+    }
+
+    if (bestDrop) {
+      desiredPickup = bestDrop;
+      chasingContestedRelic = true;
+      if (bestDrop.weaponId === HYPER_RELIC.WEAPON_ID && urgentHyperCounter) {
+        chasingUltimateCounter = true;
+      }
+    }
+  }
+
+  // 2b. Check Arena Spawn Pads (HYPER-CANON Shrine gets MAXIMUM utility when any rival has 30s Invincibility!)
+  if (
+    !chasingUltimateCounter &&
+    (!chasingContestedRelic || urgentHyperCounter) &&
+    (urgentHyperCounter || needsHealth || onlyBasicGun || bestEnemyDist > 760 || !bot.hasArc() || !bot.hasHyper())
+  ) {
+    let bestPadScore = desiredPickup
+      ? Math.hypot(desiredPickup.x - bot.x, desiredPickup.y - bot.y) - ARC_RELIC.BOT_UTILITY_BONUS
+      : Infinity;
+
+    for (let i = 0; i < pickups.length; i++) {
+      const p = pickups[i];
+      if (!p.active) continue;
+
+      const isHyperPad = p.kind === 'weapon' && p.weaponId === HYPER_RELIC.WEAPON_ID;
+      const isInvinciblePad = p.kind === 'invincible';
+      const isUniqueArcPad = p.kind === 'weapon' && p.weaponId === ARC_RELIC.WEAPON_ID;
+      const isHighValueRelic = isHyperPad || isInvinciblePad || isUniqueArcPad;
+
+      if (isHyperPad && bot.hasHyper()) continue;
+      if (isInvinciblePad && bot.isInvincible()) continue;
+
+      if (!isHighValueRelic) {
+        if (urgentHyperCounter) continue;
+        if (needsHealth && p.kind !== 'health' && p.kind !== 'armor') continue;
+        if (!needsHealth && !onlyBasicGun && bestEnemyDist <= 760) continue;
+        if (!needsHealth && onlyBasicGun && p.kind !== 'weapon') continue;
+      } else if (criticalHealth && !(isHyperPad && urgentHyperCounter) && !isInvinciblePad) {
+        continue;
+      }
+
+      const d = Math.hypot(p.x - bot.x, p.y - bot.y);
+      let tierBonus = 0;
+      if (isHyperPad) {
+        tierBonus = urgentHyperCounter
+          ? HYPER_RELIC.BOT_COUNTER_INVINCIBLE_BONUS
+          : HYPER_RELIC.BOT_BASE_BONUS;
+      } else if (isInvinciblePad) {
+        tierBonus = 1750;
+      } else if (isUniqueArcPad) {
+        tierBonus = ARC_RELIC.BOT_UTILITY_BONUS;
+      } else if (p.kind === 'weapon') {
+        tierBonus = p.weaponId * 110 * (diffCfg.highJumpGreed || 0.7);
+      }
+
+      const score = d - tierBonus;
+      if (score < bestPadScore) {
+        bestPadScore = score;
+        desiredPickup = p;
+        if (isHyperPad && urgentHyperCounter) {
+          chasingUltimateCounter = true;
+          chasingContestedRelic = true;
+        } else if (isHighValueRelic && d < 1650) {
+          chasingContestedRelic = true;
         }
       }
     }
   }
 
-  if (!chasingContestedArc && (needsHealth || onlyBasicGun || bestEnemyDist > 760 || !bot.hasArc())) {
-    let bestPadScore = Infinity;
-    for (let i = 0; i < pickups.length; i++) {
-      const p = pickups[i];
-      if (!p.active) continue;
-
-      const isUniqueArcPad = p.kind === 'weapon' && p.weaponId === ARC_RELIC.WEAPON_ID;
-      if (!isUniqueArcPad) {
-        if (needsHealth && p.kind !== 'health' && p.kind !== 'armor') continue;
-        if (!needsHealth && !onlyBasicGun && bestEnemyDist <= 760) continue;
-        if (!needsHealth && onlyBasicGun && p.kind !== 'weapon') continue;
-      } else if (criticalHealth) {
-        continue;
-      }
-
-      const d = Math.hypot(p.x - bot.x, p.y - bot.y);
-      const tierBonus = isUniqueArcPad
-        ? ARC_RELIC.BOT_UTILITY_BONUS
-        : p.kind === 'weapon'
-        ? p.weaponId * 110 * (diffCfg.highJumpGreed || 0.7)
-        : 0;
-      const score = d - tierBonus;
-      if (score < bestPadScore) {
-        bestPadScore = score;
-        desiredPickup = p;
-        if (isUniqueArcPad && d < 1150) chasingContestedArc = true;
-      }
-    }
-  }
-
-  // 3. Movement & Vertical Navigation (Aggressive leaps/boosts when scrambling for Dropped ARC!)
-  if (desiredPickup && (chasingContestedArc || needsHealth || onlyBasicGun || bestEnemyDist > 680)) {
-    const dx = desiredPickup.x - bot.x;
-    const dy = desiredPickup.y - 26 - bot.y;
+  // 3. Movement & Smart Map 2 Tunnel Navigation
+  if (
+    desiredPickup &&
+    (chasingUltimateCounter || chasingContestedRelic || needsHealth || onlyBasicGun || bestEnemyDist > 680)
+  ) {
+    const wp = resolveTunnelWaypoint(bot.x, bot.y, desiredPickup.x, desiredPickup.y);
+    const dx = wp.x - bot.x;
+    const dy = wp.y - 26 - bot.y;
     ctrl.moveX = Math.abs(dx) > 16 ? Math.sign(dx) : 0;
 
-    const highJumpChance = chasingContestedArc ? 0.28 : 0.08 * (diffCfg.highJumpGreed || 0.7);
+    const inCappedTunnel =
+      getActiveMapId() === 'trinity' && bot.y > 2230 && (bot.x < 1075 || bot.x > 1725);
+    const highJumpChance = chasingUltimateCounter
+      ? 0.36
+      : chasingContestedRelic
+      ? 0.28
+      : 0.08 * (diffCfg.highJumpGreed || 0.7);
+
     if (
+      !inCappedTunnel &&
       dy < -160 &&
       bot.highJumpCooldown <= 0 &&
       bot.fuel >= PHYSICS.HIGH_JUMP_FUEL_COST &&
       Math.random() < highJumpChance
     ) {
       ctrl.highJumpPressed = true;
-    } else if (dy < -50 && bot.onGround) {
+    } else if (!inCappedTunnel && dy < -50 && bot.onGround) {
       ctrl.jumpPressed = true;
-    } else if (dy > 130 && bot.onGround) {
+    } else if (dy > 110 && bot.onGround) {
       ctrl.dropDown = true;
     }
 
-    // Bots even pop booster dash horizontally to beat rivals to a dropped ARC!
+    // Horizontal Booster Sprint down the Left Crimson Tunnel when rushing HYPER-CANON!
     if (
-      chasingContestedArc &&
-      Math.abs(dx) > 190 &&
-      Math.abs(dy) < 120 &&
+      (chasingUltimateCounter || chasingContestedRelic) &&
+      Math.abs(dx) > 175 &&
+      Math.abs(dy) < 130 &&
       bot.boostDashCooldown <= 0 &&
-      bot.fuel > 55 &&
-      Math.random() < 0.06
+      bot.fuel > (chasingUltimateCounter ? 35 : 55) &&
+      Math.random() < (chasingUltimateCounter ? 0.16 : 0.06)
     ) {
       ctrl.boostPressed = true;
     }
   } else if (bestEnemy) {
-    const dx = bestEnemy.x - bot.x;
-    const dy = bestEnemy.y - bot.y;
-    const preferredRange = bot.weaponId === 1 ? 180 : bot.weaponId === 3 ? 340 : 440;
+    const wp = resolveTunnelWaypoint(bot.x, bot.y, bestEnemy.x, bestEnemy.y);
+    const dx = wp.x - bot.x;
+    const dy = wp.y - bot.y;
+    const enemyUnbreakableForBot = bestEnemy.isInvincible() && !botCanPierce;
+    const preferredRange = enemyUnbreakableForBot
+      ? 620
+      : bot.weaponId === 1
+      ? 180
+      : bot.weaponId === 3
+      ? 340
+      : 440;
 
     if (Math.abs(dx) > preferredRange + 80) {
       ctrl.moveX = Math.sign(dx);
@@ -1383,20 +1780,23 @@ export function computeBotControl(
       ctrl.moveX = bot.ai.strafeDir;
     }
 
+    const inCappedTunnel =
+      getActiveMapId() === 'trinity' && bot.y > 2230 && (bot.x < 1075 || bot.x > 1725);
+
     if (
+      !inCappedTunnel &&
       dy < -210 &&
       bot.highJumpCooldown <= 0 &&
       bot.fuel >= 45 &&
-      Math.random() < 0.035 * (diffCfg.highJumpGreed || 0.7)
+      Math.random() < 0.04 * (diffCfg.highJumpGreed || 0.7)
     ) {
       ctrl.highJumpPressed = true;
-    } else if (dy < -75 && bot.onGround && Math.random() < 0.1) {
+    } else if (!inCappedTunnel && dy < -75 && bot.onGround && Math.random() < 0.1) {
       ctrl.jumpPressed = true;
     } else if (dy > 180 && bot.onGround && Math.random() < 0.06) {
       ctrl.dropDown = true;
     }
 
-    // Combat tactical dash (rare on Easy, sharp on Hard/Nightmare)
     if (
       bestEnemyDist < 480 &&
       bot.boostDashCooldown <= 0 &&
@@ -1407,36 +1807,33 @@ export function computeBotControl(
     }
   }
 
-  // Edge Ring-Out Avoidance on Floor 1 outer pits!
-  if (bot.x < 270) {
+  // Edge Ring-Out Avoidance on Floor 1 outer pits (Map 2 tunnels extend safely to x=180..2620!)
+  const safeLedgeX = getActiveMapId() === 'trinity' ? 198 : 270;
+  if (bot.x < safeLedgeX) {
     ctrl.moveX = 1;
     if (!bot.onGround && bot.boostDashCooldown <= 0 && bot.fuel >= PHYSICS.BOOST_DASH_COST) {
       ctrl.boostPressed = true;
     }
-  } else if (bot.x > ARENA.WIDTH - 270) {
+  } else if (bot.x > ARENA.WIDTH - safeLedgeX) {
     ctrl.moveX = -1;
     if (!bot.onGround && bot.boostDashCooldown <= 0 && bot.fuel >= PHYSICS.BOOST_DASH_COST) {
       ctrl.boostPressed = true;
     }
   }
 
-  // 4. Optional Mid-Air Hover Control (Fall damage is disabled, so bots keep fuel for combat jumps/dashes!)
+  // 4. Optional Mid-Air Hover Control
   if (!bot.onGround && bot.vy > PHYSICS.LETHAL_FALL_SPEED && bestEnemy && bestEnemyDist < 420 && bot.fuel > 65) {
-    // Brief tactical air-brake only when hovering to shoot an enemy mid-air
     if (bot.y < bestEnemy.y - 40 && Math.random() < 0.25) {
       ctrl.boostHeld = true;
     }
   }
 
-  // 5. Humanized Bot Aiming (NO predictive aimbot! 0.25~0.4s delayed position tracking + booster evasion lag!)
+  // 5. Humanized Bot Aiming (0.25~0.4s delayed position tracking + ±10° dispersion)
   const maxSight = diffCfg.sightRange || 900;
   if (bestEnemy && bestEnemyDist < maxSight) {
     const wSpec = WEAPONS[bot.weaponId];
-
-    // Sample where the target WAS 0.25~0.40s ago (when target moves fast or boosts, bot aim trails behind!)
-    const baseLag = diffCfg.aimLagSec ?? 0.33; // 0.25s ~ 0.40s
+    const baseLag = diffCfg.aimLagSec ?? 0.33;
     const targetSpeed = Math.hypot(bestEnemy.vx, bestEnemy.vy);
-    // Fast movement or active booster adds extra human reaction delay up to 0.40s+
     const boostExtraLag = targetSpeed > 460 || bestEnemy.isRetroThrusting ? 0.07 : 0;
     const effectiveLag = Math.max(0.25, Math.min(0.44, baseLag + boostExtraLag));
 
@@ -1457,7 +1854,6 @@ export function computeBotControl(
       laggedY = sample.y;
     }
 
-    // Smoothly interpolate bot's perceived target point so target switches don't snap instantaneously
     if (bot.ai.trackedTargetId !== bestEnemy.id || !Number.isFinite(bot.ai.perceivedX)) {
       bot.ai.trackedTargetId = bestEnemy.id;
       bot.ai.perceivedX = laggedX;
@@ -1468,11 +1864,9 @@ export function computeBotControl(
       bot.ai.perceivedY += (laggedY - bot.ai.perceivedY) * trackAlpha;
     }
 
-    // Subtle human hand sway (no predictive velocity lead!)
     const handSway = 0.06 * Math.sin(performance.now() * 0.0042 + bot.id * 1.7);
     const desiredAngle = Math.atan2(bot.ai.perceivedY - 6 - (bot.y - 6), bot.ai.perceivedX - bot.x) + handSway;
 
-    // Smooth barrel rotation capped by human turn speed
     const diff = normalizeAngleDiff(desiredAngle, bot.aimAngle);
     ctrl.aimAngle = bot.aimAngle + diff * Math.min(1, dt * (diffCfg.turnSpeed || 5.8));
 
@@ -1481,8 +1875,9 @@ export function computeBotControl(
     const safeSplash = (wSpec.splashRadius || 0) === 0 || bestEnemyDist > 115;
     const alignedEnough = Math.abs(diff) < 0.52;
     const hasSight = hasClearLineOfSight(bot.x, bot.y - 6, bot.ai.perceivedX, bot.ai.perceivedY - 6);
+    const futilityHoldFire = bestEnemy.isInvincible() && !wSpec.piercesInvincible && chasingUltimateCounter;
 
-    if (inEffectiveRange && safeSplash && alignedEnough && hasSight && !bot.ai.triggerResting) {
+    if (inEffectiveRange && safeSplash && alignedEnough && hasSight && !bot.ai.triggerResting && !futilityHoldFire) {
       ctrl.firing = true;
     }
   } else if (Math.abs(ctrl.moveX) > 0.1) {

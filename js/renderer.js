@@ -9,7 +9,7 @@
 //      and razor-sharp Neon Cyan / White Edge Rim-Light on top walkable surfaces!
 // 3. Optimized Fake-Glow ('lighter' radial gradients) for projectiles, visor, nova, and item spawn pads + subtle edge vignette.
 
-import { ARENA, PHYSICS, COMBAT, WEAPONS, PLATFORMS } from './config.js';
+import { ARENA, PHYSICS, COMBAT, HYPER_RELIC, WEAPONS, PLATFORMS, getActiveMapId } from './config.js';
 import { drawGladiatorCharacter, drawDetailedWeapon, drawFakeGlow, hexToRgba } from './sprites.js';
 
 export class ArenaRenderer {
@@ -18,6 +18,10 @@ export class ArenaRenderer {
     this.ctx = canvas.getContext('2d');
     this.energyMotes = this._generateEnergyMotes();
     this.holoBillboards = this._defineHoloBillboards();
+    this.platformSprites = this._bakeAllPlatforms();
+  }
+
+  rebuildPlatformSprites() {
     this.platformSprites = this._bakeAllPlatforms();
   }
 
@@ -47,17 +51,18 @@ export class ArenaRenderer {
     ];
   }
 
-  // Pre-bake every platform's metallic seams, rivets, hazard stripes, lower steel trusses, and neon top rim-light
-  // onto an offscreen canvas once at startup -> commercial pixel/vector detail at 0ms runtime cost!
+  // Pre-bake every platform's metallic seams, rivets, hazard stripes, lower steel trusses, and themed neon top/ceiling rim-lights
   _bakeAllPlatforms() {
     const tierColors = ['#38bdf8', '#00e5ff', '#00e5ff', '#ff9d1c', '#ffd43b', '#ff2a54'];
     const sprites = new Map();
 
     for (let i = 0; i < PLATFORMS.length; i++) {
       const pl = PLATFORMS[i];
-      const accent = tierColors[pl.tier] || '#00e5ff';
-      const trussH = pl.solid ? 20 : 24; // Exposed steel under-truss framework depth
-      const padGlow = 10;
+      const rimColor =
+        pl.theme === 'crimson' ? '#ff1e56' : pl.theme === 'gold' ? '#ffd43b' : '#00e5ff';
+      const accent = pl.theme ? rimColor : tierColors[pl.tier] || '#00e5ff';
+      const trussH = pl.solid ? 20 : 24;
+      const padGlow = 12;
       const totalW = pl.w + padGlow * 2;
       const totalH = pl.h + trussH + padGlow * 2;
 
@@ -81,7 +86,6 @@ export class ArenaRenderer {
       c.lineTo(ox + pl.w - 14, trussTop);
       c.stroke();
 
-      // Zig-zag Warren Truss diagonal steel struts
       c.strokeStyle = '#253652';
       c.lineWidth = 2.2;
       c.beginPath();
@@ -93,19 +97,30 @@ export class ArenaRenderer {
       }
       c.stroke();
 
-      // Subtle cyan LED conduit running inside the truss belly
-      c.strokeStyle = hexToRgba(accent, 0.25);
-      c.lineWidth = 1.4;
+      c.strokeStyle = hexToRgba(accent, 0.32);
+      c.lineWidth = 1.6;
       c.beginPath();
       c.moveTo(ox + 28, trussBot - 3);
       c.lineTo(ox + pl.w - 28, trussBot - 3);
       c.stroke();
 
+      // If this platform is a hard Tunnel Ceiling (blockBottom), bake glowing ceiling neon tube fixtures underneath!
+      if (pl.blockBottom) {
+        const underGlow = c.createLinearGradient(ox, oy + pl.h, ox, oy + pl.h + 18);
+        underGlow.addColorStop(0, hexToRgba(rimColor, 0.55));
+        underGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        c.fillStyle = underGlow;
+        c.fillRect(ox + 8, oy + pl.h, pl.w - 16, 18);
+
+        c.fillStyle = rimColor;
+        c.fillRect(ox + 12, oy + pl.h - 2, pl.w - 24, 3);
+      }
+
       // 2. Beveled Heavy Armored Steel Deck Chassis
       const bevel = pl.solid ? 12 : 8;
       const bodyGrad = c.createLinearGradient(ox, oy, ox, oy + pl.h);
-      bodyGrad.addColorStop(0, '#30435f');
-      bodyGrad.addColorStop(0.28, '#1e2c44');
+      bodyGrad.addColorStop(0, pl.theme === 'crimson' ? '#4a1c2d' : pl.theme === 'gold' ? '#3d3522' : '#30435f');
+      bodyGrad.addColorStop(0.28, pl.theme === 'crimson' ? '#2d1220' : pl.theme === 'gold' ? '#27241c' : '#1e2c44');
       bodyGrad.addColorStop(0.78, '#111a2b');
       bodyGrad.addColorStop(1, '#090e19');
 
@@ -122,14 +137,21 @@ export class ArenaRenderer {
       c.fill();
       c.clip();
 
-      // 3. Diagonal Hazard Stripes Band (Yellow/Black on solid & bridges, Cyan/Dark on upper tiers)
-      const useAmberHazard = pl.solid || pl.label.includes('BRIDGE') || pl.tier >= 4;
+      // 3. Diagonal Hazard Stripes Band
       const stripeH = Math.min(11, pl.h * 0.36);
       const stripeY = oy + pl.h - stripeH - 2;
       c.fillStyle = '#080d17';
       c.fillRect(ox, stripeY, pl.w, stripeH);
 
-      c.fillStyle = useAmberHazard ? 'rgba(255, 180, 28, 0.42)' : 'rgba(0, 229, 255, 0.26)';
+      c.fillStyle =
+        pl.theme === 'crimson'
+          ? 'rgba(255, 30, 86, 0.45)'
+          : pl.theme === 'gold'
+          ? 'rgba(255, 212, 59, 0.45)'
+          : pl.solid || pl.label.includes('BRIDGE') || pl.tier >= 4
+          ? 'rgba(255, 180, 28, 0.42)'
+          : 'rgba(0, 229, 255, 0.26)';
+
       for (let sx = ox - 24; sx < ox + pl.w + 24; sx += 22) {
         c.beginPath();
         c.moveTo(sx, stripeY + stripeH);
@@ -143,13 +165,11 @@ export class ArenaRenderer {
       // 4. Procedural Metal Panel Seams & Specular Bolt/Rivet Heads!
       const panelWidth = 76;
       for (let px = ox + panelWidth; px < ox + pl.w - 18; px += panelWidth) {
-        // Dark recessed seam + 1px light edge bevel
         c.fillStyle = 'rgba(4, 7, 14, 0.78)';
         c.fillRect(px, oy + 5, 2, pl.h - stripeH - 7);
         c.fillStyle = 'rgba(186, 214, 247, 0.16)';
         c.fillRect(px + 2, oy + 5, 1, pl.h - stripeH - 7);
 
-        // Twin bolts/rivets flanking each panel seam
         for (const rx of [px - 6, px + 7]) {
           for (const ry of [oy + 9, oy + Math.max(13, pl.h - stripeH - 6)]) {
             if (ry < stripeY - 2) {
@@ -166,9 +186,8 @@ export class ArenaRenderer {
         }
       }
 
-      c.restore(); // release clip
+      c.restore();
 
-      // Crisp dark metallic outline
       c.strokeStyle = '#060a13';
       c.lineWidth = 1.8;
       c.beginPath();
@@ -192,24 +211,21 @@ export class ArenaRenderer {
         c.fillRect(bx + 3, oy + 3, 8, 3.5);
       }
 
-      // 6. HIGH-CONTRAST WALKABLE TOP SURFACE NEON CYAN / WHITE RIM LIGHT (Edge Highlight!)
-      // Soft upward neon bloom along walkable surface
+      // 6. HIGH-CONTRAST WALKABLE TOP SURFACE NEON RIM LIGHT
       const rimGlow = c.createLinearGradient(ox, oy - 8, ox, oy + 6);
-      rimGlow.addColorStop(0, 'rgba(0, 229, 255, 0)');
-      rimGlow.addColorStop(0.58, hexToRgba('#00e5ff', 0.34));
-      rimGlow.addColorStop(1, 'rgba(0, 229, 255, 0)');
+      rimGlow.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      rimGlow.addColorStop(0.58, hexToRgba(rimColor, 0.38));
+      rimGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
       c.fillStyle = rimGlow;
       c.fillRect(ox + 2, oy - 8, pl.w - 4, 14);
 
-      // Sub-rim Neon Cyan Strip (3px) + Razor-Sharp White Specular Top Edge (1.8px)
-      c.fillStyle = '#00e5ff';
+      c.fillStyle = rimColor;
       c.fillRect(ox + 3, oy + 1.5, pl.w - 6, 2.8);
       c.fillStyle = '#ffffff';
       c.fillRect(ox + 2, oy, pl.w - 4, 1.8);
 
-      // Industrial Stencil Callsign
       c.font = '700 9.5px "Chakra Petch", sans-serif';
-      c.fillStyle = 'rgba(226, 238, 255, 0.55)';
+      c.fillStyle = 'rgba(226, 238, 255, 0.62)';
       c.textAlign = 'left';
       c.fillText(pl.label, ox + 18, oy + pl.h - 4);
 
@@ -266,9 +282,9 @@ export class ArenaRenderer {
 
     ctx.restore();
 
-    // 9. Cinematic Vignette, High-Speed Edge Wind Streaks & Off-Screen ARC Contested Radar Pointer
+    // 9. Cinematic Vignette, High-Speed Edge Wind Streaks & Off-Screen Contested Radar Pointer
     this._drawPostAtmosphere(ctx, viewportW, viewportH, player, time);
-    this._drawOffscreenArcTracker(ctx, camera, viewportW, viewportH, fighters, droppedWeapons, player, time);
+    this._drawOffscreenArcTracker(ctx, camera, viewportW, viewportH, fighters, droppedWeapons, pickups, player, time);
   }
 
   _drawMultiLayerParallax(ctx, camera, w, h, time) {
@@ -479,35 +495,39 @@ export class ArenaRenderer {
       }
     }
 
-    // 4. Holographic Elevation Sector Signboards (1F ~ 5F)
-    const tiers = [
-      { y: 2335, code: '01', title: 'COLISEUM MAIN DECK', tag: 'RING-OUT ABYSS ON OUTER FLANKS' },
-      { y: 1905, code: '02', title: 'TACTICAL GALLERIES', tag: 'ALTITUDE +460M' },
-      { y: 1425, code: '03', title: 'AERIAL COMBAT HUB', tag: 'ALTITUDE +940M // ROCKET & HEALTH ZONE' },
-      { y: 965, code: '04', title: 'SKYLINE SPIRES', tag: 'ALTITUDE +1400M // MEGA PICKUP ZONE' },
-      { y: 485, code: '05', title: 'APEX NOVA CROWN', tag: 'ALTITUDE +1880M // ULTIMATE NOVA WEAPON' },
-    ];
+    // 4. Map-Specific Sector Signboards & Map 2 Trinity Crossroads Neon Tunnel Lighting!
+    if (getActiveMapId() === 'trinity') {
+      this._drawTrinityCrossroadsZones(ctx, time);
+    } else {
+      const tiers = [
+        { y: 2335, code: '01', title: 'COLISEUM MAIN DECK', tag: 'RING-OUT ABYSS ON OUTER FLANKS' },
+        { y: 1905, code: '02', title: 'TACTICAL GALLERIES', tag: 'ALTITUDE +460M' },
+        { y: 1425, code: '03', title: 'AERIAL COMBAT HUB', tag: 'ALTITUDE +940M // ROCKET & HEALTH ZONE' },
+        { y: 965, code: '04', title: 'SKYLINE SPIRES', tag: 'ALTITUDE +1400M // MEGA PICKUP ZONE' },
+        { y: 485, code: '05', title: 'APEX NOVA CROWN', tag: 'ALTITUDE +1880M // ULTIMATE NOVA WEAPON' },
+      ];
 
-    ctx.save();
-    for (const t of tiers) {
-      const cx = ARENA.WIDTH * 0.5;
-      const lineGrad = ctx.createLinearGradient(220, t.y, ARENA.WIDTH - 220, t.y);
-      lineGrad.addColorStop(0, 'rgba(0, 229, 255, 0)');
-      lineGrad.addColorStop(0.5, 'rgba(148, 187, 233, 0.085)');
-      lineGrad.addColorStop(1, 'rgba(0, 229, 255, 0)');
-      ctx.fillStyle = lineGrad;
-      ctx.fillRect(220, t.y + 18, ARENA.WIDTH - 440, 2);
+      ctx.save();
+      for (const t of tiers) {
+        const cx = ARENA.WIDTH * 0.5;
+        const lineGrad = ctx.createLinearGradient(220, t.y, ARENA.WIDTH - 220, t.y);
+        lineGrad.addColorStop(0, 'rgba(0, 229, 255, 0)');
+        lineGrad.addColorStop(0.5, 'rgba(148, 187, 233, 0.085)');
+        lineGrad.addColorStop(1, 'rgba(0, 229, 255, 0)');
+        ctx.fillStyle = lineGrad;
+        ctx.fillRect(220, t.y + 18, ARENA.WIDTH - 440, 2);
 
-      ctx.textAlign = 'center';
-      ctx.font = '700 26px "Russo One", "Chakra Petch", sans-serif';
-      ctx.fillStyle = 'rgba(226, 238, 255, 0.068)';
-      ctx.fillText(`SECTOR ${t.code} // ${t.title}`, cx, t.y);
+        ctx.textAlign = 'center';
+        ctx.font = '700 26px "Russo One", "Chakra Petch", sans-serif';
+        ctx.fillStyle = 'rgba(226, 238, 255, 0.068)';
+        ctx.fillText(`SECTOR ${t.code} // ${t.title}`, cx, t.y);
 
-      ctx.font = '700 11.5px "Chakra Petch", sans-serif';
-      ctx.fillStyle = 'rgba(0, 229, 255, 0.17)';
-      ctx.fillText(t.tag, cx, t.y + 14);
+        ctx.font = '700 11.5px "Chakra Petch", sans-serif';
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.17)';
+        ctx.fillText(t.tag, cx, t.y + 14);
+      }
+      ctx.restore();
     }
-    ctx.restore();
 
     // 5. Bottom Ring-Out Plasma Reactor Abyss
     const abyssPulse = 0.68 + 0.32 * Math.sin(time * 4.5);
@@ -522,8 +542,104 @@ export class ArenaRenderer {
     ctx.font = '700 12px "Chakra Petch", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = `rgba(255, 72, 108, ${0.58 + 0.3 * Math.sin(time * 8)})`;
-    ctx.fillText('▼ RING-OUT ABYSS ▼', 140, ARENA.FLOOR_Y + 18);
-    ctx.fillText('▼ RING-OUT ABYSS ▼', ARENA.WIDTH - 140, ARENA.FLOOR_Y + 18);
+    const pitLabelX = getActiveMapId() === 'trinity' ? 110 : 140;
+    ctx.fillText('▼ RING-OUT ▼', pitLabelX, ARENA.FLOOR_Y + 18);
+    ctx.fillText('▼ RING-OUT ▼', ARENA.WIDTH - pitLabelX, ARENA.FLOOR_Y + 18);
+    ctx.restore();
+  }
+
+  // Map 2 (Trinity Crossroads // 삼거리 공방전) Symmetric 3-Way Architectural Neon Lighting:
+  // - Left Tunnel: Crimson Neon BFG / HYPER-CANON Tunnel
+  // - Center Bay: Open Sky Escape Chimney with upward boost chevrons
+  // - Right Tunnel: Gold + Cyan Neon 30s Invincible Core Tunnel
+  _drawTrinityCrossroadsZones(ctx, time) {
+    const pulse = 0.78 + 0.22 * Math.sin(time * 4.2);
+
+    ctx.save();
+
+    // 1. LEFT CRIMSON TUNNEL (x: 180..1070, y: 2246..2440) — Ultimate HYPER-CANON Armory
+    const leftGrad = ctx.createLinearGradient(180, 2340, 1070, 2340);
+    leftGrad.addColorStop(0, `rgba(255, 30, 86, ${0.24 * pulse})`);
+    leftGrad.addColorStop(0.65, `rgba(190, 18, 60, ${0.12 * pulse})`);
+    leftGrad.addColorStop(1, 'rgba(255, 30, 86, 0.02)');
+    ctx.fillStyle = leftGrad;
+    ctx.fillRect(180, 2246, 890, 194);
+
+    // Crimson Tunnel Wall Ribs & Animated Left-Pointing Neon Chevrons
+    ctx.strokeStyle = 'rgba(255, 30, 86, 0.22)';
+    ctx.lineWidth = 2;
+    for (let rx = 250; rx <= 980; rx += 145) {
+      ctx.strokeRect(rx, 2254, 8, 178);
+      drawFakeGlow(ctx, rx + 4, 2262, 34, '#ff1e56', 0.22 * pulse);
+    }
+
+    ctx.font = '700 18px "Russo One", "Chakra Petch", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255, 70, 115, 0.34)';
+    ctx.fillText('◀ CRIMSON TUNNEL // HYPER-CANON', 640, 2338);
+    ctx.font = '700 11px "Chakra Petch", sans-serif';
+    ctx.fillStyle = 'rgba(255, 212, 59, 0.42)';
+    ctx.fillText('[PIERCES & SHATTERS 30s INVINCIBLE SHIELD!]', 640, 2358);
+
+    // Animated directional chevrons leading left toward HYPER-CANON
+    for (let c = 0; c < 4; c++) {
+      const wave = 0.25 + 0.55 * Math.max(0, Math.sin(time * 6 + c * 0.9));
+      const cx = 960 - c * 140;
+      ctx.fillStyle = `rgba(255, 30, 86, ${wave})`;
+      ctx.fillText('◀', cx, 2398);
+    }
+
+    // 2. RIGHT GOLD/CYAN TUNNEL (x: 1730..2620, y: 2246..2440) — 30s Invincible Aegis Core Sanctum
+    const rightGrad = ctx.createLinearGradient(1730, 2340, 2620, 2340);
+    rightGrad.addColorStop(0, 'rgba(255, 212, 59, 0.02)');
+    rightGrad.addColorStop(0.35, `rgba(0, 229, 255, ${0.1 * pulse})`);
+    rightGrad.addColorStop(1, `rgba(255, 212, 59, ${0.24 * pulse})`);
+    ctx.fillStyle = rightGrad;
+    ctx.fillRect(1730, 2246, 890, 194);
+
+    ctx.strokeStyle = 'rgba(255, 212, 59, 0.22)';
+    for (let rx = 1820; rx <= 2550; rx += 145) {
+      ctx.strokeRect(rx, 2254, 8, 178);
+      drawFakeGlow(ctx, rx + 4, 2262, 34, rx % 2 === 0 ? '#ffd43b' : '#00e5ff', 0.22 * pulse);
+    }
+
+    ctx.font = '700 18px "Russo One", "Chakra Petch", sans-serif';
+    ctx.fillStyle = 'rgba(255, 212, 59, 0.36)';
+    ctx.fillText('AEGIS TUNNEL // 30s INVINCIBLE CORE ▶', 2160, 2338);
+    ctx.font = '700 11px "Chakra Petch", sans-serif';
+    ctx.fillStyle = 'rgba(0, 229, 255, 0.44)';
+    ctx.fillText('[NULLIFIES ALL NORMAL WEAPONS TO 0 DAMAGE]', 2160, 2358);
+
+    for (let c = 0; c < 4; c++) {
+      const wave = 0.25 + 0.55 * Math.max(0, Math.sin(time * 6 - c * 0.9));
+      const cx = 1840 + c * 140;
+      ctx.fillStyle = `rgba(255, 212, 59, ${wave})`;
+      ctx.fillText('▶', cx, 2398);
+    }
+
+    // 3. CENTER SPAWN JUNCTION & OPEN VERTICAL ESCAPE CHIMNEY (x: 1090..1710)
+    const chimGrad = ctx.createLinearGradient(1400, 1520, 1400, 2440);
+    chimGrad.addColorStop(0, 'rgba(0, 229, 255, 0)');
+    chimGrad.addColorStop(0.5, 'rgba(0, 229, 255, 0.045)');
+    chimGrad.addColorStop(1, 'rgba(0, 229, 255, 0.09)');
+    ctx.fillStyle = chimGrad;
+    ctx.fillRect(1100, 1520, 600, 920);
+
+    // Rising Cyan Updraft Chevrons showing Open Ceiling Escape Path!
+    ctx.font = '700 14px "Chakra Petch", sans-serif';
+    for (let u = 0; u < 4; u++) {
+      const uy = 2360 - (((time * 130 + u * 165) % 660));
+      const alpha = Math.sin(((2360 - uy) / 660) * Math.PI) * 0.35;
+      ctx.fillStyle = `rgba(0, 229, 255, ${Math.max(0, alpha)})`;
+      ctx.fillText('▲ HI-JUMP ESCAPE ▲', 1400, uy);
+    }
+
+    ctx.font = '700 22px "Russo One", "Chakra Petch", sans-serif';
+    ctx.fillStyle = 'rgba(226, 238, 255, 0.1)';
+    ctx.fillText('TRINITY CROSSROADS // OPEN SKY SPAWN', 1400, 2120);
+    ctx.fillText('TRINITY AERIAL CORE // 3F ARC HUB', 1400, 1425);
+    ctx.fillText('TRINITY APEX // 5F NOVA CROWN', 1400, 545);
+
     ctx.restore();
   }
 
@@ -533,12 +649,11 @@ export class ArenaRenderer {
       const baked = this.platformSprites.get(i);
 
       if (baked) {
-        // Blit pre-baked riveted metal panel + hazard stripe + under-truss + neon cyan/white rim-light sprite!
         ctx.drawImage(baked.canvas, pl.x - baked.padGlow, pl.y - baked.padGlow);
       }
 
-      // Live Animated Hover-Thruster Plasma Cones underneath aerial platforms
-      if (pl.tier >= 2 || !pl.solid) {
+      // Live Animated Hover-Thruster Plasma Cones underneath non-ceiling aerial platforms
+      if (!pl.blockBottom && (pl.tier >= 2 || !pl.solid)) {
         const accent = baked ? baked.accent : '#00e5ff';
         const podOffsets = pl.w > 460 ? [46, pl.w * 0.5, pl.w - 46] : [42, pl.w - 42];
         const jetFlicker = 0.74 + 0.26 * Math.sin(time * 24 + i * 1.7);
@@ -572,14 +687,15 @@ export class ArenaRenderer {
       const p = pickups[i];
       let padColor = '#16f48b';
       if (p.kind === 'armor') padColor = '#00e5ff';
-      if (p.kind === 'weapon') padColor = WEAPONS[p.weaponId].color;
+      else if (p.kind === 'invincible') padColor = '#ffd43b';
+      else if (p.kind === 'weapon') padColor = WEAPONS[p.weaponId].color;
 
       ctx.save();
 
       // Emitter Pedestal Base + Fake Glow Pad Bloom
       ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = p.kind === 'invincible' || p.uniqueHyper ? padColor : '#334155';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(p.x - 28, p.y);
       ctx.lineTo(p.x - 22, p.y - 8);
@@ -593,13 +709,13 @@ export class ArenaRenderer {
       ctx.fillRect(p.x - 16, p.y - 6, 32, 3.5);
 
       if (p.active) {
-        drawFakeGlow(ctx, p.x, p.y - 6, 28, padColor, 0.42);
+        const haloR = p.kind === 'invincible' || p.weaponId === HYPER_RELIC.WEAPON_ID ? 42 : 28;
+        drawFakeGlow(ctx, p.x, p.y - 6, haloR, padColor, 0.52);
       }
 
       if (!p.active) {
         if (p.lockedByUnique) {
-          // 1-of-1 Unique ARC is currently held by a fighter or dropped on the map!
-          ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+          ctx.strokeStyle = hexToRgba(padColor, 0.48);
           ctx.setLineDash([4, 4]);
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -608,14 +724,15 @@ export class ArenaRenderer {
           ctx.setLineDash([]);
 
           ctx.font = '700 9.5px "Chakra Petch", sans-serif';
-          ctx.fillStyle = '#00e5ff';
+          ctx.fillStyle = padColor;
           ctx.textAlign = 'center';
           ctx.fillText('IN PLAY', p.x, p.y - 27);
           ctx.restore();
           continue;
         }
 
-        const progress = Math.max(0, 1 - p.timer / COMBAT.PICKUP_RESPAWN_SEC);
+        const totalSec = p.maxTimer || p.respawnSec || COMBAT.PICKUP_RESPAWN_SEC;
+        const progress = Math.max(0, 1 - p.timer / totalSec);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -642,23 +759,23 @@ export class ArenaRenderer {
       // Additive Volumetric Hologram Projector Beam & Fake Glow Halo
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const coneGrad = ctx.createLinearGradient(p.x, p.y - 74, p.x, p.y - 7);
+      const coneGrad = ctx.createLinearGradient(p.x, p.y - 84, p.x, p.y - 7);
       coneGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      coneGrad.addColorStop(1, hexToRgba(padColor, 0.28));
+      coneGrad.addColorStop(1, hexToRgba(padColor, p.kind === 'invincible' || p.uniqueHyper ? 0.42 : 0.28));
       ctx.fillStyle = coneGrad;
       ctx.beginPath();
-      ctx.moveTo(p.x - 15, p.y - 7);
-      ctx.lineTo(p.x + 15, p.y - 7);
-      ctx.lineTo(p.x + 26, p.y - 72);
-      ctx.lineTo(p.x - 26, p.y - 72);
+      ctx.moveTo(p.x - 16, p.y - 7);
+      ctx.lineTo(p.x + 16, p.y - 7);
+      ctx.lineTo(p.x + 28, p.y - 80);
+      ctx.lineTo(p.x - 28, p.y - 80);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
 
-      drawFakeGlow(ctx, p.x, iy, 32, padColor, 0.36);
+      drawFakeGlow(ctx, p.x, iy, p.kind === 'invincible' || p.uniqueHyper ? 44 : 32, padColor, 0.48);
 
-      ctx.strokeStyle = hexToRgba(padColor, 0.55);
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = hexToRgba(padColor, 0.65);
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.ellipse(p.x, iy, 24, 7, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -666,8 +783,51 @@ export class ArenaRenderer {
       ctx.save();
       ctx.translate(p.x, iy);
       if (p.kind === 'weapon') {
-        ctx.scale(0.92, 0.92);
+        const s = p.weaponId === HYPER_RELIC.WEAPON_ID ? 1.05 : 0.92;
+        ctx.scale(s, s);
         drawDetailedWeapon(ctx, p.weaponId, padColor, 0, time, false);
+      } else if (p.kind === 'invincible') {
+        // 30-SECOND GOLDEN AEGIS INVINCIBLE CORE: Rotating Gold Hexagon + Cyan Orbit Ring + Shield Star!
+        ctx.save();
+        ctx.rotate(time * 2.4);
+        ctx.strokeStyle = '#00e5ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 22, 9, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#241a05';
+        ctx.strokeStyle = '#ffd43b';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let s = 0; s < 6; s++) {
+          const a = time * 1.4 + (s * Math.PI) / 3;
+          const rx = Math.cos(a) * 16;
+          const ry = Math.sin(a) * 16;
+          if (s === 0) ctx.moveTo(rx, ry);
+          else ctx.lineTo(rx, ry);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner Golden Aegis Crest
+        ctx.fillStyle = '#ffd43b';
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.lineTo(9, -5);
+        ctx.lineTo(7, 5);
+        ctx.lineTo(0, 11);
+        ctx.lineTo(-7, 5);
+        ctx.lineTo(-9, -5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, -1, 3.6, 0, Math.PI * 2);
+        ctx.fill();
       } else if (p.kind === 'health') {
         ctx.fillStyle = '#091526';
         ctx.strokeStyle = '#16f48b';
@@ -715,9 +875,9 @@ export class ArenaRenderer {
       ctx.font = '700 10.5px "Chakra Petch", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#060a12';
-      ctx.fillText(p.label, p.x + 1, iy - 22);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(p.label, p.x, iy - 23);
+      ctx.fillText(p.label, p.x + 1, iy - 23);
+      ctx.fillStyle = p.kind === 'invincible' ? '#ffd43b' : p.uniqueHyper ? '#ff85a2' : '#ffffff';
+      ctx.fillText(p.label, p.x, iy - 24);
 
       ctx.restore();
     }
@@ -728,6 +888,11 @@ export class ArenaRenderer {
 
     for (let i = 0; i < droppedWeapons.length; i++) {
       const dw = droppedWeapons[i];
+      const isHyper = dw.weaponId === HYPER_RELIC.WEAPON_ID;
+      const mainColor = isHyper ? '#ff1e56' : '#00e5ff';
+      const subColor = isHyper ? '#ff85a2' : '#80f5ff';
+      const rgbStr = isHyper ? '255, 30, 86' : '0, 229, 255';
+
       const bob = dw.onGround ? Math.sin(dw.phase) * 6 : 0;
       const gx = dw.x;
       const gy = dw.y - 24 + bob;
@@ -735,37 +900,36 @@ export class ArenaRenderer {
 
       ctx.save();
 
-      // 1. Tall Vertical Sky-Beacon Beam so everyone sees where the Unique ARC fell!
+      // 1. Tall Vertical Sky-Beacon Beam
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const pillarGrad = ctx.createLinearGradient(gx, dw.y - 240, gx, dw.y);
-      pillarGrad.addColorStop(0, 'rgba(0, 229, 255, 0)');
-      pillarGrad.addColorStop(0.65, `rgba(0, 229, 255, ${0.14 * pulse})`);
-      pillarGrad.addColorStop(1, `rgba(0, 229, 255, ${0.38 * pulse})`);
+      const beamH = isHyper ? 185 : 240;
+      const pillarGrad = ctx.createLinearGradient(gx, dw.y - beamH, gx, dw.y);
+      pillarGrad.addColorStop(0, `rgba(${rgbStr}, 0)`);
+      pillarGrad.addColorStop(0.65, `rgba(${rgbStr}, ${0.16 * pulse})`);
+      pillarGrad.addColorStop(1, `rgba(${rgbStr}, ${0.42 * pulse})`);
       ctx.fillStyle = pillarGrad;
-      ctx.fillRect(gx - 20, dw.y - 240, 40, 240);
+      ctx.fillRect(gx - 22, dw.y - beamH, 44, beamH);
       ctx.restore();
 
-      // Ground Electric Pulse Ellipse
-      ctx.strokeStyle = `rgba(0, 229, 255, ${0.8 * pulse})`;
+      ctx.strokeStyle = `rgba(${rgbStr}, ${0.82 * pulse})`;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.ellipse(gx, dw.y - 2, 28 + Math.sin(time * 12) * 5, 7, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Intense Neon Fake Glow Halo around Dropped ARC
-      drawFakeGlow(ctx, gx, gy, 44, '#00e5ff', 0.75 * pulse);
+      drawFakeGlow(ctx, gx, gy, 48, mainColor, 0.78 * pulse);
 
-      // 2. Crackling Mini Jagged Lightning Ring around the Weapon
+      // 2. Crackling Jagged Plasma Ring around the Dropped Relic
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = '#80f5ff';
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = subColor;
+      ctx.lineWidth = 1.9;
       ctx.beginPath();
       const ringPts = 12;
       for (let k = 0; k <= ringPts; k++) {
         const a = (k / ringPts) * Math.PI * 2 + time * 4;
-        const rad = 22 + Math.sin(time * 48 + k * 3.7) * 5;
+        const rad = 23 + Math.sin(time * 48 + k * 3.7) * 5;
         const px = gx + Math.cos(a) * rad;
         const py = gy + Math.sin(a) * rad * 0.72;
         if (k === 0) ctx.moveTo(px, py);
@@ -774,27 +938,27 @@ export class ArenaRenderer {
       ctx.stroke();
       ctx.restore();
 
-      // 3. Detailed ARC Cannon Sprite Rotating Gently
+      // 3. Detailed Weapon Sprite Rotating Gently
       ctx.save();
       ctx.translate(gx, gy);
       const tilt = dw.onGround ? Math.sin(time * 4) * 0.14 : dw.vy * 0.0008;
       ctx.rotate(tilt);
       ctx.scale(1.12, 1.12);
-      drawDetailedWeapon(ctx, dw.weaponId, '#00e5ff', 0, time, false);
+      drawDetailedWeapon(ctx, dw.weaponId, mainColor, 0, time, false);
       ctx.restore();
 
       // 4. Floating High-Visibility Contested Tag
-      const badgeText = '⚡ ARC DROPPED!';
+      const badgeText = isHyper ? '☄️ HYPER DROPPED!' : '⚡ ARC DROPPED!';
       ctx.font = '700 11.5px "Chakra Petch", sans-serif';
       ctx.textAlign = 'center';
       const tw = ctx.measureText(badgeText).width + 14;
-      ctx.fillStyle = 'rgba(5, 12, 24, 0.9)';
-      ctx.strokeStyle = '#00e5ff';
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(gx - tw * 0.5, gy - 39, tw, 18);
-      ctx.strokeRect(gx - tw * 0.5, gy - 39, tw, 18);
+      ctx.fillStyle = 'rgba(5, 12, 24, 0.92)';
+      ctx.strokeStyle = mainColor;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(gx - tw * 0.5, gy - 40, tw, 18);
+      ctx.strokeRect(gx - tw * 0.5, gy - 40, tw, 18);
       ctx.fillStyle = '#ffd43b';
-      ctx.fillText(badgeText, gx, gy - 26);
+      ctx.fillText(badgeText, gx, gy - 27);
 
       ctx.restore();
     }
@@ -837,6 +1001,8 @@ export class ArenaRenderer {
   _drawFighterWithPlate(ctx, f, time, isLockedOn = false, player = null) {
     const wSpec = WEAPONS[f.weaponId];
     const isArcCarrier = typeof f.hasArc === 'function' && f.hasArc();
+    const isHyperCarrier = typeof f.hasHyper === 'function' && f.hasHyper();
+    const isInvincible = typeof f.isInvincible === 'function' && f.isInvincible();
 
     if (isLockedOn && player && player.alive) {
       ctx.save();
@@ -853,12 +1019,19 @@ export class ArenaRenderer {
     ctx.save();
     ctx.translate(f.x, f.y);
 
-    // 0. BOUNTY / AGGRO ELECTRIC AURA under & around whoever holds the 1-of-1 ARC Lightning!
-    if (isArcCarrier) {
+    // 0a. HYPER-CANON Crimson Singularity Aura underfoot!
+    if (isHyperCarrier) {
+      this._drawHyperCarrierAura(ctx, time);
+    } else if (isArcCarrier) {
       this._drawArcCarrierAura(ctx, time);
     }
 
     drawGladiatorCharacter(ctx, f, wSpec, time);
+
+    // 0b. 30-SECOND GOLDEN AEGIS INVINCIBLE SHIELD DOME around character!
+    if (isInvincible) {
+      this._drawInvincibleShieldAura(ctx, f, time);
+    }
 
     if (isLockedOn) {
       this._drawLockOnReticle(ctx, time);
@@ -867,47 +1040,206 @@ export class ArenaRenderer {
     ctx.save();
     ctx.translate(0, -46);
 
-    // Overhead Lightning Crown / Bounty Icon above Nameplate when carrying ARC!
-    if (isArcCarrier) {
+    // Overhead Bounty Crown for Unique Weapon Carriers
+    if (isHyperCarrier) {
+      this._drawHyperCarrierCrown(ctx, time);
+    } else if (isArcCarrier) {
       this._drawArcCarrierCrown(ctx, time);
+    }
+
+    // Overhead Remaining Invincibility Countdown Gauge Bar + Timer above Nameplate!
+    if (isInvincible) {
+      const ratio = Math.max(0, Math.min(1, f.invincibleTimer / (f.invincibleMax || 30)));
+      const gw = 56;
+      const gy = isHyperCarrier || isArcCarrier ? -46 : -28;
+      ctx.fillStyle = 'rgba(15, 12, 4, 0.92)';
+      ctx.strokeStyle = '#ffd43b';
+      ctx.lineWidth = 1.3;
+      ctx.fillRect(-gw * 0.5, gy, gw, 6);
+      ctx.strokeRect(-gw * 0.5, gy, gw, 6);
+
+      ctx.fillStyle = f.invincibleTimer < 5 && Math.floor(time * 10) % 2 === 0 ? '#ff9d1c' : '#ffd43b';
+      ctx.fillRect(-gw * 0.5 + 1, gy + 1, (gw - 2) * ratio, 4);
+
+      ctx.font = '700 10px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#050811';
+      ctx.fillText(`🛡️ INVINCIBLE ${f.invincibleTimer.toFixed(1)}s`, 1, gy - 3);
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillText(`🛡️ INVINCIBLE ${f.invincibleTimer.toFixed(1)}s`, 0, gy - 4);
     }
 
     ctx.font = '700 10.5px "Chakra Petch", sans-serif';
     ctx.textAlign = 'center';
-    const labelText = f.isPlayer
-      ? isArcCarrier
-        ? '⚡ YOU [ARC]'
-        : '★ YOU'
-      : isArcCarrier
-      ? `⚡ ${f.name}`
-      : f.name;
+    const baseName = f.isPlayer ? 'YOU' : f.name;
+    let labelText = f.isPlayer ? '★ YOU' : f.name;
+    if (isHyperCarrier) {
+      labelText = f.isPlayer ? '☄️ YOU [HYPER]' : `☄️ ${baseName}`;
+    } else if (isArcCarrier) {
+      labelText = f.isPlayer ? '⚡ YOU [ARC]' : `⚡ ${baseName}`;
+    }
+
     ctx.fillStyle = '#050811';
     ctx.fillText(labelText, 1, -10);
-    ctx.fillStyle = isArcCarrier ? '#00e5ff' : f.isPlayer ? '#00e5ff' : isLockedOn ? '#ffd43b' : '#f1f5f9';
+    ctx.fillStyle = isInvincible
+      ? '#ffd43b'
+      : isHyperCarrier
+      ? '#ff4d79'
+      : isArcCarrier
+      ? '#00e5ff'
+      : f.isPlayer
+      ? '#00e5ff'
+      : isLockedOn
+      ? '#ffd43b'
+      : '#f1f5f9';
     ctx.fillText(labelText, 0, -11);
 
     const bw = 46;
     ctx.transform(1, 0, -0.25, 1, 0, 0);
     ctx.fillStyle = 'rgba(6, 10, 18, 0.88)';
-    ctx.strokeStyle = isArcCarrier
+    ctx.strokeStyle = isInvincible
+      ? '#ffd43b'
+      : isHyperCarrier
+      ? '#ff1e56'
+      : isArcCarrier
       ? '#00e5ff'
       : isLockedOn
       ? 'rgba(255, 212, 59, 0.7)'
       : 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = isArcCarrier ? 1.5 : 1;
+    ctx.lineWidth = isInvincible || isHyperCarrier || isArcCarrier ? 1.6 : 1;
     ctx.fillRect(-bw * 0.5, -7, bw, 8.5);
     ctx.strokeRect(-bw * 0.5, -7, bw, 8.5);
 
     const hpRatio = Math.max(0, Math.min(1, f.hp / COMBAT.MAX_HP));
     const armorRatio = Math.max(0, Math.min(1, f.armor / COMBAT.MAX_ARMOR));
 
-    ctx.fillStyle = hpRatio > 0.35 ? '#16f48b' : '#ff2a54';
+    ctx.fillStyle = isInvincible ? '#ffd43b' : hpRatio > 0.35 ? '#16f48b' : '#ff2a54';
     ctx.fillRect(-bw * 0.5 + 1, -6, (bw - 2) * hpRatio, 3.8);
 
     ctx.fillStyle = '#00e5ff';
     ctx.fillRect(-bw * 0.5 + 1, -1.8, (bw - 2) * armorRatio, 2.4);
 
     ctx.restore();
+    ctx.restore();
+  }
+
+  // Radiant 30-Second Golden Aegis Barrier Dome surrounding Invincible Fighter!
+  _drawInvincibleShieldAura(ctx, f, time) {
+    const lowBlink = f.invincibleTimer < 4.0 ? 0.55 + 0.45 * Math.sin(time * 24) : 1.0;
+    const pulse = (0.78 + 0.22 * Math.sin(time * 10)) * lowBlink;
+
+    drawFakeGlow(ctx, 0, -2, 52, '#ffd43b', 0.46 * pulse);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Outer Golden Elliptical Force-Field Bubble
+    ctx.strokeStyle = `rgba(255, 212, 59, ${0.88 * pulse})`;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 30, 38, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner Fill Shimmer
+    const domeGrad = ctx.createRadialGradient(0, -6, 6, 0, -2, 38);
+    domeGrad.addColorStop(0, 'rgba(255, 212, 59, 0.03)');
+    domeGrad.addColorStop(0.7, `rgba(255, 212, 59, ${0.14 * pulse})`);
+    domeGrad.addColorStop(1, `rgba(0, 229, 255, ${0.22 * pulse})`);
+    ctx.fillStyle = domeGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 30, 38, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating Hexagonal Aegis Lattice Segments
+    ctx.save();
+    ctx.rotate(time * 1.8);
+    ctx.strokeStyle = `rgba(0, 229, 255, ${0.55 * pulse})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let s = 0; s < 6; s++) {
+      const a = (s * Math.PI) / 3;
+      const rx = Math.cos(a) * 26;
+      const ry = Math.sin(a) * 26;
+      if (s === 0) ctx.moveTo(rx, ry);
+      else ctx.lineTo(rx, ry);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    // Orbiting Golden Shield Stars
+    for (let k = 0; k < 3; k++) {
+      const ang = time * 4.2 + (k * Math.PI * 2) / 3;
+      const ox = Math.cos(ang) * 32;
+      const oy = Math.sin(ang) * 12 + 12;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ox, oy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _drawHyperCarrierAura(ctx, time) {
+    const pulse = 0.75 + 0.25 * Math.sin(time * 18);
+    drawFakeGlow(ctx, 0, 2, 50, '#ff1e56', 0.48 * pulse);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(255, 30, 86, ${0.9 * pulse})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 26, 28 + Math.sin(time * 20) * 3.5, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffd43b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 26, 17, 4.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ff85a2';
+    ctx.lineWidth = 1.8;
+    for (let b = 0; b < 2; b++) {
+      const side = b === 0 ? -1 : 1;
+      const basePhase = time * 30 + b * 3.1;
+      ctx.beginPath();
+      ctx.moveTo(side * 19, 22);
+      ctx.lineTo(side * (25 + Math.sin(basePhase) * 5), 5);
+      ctx.lineTo(side * (16 + Math.cos(basePhase * 1.3) * 6), -11);
+      ctx.lineTo(side * (22 + Math.sin(basePhase * 1.7) * 4), -25);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  _drawHyperCarrierCrown(ctx, time) {
+    const bob = Math.sin(time * 11) * 2.5;
+    const cy = -29 + bob;
+    drawFakeGlow(ctx, 0, cy, 20, '#ff1e56', 0.75);
+
+    ctx.save();
+    ctx.translate(0, cy);
+    ctx.fillStyle = '#ff1e56';
+    ctx.strokeStyle = '#050811';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-12, 5);
+    ctx.lineTo(-14, -6);
+    ctx.lineTo(-5, -1);
+    ctx.lineTo(0, -10);
+    ctx.lineTo(5, -1);
+    ctx.lineTo(14, -6);
+    ctx.lineTo(12, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffd43b';
+    ctx.beginPath();
+    ctx.arc(0, 0.5, 2.8, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -918,7 +1250,6 @@ export class ArenaRenderer {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Underfoot Dual Electric Vortex Rings
     ctx.strokeStyle = `rgba(0, 229, 255, ${0.85 * pulse})`;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -931,7 +1262,6 @@ export class ArenaRenderer {
     ctx.ellipse(0, 26, 17, 4.5, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Crackling Electric Arcs climbing around the Carrier's body
     ctx.strokeStyle = '#9ef8ff';
     ctx.lineWidth = 1.7;
     for (let b = 0; b < 2; b++) {
@@ -957,7 +1287,6 @@ export class ArenaRenderer {
     ctx.save();
     ctx.translate(0, cy);
 
-    // Golden-Cyan Bounty Crown + Central Lightning Bolt Crest
     ctx.fillStyle = '#ffd43b';
     ctx.strokeStyle = '#050811';
     ctx.lineWidth = 1.4;
@@ -973,7 +1302,6 @@ export class ArenaRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Neon Cyan Gem inside Crown
     ctx.fillStyle = '#00e5ff';
     ctx.beginPath();
     ctx.arc(0, 0.5, 2.6, 0, Math.PI * 2);
@@ -1038,8 +1366,38 @@ export class ArenaRenderer {
       ctx.translate(p.x, p.y);
       ctx.rotate(p.angle);
 
-      if (p.type === 'nova') {
-        // HOMING NOVA: High-Bloom Additive Singularity Sun + Orbiting Rings!
+      if (p.type === 'hyper') {
+        // HYPER-CANON (BFG-9000 SHIELD-BREAKER ORB): Massive Crimson-White Singularity + Counter-Rotating Plasma Rings!
+        const pulse = 1 + 0.2 * Math.sin(time * 32);
+        drawFakeGlow(ctx, 0, 0, 52 * pulse, '#ff1e56', 0.95);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.rotate(time * 14);
+        ctx.strokeStyle = '#ff1e56';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 24, 9, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.rotate(-time * 26);
+        ctx.strokeStyle = '#ffd43b';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 18, 22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#ff1e56';
+        ctx.beginPath();
+        ctx.arc(0, 0, 13 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.type === 'nova') {
         const pulse = 1 + 0.16 * Math.sin(time * 26);
         drawFakeGlow(ctx, 0, 0, 34 * pulse, '#ffd43b', 0.85);
 
@@ -1057,7 +1415,6 @@ export class ArenaRenderer {
         ctx.arc(0, 0, 7, 0, Math.PI * 2);
         ctx.fill();
       } else if (p.type === 'rocket') {
-        // MULTI-ROCKET: Fin-stabilized Missile + Additive Afterburner Glow
         drawFakeGlow(ctx, -12, 0, 18, '#ff9d1c', 0.65);
 
         const jetLen = 15 + Math.random() * 10;
@@ -1104,7 +1461,6 @@ export class ArenaRenderer {
         ctx.closePath();
         ctx.fill();
       } else {
-        // PULSE / SCATTER: Additive Neon Bloom Plasma Bolt (Fake-Glow Halo + White-Hot Core)
         drawFakeGlow(ctx, 2, 0, p.type === 'shotgun' ? 14 : 17, p.color, 0.58);
 
         ctx.save();
@@ -1135,7 +1491,6 @@ export class ArenaRenderer {
   }
 
   _drawPostAtmosphere(ctx, w, h, player, time) {
-    // Subtle Commercial Cinema Vignette focusing player gaze onto the center combat arena!
     const vig = ctx.createRadialGradient(
       w * 0.5,
       h * 0.5,
@@ -1168,23 +1523,69 @@ export class ArenaRenderer {
     }
   }
 
-  _drawOffscreenArcTracker(ctx, camera, w, h, fighters, droppedWeapons, player, time) {
-    if (!player || (typeof player.hasArc === 'function' && player.hasArc())) return;
+  _drawOffscreenArcTracker(ctx, camera, w, h, fighters, droppedWeapons, pickups, player, time) {
+    if (!player) return;
 
     let targetX = null;
     let targetY = null;
     let tag = '⚡ ARC';
     let badgeColor = '#00e5ff';
 
-    if (droppedWeapons && droppedWeapons.length > 0) {
-      targetX = droppedWeapons[0].x;
-      targetY = droppedWeapons[0].y - 20;
-      tag = '⚡ ARC DROP';
-      badgeColor = '#00e5ff';
-    } else {
+    const enemyInvincible = fighters.find(
+      (f) => !f.isPlayer && typeof f.isInvincible === 'function' && f.isInvincible()
+    );
+    const playerHasHyper = typeof player.hasHyper === 'function' && player.hasHyper();
+
+    // Priority 1: If an enemy is Invincible and player doesn't have HYPER-CANON, guide player to HYPER-CANON counter!
+    if (enemyInvincible && !playerHasHyper) {
+      const droppedHyper = (droppedWeapons || []).find((d) => d.weaponId === HYPER_RELIC.WEAPON_ID);
+      const hyperPad = (pickups || []).find((p) => p.kind === 'weapon' && p.weaponId === HYPER_RELIC.WEAPON_ID && p.active);
+      if (droppedHyper) {
+        targetX = droppedHyper.x;
+        targetY = droppedHyper.y - 20;
+        tag = '☄️ HYPER';
+        badgeColor = '#ff1e56';
+      } else if (hyperPad) {
+        targetX = hyperPad.x;
+        targetY = hyperPad.y - 24;
+        tag = '☄️ COUNTER';
+        badgeColor = '#ff1e56';
+      }
+    }
+
+    // Priority 2: Dropped HYPER-CANON or Dropped ARC on the floor
+    if (targetX === null && droppedWeapons && droppedWeapons.length > 0) {
+      const dw =
+        droppedWeapons.find((d) => d.weaponId === HYPER_RELIC.WEAPON_ID) || droppedWeapons[0];
+      const isHyper = dw.weaponId === HYPER_RELIC.WEAPON_ID;
+      if (!(isHyper && playerHasHyper) && !(!isHyper && player.hasArc && player.hasArc())) {
+        targetX = dw.x;
+        targetY = dw.y - 20;
+        tag = isHyper ? '☄️ HYPER' : '⚡ ARC DROP';
+        badgeColor = isHyper ? '#ff1e56' : '#00e5ff';
+      }
+    }
+
+    // Priority 3: Enemy Carrier of HYPER-CANON, Invincibility, or ARC
+    if (targetX === null) {
       for (let i = 0; i < fighters.length; i++) {
         const f = fighters[i];
-        if (!f.isPlayer && typeof f.hasArc === 'function' && f.hasArc()) {
+        if (f.isPlayer || !f.alive) continue;
+        if (typeof f.hasHyper === 'function' && f.hasHyper()) {
+          targetX = f.x;
+          targetY = f.y;
+          tag = `☄️ ${f.name}`;
+          badgeColor = '#ff1e56';
+          break;
+        }
+        if (typeof f.isInvincible === 'function' && f.isInvincible()) {
+          targetX = f.x;
+          targetY = f.y;
+          tag = `🛡️ ${f.name}`;
+          badgeColor = '#ffd43b';
+          break;
+        }
+        if (typeof f.hasArc === 'function' && f.hasArc() && !(player.hasArc && player.hasArc())) {
           targetX = f.x;
           targetY = f.y;
           tag = `👑 ${f.name}`;
@@ -1202,7 +1603,6 @@ export class ArenaRenderer {
     const padTop = 94;
     const padBot = 64;
 
-    // Only draw edge radar pointer when the ARC drop or carrier is outside the current viewport
     if (sx >= padX && sx <= w - padX && sy >= padTop && sy <= h - padBot) {
       return;
     }
@@ -1217,28 +1617,27 @@ export class ArenaRenderer {
     ctx.translate(clampedX, clampedY);
 
     const pulse = 0.72 + 0.28 * Math.sin(time * 12);
-    ctx.fillStyle = 'rgba(6, 12, 24, 0.88)';
+    ctx.fillStyle = 'rgba(6, 12, 24, 0.9)';
     ctx.strokeStyle = badgeColor;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.arc(0, 0, 17, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Directional chevron arrow pointing toward offscreen ARC
     ctx.save();
     ctx.rotate(ang);
     ctx.fillStyle = badgeColor;
     ctx.globalAlpha = pulse;
     ctx.beginPath();
-    ctx.moveTo(22, 0);
-    ctx.lineTo(14, -6);
-    ctx.lineTo(14, 6);
+    ctx.moveTo(24, 0);
+    ctx.lineTo(15, -6);
+    ctx.lineTo(15, 6);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
 
-    ctx.font = '700 8.5px "Chakra Petch", sans-serif';
+    ctx.font = '700 8px "Chakra Petch", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
     ctx.fillText(tag, 0, 3);

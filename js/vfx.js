@@ -284,7 +284,7 @@ export class VFXSystem {
     }
   }
 
-  spawnLightningArc(x1, y1, x2, y2) {
+  spawnLightningArc(x1, y1, x2, y2, color = '#00e5ff') {
     const createBranch = (jitterScale) => {
       const segs = [];
       const steps = 9;
@@ -302,9 +302,80 @@ export class VFXSystem {
     this.lightningBolts.push({
       main: createBranch(26),
       sub: createBranch(42),
+      color,
       life: 0.085,
       maxLife: 0.085,
     });
+  }
+
+  // Golden Aegis Shield Deflect ripple when normal weapons hit an Invincible fighter (0 damage)
+  spawnShieldDeflect(x, y) {
+    this.shockwaves.push({
+      x,
+      y,
+      r: 22,
+      maxR: 62,
+      color: '#ffd43b',
+      lineWidth: 4.5,
+      life: 0.16,
+      maxLife: 0.16,
+    });
+    this.spawnHitSparks(x, y - 6, -Math.PI * 0.5, '#ffd43b', 7);
+  }
+
+  // SHIELD BREAKER! Counter-hit Explosion when HYPER-CANON pierces & shatters a 30s Golden Invincible Barrier!
+  spawnShieldBreaker(x, y) {
+    // Twin Crimson + Gold Counter Shockwaves
+    this.shockwaves.push({
+      x,
+      y,
+      r: 16,
+      maxR: 250,
+      color: '#ff1e56',
+      lineWidth: 13,
+      life: 0.36,
+      maxLife: 0.36,
+    });
+    this.shockwaves.push({
+      x,
+      y,
+      r: 10,
+      maxR: 185,
+      color: '#ffd43b',
+      lineWidth: 8,
+      life: 0.28,
+      maxLife: 0.28,
+    });
+
+    // Shattered Golden Barrier Glass Shards flying in 360°
+    for (let i = 0; i < 22; i++) {
+      if (this.armorShards.length > 130) this.armorShards.shift();
+      const angle = (i / 22) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const spd = 320 + Math.random() * 620;
+      this.armorShards.push({
+        x: x + Math.cos(angle) * 18,
+        y: y + Math.sin(angle) * 22,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 110,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 30,
+        w: 7 + Math.random() * 9,
+        h: 5 + Math.random() * 7,
+        color: i % 3 === 0 ? '#00e5ff' : '#ffd43b',
+        trim: '#ffffff',
+        bounces: 0,
+        life: 1.4 + Math.random() * 0.7,
+        maxLife: 2.1,
+      });
+    }
+
+    // Radial Crimson Lightning Discharges
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + Math.random() * 0.5;
+      this.spawnLightningArc(x, y, x + Math.cos(a) * 135, y + Math.sin(a) * 115, '#ff1e56');
+    }
+
+    this.spawnHitSparks(x, y, -Math.PI * 0.5, '#ff1e56', 24);
   }
 
   spawnFloatingText(x, y, text, color = '#ffd43b', size = 15) {
@@ -580,10 +651,11 @@ export class VFXSystem {
     for (let i = 0; i < this.lightningBolts.length; i++) {
       const b = this.lightningBolts[i];
       const alpha = Math.max(0, b.life / b.maxLife);
+      const boltColor = b.color || '#00e5ff';
 
       // Outer Fake-Glow Wide Electric Aura
       ctx.globalAlpha = alpha * 0.34;
-      ctx.strokeStyle = '#00e5ff';
+      ctx.strokeStyle = boltColor;
       ctx.lineWidth = 14;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -597,7 +669,7 @@ export class VFXSystem {
       b.sub.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
       ctx.stroke();
 
-      // Bright Cyan & White Core Bolt
+      // Bright Colored & White Core Bolt
       ctx.globalAlpha = alpha;
       ctx.lineWidth = 5.5;
       ctx.beginPath();

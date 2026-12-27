@@ -1,4 +1,5 @@
-// Game Balance, Physics Constants, Weapon Specs, and 5-Floor Vertical Arena Definition
+// Game Balance, Physics Constants, Weapon Specs (including BFG-class HYPER-CANON),
+// Multi-Map Definitions (Map 1: 5F Coliseum Spire, Map 2: Trinity Crossroads), and AI Difficulty Presets
 
 export const ARENA = {
   WIDTH: 2800,
@@ -32,7 +33,7 @@ export const PHYSICS = {
   RETRO_UP_ACCEL: 3400,
   RETRO_FUEL_PER_SEC: 48,
 
-  // Fall Damage Thresholds (px/s downward vy)
+  // Visual High-Speed Descent Thresholds (px/s downward vy)
   WARN_FALL_SPEED: 920,
   LETHAL_FALL_SPEED: 1220,
   MAX_FALL_SPEED: 1850,
@@ -46,12 +47,14 @@ export const COMBAT = {
   ARMOR_ABSORB_RATIO: 0.66, // Armor absorbs 66% of incoming hit until depleted
   PICKUP_RESPAWN_SEC: 15.0,
   FIGHTER_RESPAWN_SEC: 2.4,
+  INVINCIBLE_DURATION_SEC: 30.0, // 30s Golden Aegis Invincibility Buff (Map 2 Right Tunnel)
+  INVINCIBLE_RESPAWN_SEC: 38.0,  // Cooldown before Invincible Core re-materializes
 };
 
 export const AIM_ASSIST = {
-  MAX_RANGE: 580,             // Close-to-mid combat auto-aim range
-  TOUCH_MAX_CONE_RAD: 1.15,   // ~66° half-cone when pushing mobile aim stick
-  MOUSE_MAX_CONE_RAD: 0.62,   // ~35° half-cone around PC mouse cursor ray
+  MAX_RANGE: 580,               // Close-to-mid combat auto-aim range
+  TOUCH_MAX_CONE_RAD: 1.15,     // ~66° half-cone when pushing mobile aim stick
+  MOUSE_MAX_CONE_RAD: 0.62,     // ~35° half-cone around PC mouse cursor ray
   ROCKET_MANUAL_PRIORITY: true, // Multi-Rocket (id=2) keeps manual aim priority so ground Rocket Jumps work seamlessly
 };
 
@@ -89,7 +92,7 @@ export const WEAPONS = [
     spread: 0.24,
     pellets: 8,
     life: 0.44,
-    knockback: 145, // huge cumulative knockback close-up
+    knockback: 145,
     recoil: 310,
     hitStop: 0.038,
     shake: 9.5,
@@ -111,7 +114,7 @@ export const WEAPONS = [
     speed: 980,
     spread: 0.085,
     burstCount: 3,
-    knockback: 640, // Strong splash knockback + rocket jump!
+    knockback: 640,
     recoil: 260,
     hitStop: 0.044,
     shake: 14.0,
@@ -162,21 +165,55 @@ export const WEAPONS = [
     shellCasing: false,
     type: 'nova',
   },
+  {
+    id: 5,
+    key: '6',
+    code: 'HYPER',
+    name: '하이퍼 캐논',
+    color: '#ff1e56',
+    fireInterval: 1.25,
+    damage: 340, // BFG-class lethal critical burst — pierces & shatters 30s Invincibility!
+    splashRadius: 265,
+    speed: 820,
+    spread: 0,
+    knockback: 980,
+    recoil: 410,
+    hitStop: 0.065,
+    shake: 25.0,
+    infinite: false,
+    uniqueRelic: true,         // 1-of-1 Unique Ultimate Weapon in Map 2 Left Tunnel!
+    piercesInvincible: true,   // Spear vs Shield counter: ignores & shatters 30s Invincible Barrier!
+    map2Exclusive: true,
+    pickupAmmo: 4,
+    maxAmmo: 6,
+    shellCasing: false,
+    type: 'hyper',
+  },
 ];
 
 export const ARC_RELIC = {
   WEAPON_ID: 3,
-  SHRINE_X: 1400, // Center 3F CORE HUB shrine
+  SHRINE_X: 1400,
   SHRINE_Y: 1500,
-  DROP_MIN_AMMO: 85, // Guaranteed juicy charge when picked up off a slain carrier!
+  DROP_MIN_AMMO: 85,
   PICKUP_GRACE_SEC: 0.32,
-  BOT_UTILITY_BONUS: 1250, // High Bot AI scramble priority when ARC is dropped on the ground!
+  BOT_UTILITY_BONUS: 1250,
 };
 
-// 5-Floor Vertical VR Arena Platforms
-// Floor 1 (Ground: y=2440) -> Floor 2 (y=2020) -> Floor 3 (y=1560) -> Floor 4 (y=1080) -> Floor 5 Apex (y=600)
-// Includes outer ring-out gaps on Floor 1 edges (x < 220 and x > 2580 open to void!)
-export const PLATFORMS = [
+export const HYPER_RELIC = {
+  WEAPON_ID: 5,
+  SHRINE_X: 280,             // Left Crimson Tunnel End Pedestal
+  SHRINE_Y: 2440,
+  DROP_MIN_AMMO: 3,
+  PICKUP_GRACE_SEC: 0.32,
+  BOT_BASE_BONUS: 1550,
+  BOT_COUNTER_INVINCIBLE_BONUS: 5200, // MAX priority when any rival activates 30s Invincibility!
+};
+
+// ============================================================================
+// MAP 01: COLISEUM SPIRE (Original 5-Floor Vertical VR Arena)
+// ============================================================================
+const MAP1_PLATFORMS = [
   // Floor 1: Main Coliseum Deck (with side ring-out pits!)
   { x: 240, y: 2440, w: 940, h: 48, tier: 1, solid: true, label: '1F WEST DECK' },
   { x: 1280, y: 2380, w: 240, h: 36, tier: 1, solid: false, label: '1F BRIDGE' },
@@ -205,8 +242,7 @@ export const PLATFORMS = [
   { x: 1860, y: 660, w: 340, h: 24, tier: 5, solid: false, label: '5F WING R' },
 ];
 
-// Glowing Pickup Pads (15s Respawn Rule; ARC has a SINGLE 1-of-1 Unique Shrine on 3F CORE HUB!)
-export const PICKUP_PADS = [
+const MAP1_PICKUPS = [
   // Floor 1 Pads
   { x: 520, y: 2440, kind: 'weapon', weaponId: 1, label: 'SCATTER' },
   { x: 2280, y: 2440, kind: 'weapon', weaponId: 1, label: 'SCATTER' },
@@ -220,7 +256,7 @@ export const PICKUP_PADS = [
   { x: 1735, y: 1980, kind: 'weapon', weaponId: 1, label: 'SCATTER' },
   { x: 2410, y: 2040, kind: 'armor', amount: 60, label: '+60 ARMOR' },
 
-  // Floor 3 Pads (Center 3F CORE HUB hosts the ONLY ARC LIGHTNING Shrine in the entire arena!)
+  // Floor 3 Pads (Center 3F CORE HUB hosts the ONLY ARC LIGHTNING Shrine)
   { x: 630, y: 1560, kind: 'health', amount: 100, label: '+100 HP' },
   { x: 1400, y: 1500, kind: 'weapon', weaponId: 3, uniqueArc: true, label: '★ UNIQUE ARC' },
   { x: 2170, y: 1560, kind: 'health', amount: 100, label: '+100 HP' },
@@ -237,7 +273,7 @@ export const PICKUP_PADS = [
   { x: 2030, y: 660, kind: 'health', amount: 120, label: 'APEX HP' },
 ];
 
-export const SPAWN_POINTS = [
+const MAP1_SPAWNS = [
   { x: 440, y: 2360 },
   { x: 2360, y: 2360 },
   { x: 380, y: 1960 },
@@ -247,6 +283,166 @@ export const SPAWN_POINTS = [
   { x: 980, y: 960 },
   { x: 1820, y: 960 },
 ];
+
+// ============================================================================
+// MAP 02: TRINITY CROSSROADS // 삼거리 공방전 (Symmetric 3-Way Counter-Gimmick Map)
+// - Center Spawn Bay (x: 1080..1720): Narrow ground corridor entry, OPEN SKY CHIMNEY straight above
+//   so fighters can HI-JUMP / Boost vertically to escape spawn-camping onto 2F~5F!
+// - Left Crimson Tunnel (x: 180..1080, ceiling y=2220): Tight corridor ending at 1-of-1 HYPER-CANON!
+//   (Outer pit x < 180 allows Ring-Out; if HYPER-CANON carrier rings out, respawns at Left Pedestal x=280!)
+// - Right Gold/Cyan Tunnel (x: 1720..2620, ceiling y=2220): Tight corridor ending at 30s INVINCIBLE CORE!
+// ============================================================================
+const MAP2_PLATFORMS = [
+  // 1F Left Crimson Weapon Tunnel Floor + Hard Tunnel Ceiling (height 220px tight corridor!)
+  { x: 180, y: 2440, w: 880, h: 48, tier: 1, solid: true, theme: 'crimson', label: '1F WEST HYPER TUNNEL' },
+  { x: 180, y: 2210, w: 910, h: 36, tier: 2, solid: true, blockBottom: true, theme: 'crimson', label: '2F WEST TUNNEL ROOF' },
+
+  // 1F Center Spawn Corridor (OPEN CEILING between x=1090..1710 so HI-JUMP escapes straight up!)
+  { x: 1060, y: 2440, w: 680, h: 48, tier: 1, solid: true, theme: 'cyan', label: '1F CENTER SPAWN JUNCTION' },
+
+  // 1F Right Gold/Cyan Aegis Tunnel Floor + Hard Tunnel Ceiling (height 220px tight corridor!)
+  { x: 1740, y: 2440, w: 880, h: 48, tier: 1, solid: true, theme: 'gold', label: '1F EAST AEGIS TUNNEL' },
+  { x: 1710, y: 2210, w: 910, h: 36, tier: 2, solid: true, blockBottom: true, theme: 'gold', label: '2F EAST TUNNEL ROOF' },
+
+  // 2.5F Escape Step-Platforms flanking the Open Central Chimney (easy vertical breakout from Center!)
+  { x: 1210, y: 1960, w: 380, h: 26, tier: 2, solid: false, label: '2F CHIMNEY ESCAPE PAD' },
+  { x: 560, y: 1860, w: 460, h: 28, tier: 2, solid: false, theme: 'crimson', label: '2F WEST OVERLOOK' },
+  { x: 1780, y: 1860, w: 460, h: 28, tier: 2, solid: false, theme: 'gold', label: '2F EAST OVERLOOK' },
+
+  // 3F Trinity Aerial Hub & Flank Bridges (y ~ 1500)
+  { x: 260, y: 1520, w: 480, h: 28, tier: 3, solid: false, theme: 'crimson', label: '3F CRIMSON BALCONY' },
+  { x: 1120, y: 1500, w: 560, h: 32, tier: 3, solid: true, label: '3F TRINITY CORE HUB' },
+  { x: 2060, y: 1520, w: 480, h: 28, tier: 3, solid: false, theme: 'gold', label: '3F AEGIS BALCONY' },
+
+  // 4F High Tactical Catwalks (y ~ 1060)
+  { x: 640, y: 1080, w: 460, h: 26, tier: 4, solid: false, label: '4F UPPER WEST' },
+  { x: 1700, y: 1080, w: 460, h: 26, tier: 4, solid: false, label: '4F UPPER EAST' },
+
+  // 5F Apex Crown Overlook (y ~ 620)
+  { x: 1140, y: 620, w: 520, h: 30, tier: 5, solid: false, label: '5F TRINITY APEX' },
+];
+
+const MAP2_PICKUPS = [
+  // ★ LEFT CRIMSON TUNNEL END: 1-of-1 Ultimate Shield-Piercing HYPER-CANON!
+  {
+    x: HYPER_RELIC.SHRINE_X,
+    y: HYPER_RELIC.SHRINE_Y,
+    kind: 'weapon',
+    weaponId: 5,
+    uniqueHyper: true,
+    label: '★ HYPER-CANON',
+  },
+  // Mid-left tunnel support pack
+  { x: 760, y: 2440, kind: 'armor', amount: 65, label: '+65 ARMOR' },
+
+  // ★ RIGHT GOLD/CYAN TUNNEL END: 30-Second Invincible Buff Core!
+  {
+    x: 2520,
+    y: 2440,
+    kind: 'invincible',
+    duration: COMBAT.INVINCIBLE_DURATION_SEC,
+    respawnSec: COMBAT.INVINCIBLE_RESPAWN_SEC,
+    label: '★ 30s INVINCIBLE CORE',
+  },
+  // Mid-right tunnel support pack
+  { x: 2040, y: 2440, kind: 'health', amount: 85, label: '+85 HP' },
+
+  // Center Escape Chimney & Tunnel Roof Pickups
+  { x: 1400, y: 1960, kind: 'weapon', weaponId: 1, label: 'SCATTER' },
+  { x: 520, y: 2210, kind: 'weapon', weaponId: 2, label: 'ROCKET' },
+  { x: 2280, y: 2210, kind: 'weapon', weaponId: 1, label: 'SCATTER' },
+  { x: 790, y: 1860, kind: 'health', amount: 90, label: '+90 HP' },
+  { x: 2010, y: 1860, kind: 'armor', amount: 80, label: '+80 ARMOR' },
+
+  // 3F Aerial Hub (1-of-1 ARC Lightning + Sustain)
+  { x: 500, y: 1520, kind: 'health', amount: 100, label: '+100 HP' },
+  { x: 1400, y: 1500, kind: 'weapon', weaponId: 3, uniqueArc: true, label: '★ UNIQUE ARC' },
+  { x: 2300, y: 1520, kind: 'armor', amount: 100, label: 'MEGA ARMOR' },
+
+  // 4F & 5F High-Altitude Power Pads
+  { x: 870, y: 1080, kind: 'weapon', weaponId: 2, label: 'ROCKET' },
+  { x: 1930, y: 1080, kind: 'health', amount: 120, label: 'MEGA HP' },
+  { x: 1400, y: 620, kind: 'weapon', weaponId: 4, label: 'HOMING NOVA' },
+];
+
+// Center Spawn Junction + Chimney Escape Spawns (keeps spawns centered for 3-way clash while preventing roof-trap!)
+const MAP2_SPAWNS = [
+  { x: 1240, y: 2360 },
+  { x: 1400, y: 2360 },
+  { x: 1560, y: 2360 },
+  { x: 1320, y: 1890 },
+  { x: 1480, y: 1890 },
+  { x: 1240, y: 1420 },
+  { x: 1560, y: 1420 },
+];
+
+export const MAPS = {
+  coliseum: {
+    id: 'coliseum',
+    num: '01',
+    shortLabel: 'MAP 01: 콜로세움',
+    title: 'COLISEUM SPIRE',
+    krTitle: '5층 수직 콜로세움',
+    desc: '표준 5층 오픈 아레나 · 중앙 3F 유니크 ARC 쟁탈전 & 최상층 호밍 노바',
+    badgeColor: '#00e5ff',
+    platforms: MAP1_PLATFORMS,
+    pickups: MAP1_PICKUPS,
+    spawns: MAP1_SPAWNS,
+    zones: null,
+  },
+  trinity: {
+    id: 'trinity',
+    num: '02',
+    shortLabel: 'MAP 02: 삼거리 공방',
+    title: 'TRINITY CROSSROADS',
+    krTitle: '삼거리 공방전 (창 vs 방패)',
+    desc: '중앙 개방형 탈출 통로 · 좌측 붉은 터널 [결전무기 HYPER-CANON] vs 우측 황금 터널 [30초 무적 코어]',
+    badgeColor: '#ff2a54',
+    platforms: MAP2_PLATFORMS,
+    pickups: MAP2_PICKUPS,
+    spawns: MAP2_SPAWNS,
+    zones: {
+      leftTunnel: { x: 180, y: 2246, w: 880, h: 194, color: '#ff1e56', label: '◀ HYPER-CANON ZONE [SHIELD BREAKER]' },
+      centerBay: { x: 1090, y: 1960, w: 620, h: 480, color: '#00e5ff', label: '▲ OPEN SKY ESCAPE CHIMNEY ▲' },
+      rightTunnel: { x: 1740, y: 2246, w: 880, h: 194, color: '#ffd43b', label: '30s INVINCIBLE CORE ZONE ▶' },
+    },
+  },
+};
+
+export const MAP_ORDER = ['coliseum', 'trinity'];
+export const DEFAULT_MAP_ID = 'coliseum';
+
+// Live Active Arrays mutated in-place by setActiveMap() so all modules share the current map seamlessly!
+export const PLATFORMS = [...MAP1_PLATFORMS];
+export const PICKUP_PADS = [...MAP1_PICKUPS];
+export const SPAWN_POINTS = [...MAP1_SPAWNS];
+
+let currentMapId = DEFAULT_MAP_ID;
+
+export function getActiveMapId() {
+  return currentMapId;
+}
+
+export function getActiveMap() {
+  return MAPS[currentMapId] || MAPS[DEFAULT_MAP_ID];
+}
+
+export function setActiveMap(mapId) {
+  const next = MAPS[mapId] ? mapId : DEFAULT_MAP_ID;
+  currentMapId = next;
+  const spec = MAPS[next];
+
+  PLATFORMS.length = 0;
+  PLATFORMS.push(...spec.platforms);
+
+  PICKUP_PADS.length = 0;
+  PICKUP_PADS.push(...spec.pickups);
+
+  SPAWN_POINTS.length = 0;
+  SPAWN_POINTS.push(...spec.spawns);
+
+  return spec;
+}
 
 export const BOT_ROSTER = [
   { name: 'VORTEX-9', color: '#ff3b5c', visor: '#ffd43b', skill: 0.86 },
@@ -264,8 +460,8 @@ export const DIFFICULTY_PRESETS = {
     krLabel: '입문 (EASY)',
     badgeColor: '#16f48b',
     desc: '봇 조준 지연 0.40초 · 사격 오차 ±14° · 공격력 55% (편안하게 즐기는 도파민 학살 모드)',
-    aimLagSec: 0.4,          // 0.40s delayed tracking behind fast/boosting targets
-    fireSpreadDeg: 14.0,     // ±14° random angular error per shot
+    aimLagSec: 0.4,
+    fireSpreadDeg: 14.0,
     turnSpeed: 4.4,
     fireRateMult: 2.0,
     burstRestChance: 0.45,
@@ -280,8 +476,8 @@ export const DIFFICULTY_PRESETS = {
     krLabel: '표준 (NORMAL)',
     badgeColor: '#00e5ff',
     desc: '봇 조준 지연 0.33초 · 사격 오차 ±10.5° · 공격력 78% (부스터로 봇 탄막 회피 가능 · 추천)',
-    aimLagSec: 0.33,         // ~0.33s tracking delay (within 0.25~0.4s spec)
-    fireSpreadDeg: 10.5,     // ±10.5° random shot error
+    aimLagSec: 0.33,
+    fireSpreadDeg: 10.5,
     turnSpeed: 5.8,
     fireRateMult: 1.45,
     burstRestChance: 0.25,
@@ -296,8 +492,8 @@ export const DIFFICULTY_PRESETS = {
     krLabel: '숙련 (HARD)',
     badgeColor: '#ff9d1c',
     desc: '봇 조준 지연 0.27초 · 사격 오차 ±9° · 적극적 고지대 점령 · 공격력 100%',
-    aimLagSec: 0.27,         // ~0.27s tracking delay
-    fireSpreadDeg: 9.0,      // ±9° random shot error
+    aimLagSec: 0.27,
+    fireSpreadDeg: 9.0,
     turnSpeed: 7.4,
     fireRateMult: 1.12,
     burstRestChance: 0.1,
@@ -312,8 +508,8 @@ export const DIFFICULTY_PRESETS = {
     krLabel: '악몽 (NIGHTMARE)',
     badgeColor: '#ff2a54',
     desc: '봇 조준 지연 0.25초 · 사격 오차 ±7.5° · 고속 추격전 · 공격력 115%',
-    aimLagSec: 0.25,         // 0.25s human-limit tracking delay (no 100% aimbot!)
-    fireSpreadDeg: 7.5,      // ±7.5° random shot error
+    aimLagSec: 0.25,
+    fireSpreadDeg: 7.5,
     turnSpeed: 9.2,
     fireRateMult: 0.96,
     burstRestChance: 0.04,
@@ -323,4 +519,3 @@ export const DIFFICULTY_PRESETS = {
     highJumpGreed: 1.0,
   },
 };
-

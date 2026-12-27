@@ -56,6 +56,7 @@ export const WEAPON_HUD_SVGS = [
   `<svg viewBox="0 0 54 20" width="46" height="16"><path d="M4 5h38l7 2v6l-7 2H26l-3 4h-6l1-4H4zm6-3h24v2H10z" fill="currentColor"/></svg>`,
   `<svg viewBox="0 0 54 20" width="46" height="16"><path d="M5 8h14l3-4h15v3h12l-3 3 3 3H37v3H22l-3-4H5z" fill="currentColor"/><circle cx="31" cy="10" r="3" fill="#fff"/></svg>`,
   `<svg viewBox="0 0 54 20" width="46" height="16"><path d="M4 6h16l5-4h17l8 8-8 8H25l-5-4H4z" fill="currentColor"/><circle cx="34" cy="10" r="4.2" fill="#070b14"/><circle cx="34" cy="10" r="2.2" fill="#fff"/></svg>`,
+  `<svg viewBox="0 0 54 20" width="46" height="16"><path d="M2 5h14l4-3h22l10 5v6l-10 5H20l-4-3H2z" fill="currentColor"/><circle cx="33" cy="10" r="5" fill="#fff"/><circle cx="33" cy="10" r="2.4" fill="#ff1e56"/></svg>`,
 ];
 
 // Articulated Cyberpunk Exo-Suit Leg with Hydraulic Strut, Knee LED & Armored Sabaton
@@ -280,7 +281,7 @@ export function drawDetailedWeapon(ctx, weaponId, weaponColor, recoilOffset, tim
     ctx.lineTo(34, 3.5);
     ctx.stroke();
     ctx.restore();
-  } else {
+  } else if (weaponId === 4) {
     // 5. HOMING NOVA SINGULARITY CANNON: Obsidian/Gold frame cradling a glowing miniature sun!
     ctx.fillStyle = '#171526';
     ctx.beginPath();
@@ -310,6 +311,56 @@ export function drawDetailedWeapon(ctx, weaponId, weaponColor, recoilOffset, tim
     ctx.beginPath();
     ctx.arc(29, 0, orbR * 0.65, 0, Math.PI * 2);
     ctx.fill();
+  } else {
+    // 6. HYPER-CANON (BFG-9000 CLASS SHIELD-BREAKER): Massive Crimson-Obsidian Dual Rail Chassis + Overcharged Reactor Core!
+    const chassisGrad = ctx.createLinearGradient(0, -12, 0, 12);
+    chassisGrad.addColorStop(0, '#3b0a1e');
+    chassisGrad.addColorStop(0.5, '#130916');
+    chassisGrad.addColorStop(1, '#2a0714');
+    ctx.fillStyle = chassisGrad;
+    ctx.beginPath();
+    ctx.moveTo(-18, -9.5);
+    ctx.lineTo(24, -12);
+    ctx.lineTo(41, -7.2);
+    ctx.lineTo(28, -3.5);
+    ctx.lineTo(28, 3.5);
+    ctx.lineTo(41, 7.2);
+    ctx.lineTo(24, 12);
+    ctx.lineTo(-18, 9.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing Crimson Accelerator Strips
+    ctx.fillStyle = '#ff1e56';
+    ctx.fillRect(-12, -8.5, 32, 3.2);
+    ctx.fillRect(-12, 5.3, 32, 3.2);
+    ctx.fillStyle = '#ffd43b';
+    ctx.fillRect(-6, -2.2, 16, 4.4);
+
+    // Unstable Shield-Piercing Singularity Core between the BFG Jaws
+    const pulse = 5.4 + Math.sin(time * 24) * 1.4;
+    drawFakeGlow(ctx, 33, 0, 24, '#ff1e56', 0.88);
+    ctx.fillStyle = '#ff1e56';
+    ctx.beginPath();
+    ctx.arc(33, 0, pulse + 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(33, 0, pulse * 0.68, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crimson arc crackle across jaws
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = '#ff85a2';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(38, -6);
+    ctx.lineTo(34 + Math.sin(time * 70) * 3, 0);
+    ctx.lineTo(38, 6);
+    ctx.stroke();
+    ctx.restore();
   }
 
   ctx.restore();

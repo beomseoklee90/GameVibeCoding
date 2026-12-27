@@ -71,12 +71,22 @@
             <span id="hud-player-rank" class="crown-stat">#1</span>
           </div>
           <div class="crown-core">
-            <span class="arena-mode">VR ARENA // 15 FRAGS</span>
+            <span id="hud-arena-mode" class="arena-mode">MAP 01 // COLISEUM SPIRE</span>
             <span id="hud-timer" class="arena-clock">00:00</span>
           </div>
           <div class="crown-side">
             <span class="crown-sub">ALTITUDE</span>
             <span id="hud-altitude" class="crown-stat">1F</span>
+          </div>
+        </div>
+
+        <!-- Live 30s Invincibility Gauge & Counter-Alert Banner -->
+        <div id="invincible-banner" class="invincible-banner hidden" role="status">
+          <div class="inv-banner-row">
+            <span id="inv-banner-text" class="inv-banner-text">🛡️ AEGIS INVINCIBLE // 30.0s</span>
+          </div>
+          <div class="inv-bar-track">
+            <div id="inv-bar-fill" class="inv-bar-fill" style="width: 100%"></div>
           </div>
         </div>
 
@@ -95,6 +105,9 @@
           <!-- Populated dynamically with custom SVG weapon silhouettes -->
         </div>
         <div class="hud-actions">
+          <button id="btn-map-switch" class="sys-btn map-hud-btn" type="button" title="아레나 맵 전환 (클릭 시 전환)">
+            MAP 01: 콜로세움
+          </button>
           <button id="btn-difficulty" class="sys-btn diff-hud-btn" type="button" title="봇 AI 난이도 전환">
             AI: NORMAL
           </button>
@@ -178,14 +191,14 @@
       <div class="briefing-frame">
         <div class="briefing-hero">
           <div class="hero-copy">
-            <div class="edition-line">HYPER-VERTICAL ARENA TOURNAMENT // EDITION 2.0</div>
+            <div class="edition-line">HYPER-VERTICAL ARENA TOURNAMENT // EDITION 2.5</div>
             <h1>HYPER DROP<span>GLADIATOR</span></h1>
-            <p class="subtitle">메탈슬러그식 헤비 메카닉 타격감 &times; 퀘이크 3 5층 수직 아레나 난전 슈터</p>
+            <p class="subtitle">메탈슬러그식 헤비 메카닉 타격감 &times; 퀘이크 3 5층 수직 아레나 &amp; 삼거리 상성 공방 슈터</p>
           </div>
           <div class="hero-badge-card">
             <div class="badge-metric">
-              <span class="m-num">5F</span>
-              <span class="m-lbl">VERTICAL TIERS</span>
+              <span class="m-num">2 MAPS</span>
+              <span class="m-lbl">ARENA MODES</span>
             </div>
             <div class="badge-metric">
               <span class="m-num">300</span>
@@ -195,6 +208,32 @@
               <span class="m-num">FFA</span>
               <span class="m-lbl">5 GLADIATORS</span>
             </div>
+          </div>
+        </div>
+
+        <!-- Arena Map Selector (Map 01: Coliseum Spire vs Map 02: Trinity Crossroads) -->
+        <div class="map-select-panel" role="radiogroup" aria-label="아레나 맵 선택">
+          <div class="diff-panel-header">
+            <span class="diff-title map-panel-title">ARENA MAP SELECT // 전투 맵 선택</span>
+            <span id="map-desc-text" class="diff-desc">표준 5층 오픈 아레나 · 중앙 3F 유니크 ARC 쟁탈전 &amp; 최상층 호밍 노바</span>
+          </div>
+          <div id="map-buttons" class="map-btn-grid">
+            <button type="button" class="map-option active" data-map="coliseum">
+              <div class="map-opt-top">
+                <span class="map-badge">MAP 01</span>
+                <span class="map-name-en">COLISEUM SPIRE</span>
+              </div>
+              <span class="map-name-kr">5층 수직 콜로세움 (표준 난전)</span>
+              <span class="map-gimmick">오픈 5층 고도전 &middot; 중앙 3F 유니크 전기총(ARC) 쟁탈전</span>
+            </button>
+            <button type="button" class="map-option map2-card" data-map="trinity">
+              <div class="map-opt-top">
+                <span class="map-badge map2-badge">MAP 02 &middot; NEW</span>
+                <span class="map-name-en">TRINITY CROSSROADS</span>
+              </div>
+              <span class="map-name-kr">삼거리 공방전 (창 vs 방패 상성 기믹)</span>
+              <span class="map-gimmick">중앙 천장개방 탈출구 &middot; ◀좌측 붉은 터널 [결전무기 HYPER-CANON] vs 우측 황금 터널 [30초 무적 코어]▶</span>
+            </button>
           </div>
         </div>
 
@@ -226,25 +265,25 @@
 
         <div class="briefing-columns">
           <div class="info-block">
-            <h2>CORE MECHANIC // 스마트 에임 어시스트 &amp; 고공 기동</h2>
+            <h2>CORE MECHANIC // 삼거리 창 vs 방패 &amp; 고공 기동</h2>
             <ul>
-              <li><strong>근중거리 자동조준(락온):</strong> 시야가 트인 근중거리 적을 자동 감지해 정밀 조준하며 락온 마커가 표시됩니다. <em>(로켓 바주카는 바닥 로켓 점프를 위해 수동 조준 우선!)</em></li>
-              <li><strong>5층 자유 고도전 (낙하 대미지 없음):</strong> <code>HI-JUMP(E/Q)</code>로 고지대를 점령하고, <strong>부스터(Shift / 우클릭 / BOOST)</strong>로 적 봇의 조준선을 따돌리세요!</li>
-              <li><strong>장외 링아웃(RING-OUT):</strong> 1층 양쪽 외곽 심연 밖으로 적을 샷건·로켓 넉백으로 밀어내면 즉사 프랙을 획득합니다.</li>
+              <li><strong>삼거리 상성 (MAP 02):</strong> 우측 터널의 <strong>30초 무적 코어</strong>는 모든 일반 무기의 데미지를 <code>0</code>으로 무효화합니다. 이를 격파하려면 좌측 붉은 터널의 1정 한정 결전 무기 <strong>HYPER-CANON</strong>으로 보호막을 관통·파쇄(<code>SHIELD BREAKER!</code>)하세요!</li>
+              <li><strong>근중거리 자동조준 &amp; 천장 개방 탈출:</strong> 중앙 스폰 통로는 천장이 뚫려 있어 <code>HI-JUMP(E/Q)</code>와 <strong>부스터(Shift/BOOST)</strong>로 단숨에 상층부로 탈출할 수 있습니다.</li>
             </ul>
           </div>
 
           <div class="info-block">
-            <h2>ARSENAL // 아레나 5종 웨폰 &amp; 조작</h2>
+            <h2>ARSENAL // 아레나 웨폰 &amp; 조작</h2>
             <ul class="weapon-list-brief">
               <li><span class="w-tag w1">01 PULSE RIFLE</span> 고속 연사 중기관총 + 황동 탄피 배출</li>
               <li><span class="w-tag w2">02 SCATTER</span> 근접 8발 폭딜 샷건 + 링아웃 강넉백</li>
               <li><span class="w-tag w3">03 TRI-ROCKET</span> 3연발 마이크로 미사일 + 로켓 점프</li>
-              <li><span class="w-tag w4">04 ARC CANNON ★1정 한정</span> 맵 내 단 1정 유니크 전격포 (사망 시 바닥 드롭 &amp; 쟁탈전!)</li>
+              <li><span class="w-tag w4">04 ARC CANNON ★1정</span> 맵 내 1정 유니크 전격포 (사망 시 드롭)</li>
               <li><span class="w-tag w5">05 NOVA CORE</span> 최상층 스폰 적 자동 추적 초광역 폭발탄</li>
+              <li><span class="w-tag w6">06 HYPER-CANON ★결전</span> MAP 02 좌측 1정 한정 · <strong>30초 무적 관통/파쇄 BFG!</strong></li>
             </ul>
             <div class="controls-summary">
-              <div><strong>PC:</strong> <code>A/D</code> 이동 · <code>W/Space</code> 점프 · <code>E/Q</code> 고공도약 · <code>Shift/우클릭</code> 역분사 부스터 · <code>1~5/휠</code> 무기 · <code>F</code> 전체화면</div>
+              <div><strong>PC:</strong> <code>A/D</code> 이동 · <code>W/Space</code> 점프 · <code>E/Q</code> 고공도약 · <code>Shift/우클릭</code> 역분사 부스터 · <code>1~6/휠</code> 무기 · <code>F</code> 전체화면</div>
               <div><strong>MOBILE:</strong> 좌측 아날로그 이동/점프 · 우측 360&deg; 조준/자동사격 + 역분사 / 고공도약 / 무기교체 트리거</div>
             </div>
           </div>

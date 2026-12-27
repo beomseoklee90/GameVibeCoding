@@ -132,7 +132,67 @@ export class SoundEngine {
         osc.start(t);
         osc.stop(t + 0.4);
       });
+    } else if (weaponId === 5) {
+      // HYPER-CANON (BFG-Class Ultimate): menacing sub-bass singularity roar + high-voltage crimson discharge!
+      [95, 190, 440, 880].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = idx < 2 ? 'sawtooth' : 'square';
+        osc.frequency.setValueAtTime(freq * 0.75, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 2.1, t + 0.14);
+        osc.frequency.exponentialRampToValueAtTime(36 + idx * 12, t + 0.52);
+        gain.gain.setValueAtTime((idx < 2 ? 0.24 : 0.12) * vol, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.54);
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.55);
+      });
+      this._burstNoise(0.42, 1400, 'lowpass', 0.48 * vol);
     }
+  }
+
+  playShieldDeflect(vol = 1) {
+    if (!this._canPlay(vol)) return;
+    const t = this.ctx.currentTime;
+    if (this.lastDeflectTime && t - this.lastDeflectTime < 0.08) return;
+    this.lastDeflectTime = t;
+
+    // Crisp metallic golden Aegis ricochet ping
+    [1320, 1980].forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.35, t + 0.09);
+      gain.gain.setValueAtTime((0.15 - idx * 0.04) * vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.11);
+    });
+  }
+
+  playShieldBreaker(vol = 1) {
+    if (!this._canPlay(vol)) return;
+    const t = this.ctx.currentTime;
+
+    // Massive crystalline barrier shatter + thunderous armor-piercing rupture!
+    [1760, 1320, 880, 220, 65].forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = idx < 3 ? 'sawtooth' : 'triangle';
+      const start = t + (idx < 3 ? idx * 0.022 : 0);
+      osc.frequency.setValueAtTime(freq, start);
+      osc.frequency.exponentialRampToValueAtTime(idx < 3 ? freq * 0.25 : 22, start + 0.58);
+      gain.gain.setValueAtTime((idx < 3 ? 0.22 : 0.45) * vol, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.6);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.62);
+    });
+
+    this._burstNoise(0.26, 3200, 'highpass', 0.55 * vol);
+    this._burstNoise(0.62, 620, 'lowpass', 0.68 * vol);
   }
 
   playExplosion(power = 1.0, vol = 1) {
@@ -249,18 +309,23 @@ export class SoundEngine {
   playPickup(kind = 'weapon') {
     if (!this._canPlay(1)) return;
     const t = this.ctx.currentTime;
-    const notes = kind === 'weapon' ? [440, 660, 880] : [523, 784];
+    const notes =
+      kind === 'invincible'
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+        : kind === 'weapon'
+        ? [440, 660, 880]
+        : [523, 784];
     notes.forEach((freq, idx) => {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      const start = t + idx * 0.045;
+      osc.type = kind === 'invincible' ? 'triangle' : 'sine';
+      const start = t + idx * 0.048;
       osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.18, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.11);
+      gain.gain.setValueAtTime(kind === 'invincible' ? 0.24 : 0.18, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + (kind === 'invincible' ? 0.18 : 0.11));
       osc.connect(gain).connect(this.ctx.destination);
       osc.start(start);
-      osc.stop(start + 0.12);
+      osc.stop(start + (kind === 'invincible' ? 0.2 : 0.12));
     });
   }
 

@@ -101,6 +101,7 @@ export class InputController {
         if (code === 'Digit3') this.directWeaponSelect = 2;
         if (code === 'Digit4') this.directWeaponSelect = 3;
         if (code === 'Digit5') this.directWeaponSelect = 4;
+        if (code === 'Digit6') this.directWeaponSelect = 5;
       }
 
       this.keys.add(code);

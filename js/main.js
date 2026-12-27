@@ -8,6 +8,11 @@ import {
   BOT_ROSTER,
   DIFFICULTY_PRESETS,
   DEFAULT_DIFFICULTY,
+  MAPS,
+  MAP_ORDER,
+  DEFAULT_MAP_ID,
+  setActiveMap,
+  getActiveMap,
 } from './config.js';
 import { SoundEngine } from './audio.js';
 import { DynamicCamera } from './camera.js';
@@ -31,6 +36,11 @@ class HyperDropGame {
   constructor() {
     this.appShell = document.getElementById('app-shell');
     this.canvas = document.getElementById('game-canvas');
+
+    const initialMap = this._loadSavedMap();
+    this.mapKey = MAPS[initialMap] ? initialMap : DEFAULT_MAP_ID;
+    setActiveMap(this.mapKey);
+
     this.audio = new SoundEngine();
     this.camera = new DynamicCamera();
     this.vfx = new VFXSystem();
@@ -51,6 +61,7 @@ class HyperDropGame {
     this.matchTime = 0;
     this.hitStopTimer = 0;
     this.announcerTimer = 0;
+    this._lastInvMask = '';
 
     this.fighters = [];
     this.player = null;
@@ -61,6 +72,7 @@ class HyperDropGame {
     this._cacheHudElements();
     this._buildWeaponRackUI();
     this._bindMenuAndFullscreen();
+    this._syncMapUI();
     this._syncDifficultyUI();
     this._resizeCanvas();
 
@@ -82,7 +94,6 @@ class HyperDropGame {
     const ctx = this.canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Show subtle landscape helper toast on narrow mobile portrait viewports during active play
     if (this.dom && this.dom.landscapeToast) {
       const isPortraitMobile = this.viewportH > this.viewportW && this.viewportW < 640;
       this.dom.landscapeToast.classList.toggle('hidden', !(isPortraitMobile && !this.paused));
@@ -97,9 +108,13 @@ class HyperDropGame {
       armorBar: document.getElementById('hud-armor-bar'),
       fuelVal: document.getElementById('hud-fuel-val'),
       fuelBar: document.getElementById('hud-fuel-bar'),
+      arenaMode: document.getElementById('hud-arena-mode'),
       timer: document.getElementById('hud-timer'),
       playerRank: document.getElementById('hud-player-rank'),
       altitude: document.getElementById('hud-altitude'),
+      invBanner: document.getElementById('invincible-banner'),
+      invBannerText: document.getElementById('inv-banner-text'),
+      invBarFill: document.getElementById('inv-bar-fill'),
       fallBanner: document.getElementById('fall-alert-banner'),
       weaponRack: document.getElementById('weapon-rack'),
       touchWeaponLabel: document.getElementById('touch-weapon-label'),
@@ -122,12 +137,78 @@ class HyperDropGame {
       iconFsEnter: document.getElementById('icon-fs-enter'),
       iconFsExit: document.getElementById('icon-fs-exit'),
       btnHelp: document.getElementById('btn-help'),
+      btnMapSwitch: document.getElementById('btn-map-switch'),
+      mapDescText: document.getElementById('map-desc-text'),
+      mapButtonsWrap: document.getElementById('map-buttons'),
       btnDifficulty: document.getElementById('btn-difficulty'),
       diffDescText: document.getElementById('diff-desc-text'),
       diffButtonsWrap: document.getElementById('difficulty-buttons'),
       landscapeToast: document.getElementById('landscape-toast'),
       btnToastFullscreen: document.getElementById('btn-toast-fullscreen'),
     };
+  }
+
+  _loadSavedMap() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qMap = params.get('map');
+      if (qMap && MAPS[qMap]) return qMap;
+      return localStorage.getItem('hyperdrop_map') || DEFAULT_MAP_ID;
+    } catch {
+      return DEFAULT_MAP_ID;
+    }
+  }
+
+  setMap(mapId, announceChange = false) {
+    if (!MAPS[mapId]) return;
+    this.mapKey = mapId;
+    const spec = setActiveMap(mapId);
+    try {
+      localStorage.setItem('hyperdrop_map', mapId);
+    } catch {
+      // Ignore storage restrictions
+    }
+    this.renderer.rebuildPlatformSprites();
+    this._syncMapUI();
+    this.resetMatch();
+    if (announceChange) {
+      this._announce(`MAP ${spec.num} // ${spec.krTitle}`, spec.badgeColor);
+    }
+  }
+
+  cycleMap() {
+    const idx = MAP_ORDER.indexOf(this.mapKey);
+    const nextKey = MAP_ORDER[(idx + 1) % MAP_ORDER.length];
+    this.setMap(nextKey, true);
+  }
+
+  _syncMapUI() {
+    const spec = getActiveMap();
+    const isMap2 = this.mapKey === 'trinity';
+
+    if (this.dom.arenaMode) {
+      this.dom.arenaMode.textContent = `MAP ${spec.num} // ${spec.title}`;
+    }
+    if (this.dom.btnMapSwitch) {
+      this.dom.btnMapSwitch.textContent = spec.shortLabel;
+      this.dom.btnMapSwitch.classList.toggle('is-map2', isMap2);
+    }
+    if (this.dom.mapDescText) {
+      this.dom.mapDescText.textContent = spec.desc;
+    }
+    if (this.dom.mapButtonsWrap) {
+      this.dom.mapButtonsWrap.querySelectorAll('.map-option').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.map === this.mapKey);
+      });
+    }
+    // Show 6th weapon slot (HYPER-CANON) on Map 2; hide on Map 1 so HUD stays crisp
+    if (this.weaponSlotEls) {
+      WEAPONS.forEach((w, idx) => {
+        if (w.map2Exclusive && this.weaponSlotEls[idx]) {
+          this.weaponSlotEls[idx].classList.toggle('hidden', !isMap2);
+        }
+      });
+    }
   }
 
   _loadSavedDifficulty() {
@@ -182,7 +263,7 @@ class HyperDropGame {
     this.weaponSlotEls = WEAPONS.map((w, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'weapon-slot';
+      btn.className = `weapon-slot${w.id === 5 ? ' hyper-slot' : ''}`;
       btn.id = `weapon-slot-${w.id}`;
       btn.innerHTML = `
         <div class="w-slot-top">
@@ -343,6 +424,22 @@ class HyperDropGame {
       this.dom.btnMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
     });
 
+    if (this.dom.btnMapSwitch) {
+      this.dom.btnMapSwitch.addEventListener('click', () => {
+        this.audio.unlock();
+        this.cycleMap();
+      });
+    }
+
+    if (this.dom.mapButtonsWrap) {
+      this.dom.mapButtonsWrap.querySelectorAll('.map-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.audio.unlock();
+          this.setMap(btn.dataset.map, false);
+        });
+      });
+    }
+
     if (this.dom.btnDifficulty) {
       this.dom.btnDifficulty.addEventListener('click', () => {
         this.audio.unlock();
@@ -367,7 +464,6 @@ class HyperDropGame {
     });
 
     window.addEventListener('keydown', (e) => {
-      // 'F' or 'F11' toggles Fullscreen cleanly anytime!
       if ((e.code === 'KeyF' || e.code === 'F11') && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         this.toggleFullscreen();
@@ -395,6 +491,7 @@ class HyperDropGame {
     this.matchTime = 0;
     this.hitStopTimer = 0;
     this.matchEnded = false;
+    this._lastInvMask = '';
     this.dom.killfeed.innerHTML = '';
 
     // Create Player Gladiator
@@ -422,6 +519,7 @@ class HyperDropGame {
 
     this.fighters.forEach((f) => f.spawn(this.fighters));
     this.camera.snapTo(this.player.x, this.player.y);
+    this._syncMapUI();
     this._syncHUD();
     this._syncScoreboard();
   }
@@ -444,7 +542,6 @@ class HyperDropGame {
     item.className = `kill-item${extraClass ? ` ${extraClass}` : ''}`;
     item.innerHTML = htmlText;
     this.dom.killfeed.prepend(item);
-    // Keep at most 3 compact lines under center timer so combat view stays completely clear!
     while (this.dom.killfeed.children.length > 3) {
       this.dom.killfeed.removeChild(this.dom.killfeed.lastChild);
     }
@@ -455,8 +552,47 @@ class HyperDropGame {
     }, 4500);
   }
 
-  _handleArcEvent(type, actor, x, y) {
-    if (type === 'drop') {
+  _handleArcEvent(type, actor, x, y, victim = null) {
+    if (type === 'shield_breaker') {
+      const atkTag = actor ? (actor.isPlayer ? 'YOU' : actor.name) : 'HYPER';
+      const vicTag = victim ? (victim.isPlayer ? 'YOU' : victim.name) : 'TARGET';
+      this._pushFeedItem(`<span>💥 [SHIELD BREAKER!] ${atkTag} ➔ ${vicTag}</span>`, 'shield-breaker');
+      this._announce('💥 SHIELD BREAKER!! INVINCIBILITY SHATTERED!', '#ff1e56');
+    } else if (type === 'invincible_pickup' && actor) {
+      const tag = actor.isPlayer ? 'YOU' : actor.name;
+      this._pushFeedItem(`<span>🛡️ [${tag} CLAIMED 30s INVINCIBLE CORE!]</span>`, 'invincible-event');
+      if (actor.isPlayer) {
+        this._announce('🛡️ 30s INVINCIBLE SHIELD ACTIVE!', '#ffd43b');
+        this.vfx.spawnFloatingText(actor.x, actor.y - 52, '🛡️ 30s INVINCIBLE!', '#ffd43b', 20);
+      } else {
+        this._announce(`⚠️ ${actor.name} IS INVINCIBLE! GET ◀ HYPER-CANON!`, '#ffd43b');
+        this.vfx.spawnFloatingText(actor.x, actor.y - 50, '🛡️ 30s INVINCIBLE!', '#ffd43b', 18);
+      }
+    } else if (type === 'invincible_spawn') {
+      this._pushFeedItem('<span>🛡️ [30s INVINCIBLE CORE READY AT RIGHT TUNNEL!]</span>', 'invincible-event');
+    } else if (type === 'hyper_pickup' && actor) {
+      const tag = actor.isPlayer ? 'YOU' : actor.name;
+      this._pushFeedItem(`<span>☄️ [${tag} PICKED UP HYPER-CANON!]</span>`, 'hyper-event');
+      if (actor.isPlayer) {
+        this._announce('☄️ [HYPER-CANON EQUIPPED!] SHIELD BREAKER READY!', '#ff1e56');
+        this.vfx.spawnFloatingText(actor.x, actor.y - 50, '☄️ HYPER-CANON!', '#ff1e56', 20);
+      } else {
+        this._announce(`☄️ [${actor.name} CLAIMED HYPER-CANON!]`, '#ff1e56');
+        this.vfx.spawnFloatingText(actor.x, actor.y - 48, '☄️ HYPER-CANON!', '#ff1e56', 17);
+      }
+    } else if (type === 'hyper_drop') {
+      this._pushFeedItem('<span>☄️ [HYPER-CANON DROPPED!]</span>', 'hyper-event');
+      this._announce('☄️ [HYPER-CANON DROPPED!] SCRAMBLE!', '#ff1e56');
+      this.vfx.spawnFloatingText(x, y - 34, '☄️ HYPER DROPPED!', '#ff1e56', 18);
+    } else if (type === 'hyper_return_left') {
+      this._pushFeedItem('<span>☄️ [HYPER-CANON RETURNED TO LEFT TUNNEL!]</span>', 'hyper-event');
+      this._announce('☄️ [HYPER-CANON RETURNED TO LEFT TUNNEL!]', '#ff1e56');
+      this.vfx.spawnFloatingText(x, y - 34, '☄️ HYPER RESPAWNED!', '#ff1e56', 18);
+    } else if (type === 'hyper_spawn') {
+      this._pushFeedItem('<span>☄️ [HYPER-CANON READY AT LEFT TUNNEL!]</span>', 'hyper-event');
+    } else if (type === 'hyper_depleted') {
+      this._pushFeedItem('<span>☄️ [HYPER-CANON DEPLETED // LEFT RECHARGING]</span>', 'hyper-event');
+    } else if (type === 'drop') {
       this._pushFeedItem('<span class="kf-arc">⚡ [ARC DROPPED!]</span>', 'arc-event');
       this._announce('⚡ [ARC DROPPED!] SCRAMBLE!', '#00e5ff');
       this.vfx.spawnFloatingText(x, y - 34, '⚡ ARC DROPPED!', '#00e5ff', 18);
@@ -601,10 +737,26 @@ class HyperDropGame {
 
     const rowsHtml = sorted
       .map((f, idx) => {
-        const arcBadge = f.hasArc && f.hasArc() ? '<span class="s-arc-badge" title="ARC Carrier">⚡</span>' : '';
+        const invBadge =
+          f.isInvincible && f.isInvincible()
+            ? '<span class="s-inv-badge" title="30s Invincible Shield">🛡️</span>'
+            : '';
+        const hyperBadge =
+          f.hasHyper && f.hasHyper()
+            ? '<span class="s-hyper-badge" title="HYPER-CANON Carrier">☄️</span>'
+            : '';
+        const arcBadge =
+          f.hasArc && f.hasArc() ? '<span class="s-arc-badge" title="ARC Carrier">⚡</span>' : '';
+        const stateCls = invBadge
+          ? 'is-invincible-carrier'
+          : hyperBadge
+          ? 'is-hyper-carrier'
+          : arcBadge
+          ? 'is-arc-carrier'
+          : '';
         return `
-        <div class="score-row ${f.isPlayer ? 'is-player' : ''} ${arcBadge ? 'is-arc-carrier' : ''}">
-          <span class="s-name"><em class="s-rank">#${idx + 1}</em> ${f.isPlayer ? '★ YOU' : f.name}${arcBadge}</span>
+        <div class="score-row ${f.isPlayer ? 'is-player' : ''} ${stateCls}">
+          <span class="s-name"><em class="s-rank">#${idx + 1}</em> ${f.isPlayer ? '★ YOU' : f.name}${invBadge}${hyperBadge}${arcBadge}</span>
           <span class="s-kd"><b>${f.frags}K</b> <i class="s-sep">/</i> <span class="s-d">${f.deaths}D</span></span>
         </div>
       `;
@@ -632,6 +784,38 @@ class HyperDropGame {
       this.dom.altitude.textContent = this._computeTierLabel(p.y);
     }
     this.dom.fallBanner.classList.add('hidden');
+
+    // Sync Top-Center 30s Invincibility Gauge Banner (Player Buff OR Enemy Counter Warning!)
+    if (this.dom.invBanner && this.dom.invBannerText && this.dom.invBarFill) {
+      const invMask = this.fighters.map((f) => (f.isInvincible() ? '1' : '0')).join('');
+      if (invMask !== this._lastInvMask) {
+        this._lastInvMask = invMask;
+        this._syncScoreboard();
+      }
+
+      if (p.isInvincible()) {
+        const pct = Math.max(0, Math.min(100, (p.invincibleTimer / (p.invincibleMax || 30)) * 100));
+        this.dom.invBanner.classList.remove('hidden', 'enemy-warning');
+        this.dom.invBannerText.textContent = `🛡️ AEGIS INVINCIBLE // ${p.invincibleTimer.toFixed(1)}s (NORMAL DMG 0)`;
+        this.dom.invBarFill.style.width = `${pct}%`;
+      } else {
+        const enemyInv = this.fighters.find((f) => !f.isPlayer && f.isInvincible());
+        if (enemyInv) {
+          const pct = Math.max(
+            0,
+            Math.min(100, (enemyInv.invincibleTimer / (enemyInv.invincibleMax || 30)) * 100)
+          );
+          this.dom.invBanner.classList.remove('hidden');
+          this.dom.invBanner.classList.add('enemy-warning');
+          this.dom.invBannerText.textContent = p.hasHyper()
+            ? `☄️ FIRE HYPER-CANON TO SHATTER ${enemyInv.name}'S SHIELD (${enemyInv.invincibleTimer.toFixed(1)}s)!`
+            : `⚠️ ${enemyInv.name} INVINCIBLE (${enemyInv.invincibleTimer.toFixed(1)}s) — GET ◀ HYPER-CANON!`;
+          this.dom.invBarFill.style.width = `${pct}%`;
+        } else {
+          this.dom.invBanner.classList.add('hidden');
+        }
+      }
+    }
 
     const currentWeapon = WEAPONS[p.weaponId];
     this.dom.touchWeaponLabel.textContent = currentWeapon.code;
@@ -686,7 +870,7 @@ class HyperDropGame {
       matchTime: this.matchTime,
       triggerHitStop: (sec) => this.triggerHitStop(sec),
       onKill: (killer, victim, method) => this._handleKill(killer, victim, method),
-      onArcEvent: (type, actor, x, y) => this._handleArcEvent(type, actor, x, y),
+      onArcEvent: (type, actor, x, y, victim) => this._handleArcEvent(type, actor, x, y, victim),
     };
 
     for (let i = 0; i < this.fighters.length; i++) {
