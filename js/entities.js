@@ -1,0 +1,1010 @@
+// Fighter Entities (Player +Bots), Retro-Thrust Fall Survival, Pickups (15s respawn), and 5 Weapons Projectile System
+
+import { ARENA, PHYSICS, COMBAT, WEAPONS, PLATFORMS, PICKUP_PADS, SPAWN_POINTS } from './config.js';
+
+export class Fighter {
+  constructor({ id, name, isPlayer = false, color = '#00e5ff', visor = '#ffffff', skill = 0.8 }) {
+    this.id = id;
+    this.name = name;
+    this.isPlayer = isPlayer;
+    this.color = color;
+    this.visor = visor;
+    this.skill = skill;
+
+    this.w = 34;
+    this.h = 54;
+    this.x = 440;
+    this.y = 2360;
+    this.vx = 0;
+    this.vy = 0;
+    this.onGround = false;
+    this.currentPlatform = null;
+    this.dropThroughTimer = 0;
+
+    this.hp = COMBAT.SPAWN_HP;
+    this.armor = COMBAT.SPAWN_ARMOR;
+    this.fuel = PHYSICS.MAX_FUEL;
+    this.alive = true;
+    this.respawnTimer = 0;
+
+    // Weapon inventory: slot 0 (Pulse MG) always unlocked
+    this.unlocked = [true, false, false, false, false];
+    this.ammo = [999, 0, 0, 0, 0];
+    this.weaponId = 0;
+    this.fireCooldown = 0;
+    this.burstQueue = 0;
+    this.burstTimer = 0;
+
+    this.aimAngle = 0;
+    this.facing = 1;
+
+    // Movement & Retro-Thrust States
+    this.boostDashCooldown = 0;
+    this.highJumpCooldown = 0;
+    this.isRetroThrusting = false;
+    this.fallWarningActive = false;
+    this.fallDangerRatio = 0; // 0..1+
+    this.predictedImpactY = null;
+
+    // Hit Flash & Attribution for Knockback Ring-out / Fall Kills
+    this.hitFlashTimer = 0;
+    this.lastAttackerId = null;
+    this.lastAttackWeapon = null;
+    this.lastHitTimer = 0;
+
+    // Match Stats
+    this.frags = 0;
+    this.deaths = 0;
+    this.streak = 0;
+
+    // Bot AI Memory
+    this.ai = {
+      thinkTimer: 0,
+      targetEnemyId: null,
+      goalPickupIndex: -1,
+      strafeDir: 1,
+      strafeTimer: 0,
+      willRetroSave: true, // Decided per fall so bots occasionally misjudge and crater!
+      fallDecisionMade: false,
+    };
+  }
+
+  spawn(fighters = []) {
+    // Pick farthest spawn point from living enemies
+    let bestPt = SPAWN_POINTS[Math.floor(Math.random() * SPAWN_POINTS.length)];
+    let bestMinDist = -1;
+
+    for (const pt of SPAWN_POINTS) {
+      let minDist = Infinity;
+      for (const f of fighters) {
+        if (f.id !== this.id && f.alive) {
+          const d = Math.hypot(f.x - pt.x, f.y - pt.y);
+          if (d < minDist) minDist = d;
+        }
+      }
+      if (minDist > bestMinDist) {
+        bestMinDist = minDist;
+        bestPt = pt;
+      }
+    }
+
+    this.x = bestPt.x + (Math.random() - 0.5) * 36;
+    this.y = bestPt.y;
+    this.vx = 0;
+    this.vy = 0;
+    this.onGround = false;
+    this.hp = COMBAT.SPAWN_HP;
+    this.armor = COMBAT.SPAWN_ARMOR;
+    this.fuel = PHYSICS.MAX_FUEL;
+    this.alive = true;
+    this.unlocked = [true, false, false, false, false];
+    this.ammo = [999, 0, 0, 0, 0];
+    this.weaponId = 0;
+    this.fireCooldown = 0.25;
+    this.burstQueue = 0;
+    this.hitFlashTimer = 0;
+    this.lastAttackerId = null;
+    this.lastHitTimer = 0;
+    this.fallWarningActive = false;
+    this.fallDangerRatio = 0;
+    this.isRetroThrusting = false;
+  }
+
+  cycleWeapon(dir = 1) {
+    for (let step = 1; step <= WEAPONS.length; step++) {
+      const next = (this.weaponId + dir * step + WEAPONS.length) % WEAPONS.length;
+      if (this.unlocked[next] && (WEAPONS[next].infinite || this.ammo[next] > 0)) {
+        this.weaponId = next;
+        this.burstQueue = 0;
+        return next;
+      }
+    }
+    this.weaponId = 0;
+    return 0;
+  }
+
+  selectWeapon(id) {
+    if (id >= 0 && id < WEAPONS.length && this.unlocked[id]) {
+      if (WEAPONS[id].infinite || this.ammo[id] > 0) {
+        this.weaponId = id;
+        this.burstQueue = 0;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Raycast straight down to find landing Y for Red Ground Impact Warning Marker
+  computeGroundImpactY() {
+    const footY = this.y + this.h * 0.5;
+    let closestY = null;
+    for (let i = 0; i < PLATFORMS.length; i++) {
+      const pl = PLATFORMS[i];
+      if (this.x + this.w * 0.45 >= pl.x && this.x - this.w * 0.45 <= pl.x + pl.w) {
+        if (pl.y >= footY - 4) {
+          if (closestY === null || pl.y < closestY) {
+            closestY = pl.y;
+          }
+        }
+      }
+    }
+    return closestY;
+  }
+}
+
+export function createPickups() {
+  return PICKUP_PADS.map((pad, index) => ({
+    index,
+    ...pad,
+    active: true,
+    timer: 0,
+    phase: Math.random() * Math.PI * 2,
+  }));
+}
+
+export function updatePickups(pickups, fighters, dt, vfx, audio, player) {
+  for (let i = 0; i < pickups.length; i++) {
+    const p = pickups[i];
+    p.phase += dt * 3.4;
+
+    if (!p.active) {
+      p.timer -= dt;
+      if (p.timer <= 0) {
+        p.active = true;
+        p.timer = 0;
+        vfx.spawnHitSparks(p.x, p.y - 22, -Math.PI * 0.5, '#00e5ff', 8);
+      }
+      continue;
+    }
+
+    // Check collision with alive fighters
+    for (let j = 0; j < fighters.length; j++) {
+      const f = fighters[j];
+      if (!f.alive) continue;
+      if (Math.abs(f.x - p.x) < 34 && Math.abs(f.y - (p.y - 26)) < 42) {
+        let consumed = false;
+
+        if (p.kind === 'health') {
+          if (f.hp < COMBAT.MAX_HP) {
+            f.hp = Math.min(COMBAT.MAX_HP, f.hp + p.amount);
+            consumed = true;
+            if (f.isPlayer) vfx.spawnFloatingText(f.x, f.y - 40, `+${p.amount} HP`, '#1eff8e', 16);
+          }
+        } else if (p.kind === 'armor') {
+          if (f.armor < COMBAT.MAX_ARMOR) {
+            f.armor = Math.min(COMBAT.MAX_ARMOR, f.armor + p.amount);
+            consumed = true;
+            if (f.isPlayer) vfx.spawnFloatingText(f.x, f.y - 40, `+${p.amount} ARMOR`, '#00e5ff', 16);
+          }
+        } else if (p.kind === 'weapon') {
+          const wSpec = WEAPONS[p.weaponId];
+          if (!f.unlocked[p.weaponId] || f.ammo[p.weaponId] < wSpec.maxAmmo) {
+            const wasNew = !f.unlocked[p.weaponId];
+            f.unlocked[p.weaponId] = true;
+            f.ammo[p.weaponId] = Math.min(wSpec.maxAmmo, f.ammo[p.weaponId] + wSpec.pickupAmmo);
+            // Auto-equip superior weapon if holding weaker weapon
+            if (wasNew && p.weaponId > f.weaponId) {
+              f.weaponId = p.weaponId;
+              f.burstQueue = 0;
+            } else if (!f.isPlayer && p.weaponId > f.weaponId) {
+              f.weaponId = p.weaponId;
+              f.burstQueue = 0;
+            }
+            consumed = true;
+            if (f.isPlayer) {
+              vfx.spawnFloatingText(f.x, f.y - 44, `${wSpec.code} READY!`, wSpec.color, 17);
+            }
+          }
+        }
+
+        if (consumed) {
+          p.active = false;
+          p.timer = COMBAT.PICKUP_RESPAWN_SEC;
+          vfx.spawnHitSparks(p.x, p.y - 24, -Math.PI * 0.5, '#ffd43b', 12);
+          if (player) {
+            const g = f.isPlayer ? 1 : audio.spatialGain(p.x, p.y, player.x, player.y);
+            if (g > 0.15) audio.playPickup(p.kind);
+          }
+          break;
+        }
+      }
+    }
+  }
+}
+
+// Core Fighter Movement, Booster / Retro-Thrust, Fall-Death Detection & Weapon Firing
+export function updateFighterPhysics(fighter, ctrl, dt, world) {
+  const { vfx, audio, camera, player, onKill, projectiles, fighters } = world;
+
+  if (!fighter.alive) {
+    fighter.respawnTimer -= dt;
+    if (fighter.respawnTimer <= 0) {
+      fighter.spawn(fighters);
+      vfx.spawnHitSparks(fighter.x, fighter.y, -Math.PI * 0.5, fighter.color, 16);
+    }
+    return;
+  }
+
+  // Cooldowns
+  if (fighter.fireCooldown > 0) fighter.fireCooldown -= dt;
+  if (fighter.boostDashCooldown > 0) fighter.boostDashCooldown -= dt;
+  if (fighter.highJumpCooldown > 0) fighter.highJumpCooldown -= dt;
+  if (fighter.hitFlashTimer > 0) fighter.hitFlashTimer -= dt;
+  if (fighter.dropThroughTimer > 0) fighter.dropThroughTimer -= dt;
+  if (fighter.lastHitTimer > 0) {
+    fighter.lastHitTimer -= dt;
+    if (fighter.lastHitTimer <= 0) {
+      fighter.lastAttackerId = null;
+      fighter.lastAttackWeapon = null;
+    }
+  }
+
+  // Aim & Facing
+  fighter.aimAngle = ctrl.aimAngle;
+  fighter.facing = Math.cos(fighter.aimAngle) >= 0 ? 1 : -1;
+
+  // Horizontal Acceleration
+  const accel = fighter.onGround ? PHYSICS.MOVE_ACCEL : PHYSICS.AIR_ACCEL;
+  if (Math.abs(ctrl.moveX) > 0.08) {
+    const desiredVx = ctrl.moveX * PHYSICS.MAX_RUN_SPEED;
+    // Preserve high knockback / dash speeds when moving in same direction
+    if (Math.sign(desiredVx) !== Math.sign(fighter.vx) || Math.abs(fighter.vx) < Math.abs(desiredVx)) {
+      fighter.vx += ctrl.moveX * accel * dt;
+      if (Math.abs(fighter.vx) > PHYSICS.MAX_RUN_SPEED && fighter.onGround) {
+        fighter.vx = Math.sign(fighter.vx) * Math.max(PHYSICS.MAX_RUN_SPEED, Math.abs(fighter.vx) * 0.92);
+      }
+    }
+  } else if (fighter.onGround) {
+    fighter.vx *= Math.max(0, 1 - PHYSICS.GROUND_FRICTION * dt);
+    if (Math.abs(fighter.vx) < 8) fighter.vx = 0;
+  } else {
+    fighter.vx *= Math.max(0, 1 - PHYSICS.AIR_DRAG * dt);
+  }
+
+  // Drop through semi-solid platforms
+  if (ctrl.dropDown && fighter.onGround && fighter.currentPlatform && !fighter.currentPlatform.solid) {
+    fighter.dropThroughTimer = 0.22;
+    fighter.onGround = false;
+    fighter.y += 6;
+  }
+
+  // Standard Jump
+  if (ctrl.jumpPressed && fighter.onGround) {
+    fighter.vy = PHYSICS.JUMP_VEL;
+    fighter.onGround = false;
+    vfx.spawnHitSparks(fighter.x, fighter.y + fighter.h * 0.5, -Math.PI * 0.5, '#cbd5e1', 5);
+  }
+
+  // High Jump (Escapes straight up 2~3 tiers!)
+  if (
+    ctrl.highJumpPressed &&
+    fighter.highJumpCooldown <= 0 &&
+    fighter.fuel >= PHYSICS.HIGH_JUMP_FUEL_COST
+  ) {
+    fighter.vy = PHYSICS.HIGH_JUMP_VEL;
+    fighter.onGround = false;
+    fighter.fuel -= PHYSICS.HIGH_JUMP_FUEL_COST;
+    fighter.highJumpCooldown = PHYSICS.HIGH_JUMP_COOLDOWN;
+
+    vfx.spawnBoosterFlame(fighter.x, fighter.y + fighter.h * 0.5, 0, 1, false);
+    const gain = fighter.isPlayer ? 1 : audio.spatialGain(fighter.x, fighter.y, player.x, player.y);
+    audio.playBooster(false, gain);
+    if (fighter.isPlayer) camera.addShake(5.5);
+  }
+
+  // Directional Dash OR Retro-Thrust Braking!
+  fighter.isRetroThrusting = false;
+  const isFallingFast = !fighter.onGround && fighter.vy > 260;
+
+  if (ctrl.boostHeld && isFallingFast && fighter.fuel > 1) {
+    // RETRO-THRUST LANDING BRAKE (Critical Fall-Death Counter!)
+    fighter.isRetroThrusting = true;
+    fighter.vy -= PHYSICS.RETRO_UP_ACCEL * dt;
+    // Slight horizontal steering assist during retro burn
+    fighter.vx += ctrl.moveX * 900 * dt;
+    fighter.fuel = Math.max(0, fighter.fuel - PHYSICS.RETRO_FUEL_PER_SEC * dt);
+
+    vfx.spawnBoosterFlame(fighter.x, fighter.y + fighter.h * 0.48, -ctrl.moveX * 0.25, 1, true);
+    const gain = fighter.isPlayer ? 1 : audio.spatialGain(fighter.x, fighter.y, player.x, player.y);
+    audio.playBooster(true, gain);
+  } else if (
+    ctrl.boostPressed &&
+    fighter.boostDashCooldown <= 0 &&
+    fighter.fuel >= PHYSICS.BOOST_DASH_COST
+  ) {
+    // Forward / Directional Combat Booster Dash (or instant upward emergency save kick!)
+    fighter.fuel -= PHYSICS.BOOST_DASH_COST;
+    fighter.boostDashCooldown = PHYSICS.BOOST_DASH_COOLDOWN;
+
+    let dirX = Math.abs(ctrl.moveX) > 0.15 ? Math.sign(ctrl.moveX) : fighter.facing;
+    let dirY = -0.18;
+    if (!fighter.onGround && fighter.vy > 180) {
+      // Mid-air boost tap also cuts downward momentum immediately
+      fighter.vy = Math.min(fighter.vy * 0.25, -220);
+      dirY = -0.65;
+    } else {
+      fighter.vy = Math.min(fighter.vy, -190);
+    }
+
+    fighter.vx = dirX * PHYSICS.BOOST_DASH_IMPULSE;
+    fighter.onGround = false;
+
+    vfx.spawnBoosterFlame(fighter.x, fighter.y, -dirX, -dirY, false);
+    const gain = fighter.isPlayer ? 1 : audio.spatialGain(fighter.x, fighter.y, player.x, player.y);
+    audio.playBooster(false, gain);
+    if (fighter.isPlayer) camera.addShake(4.5);
+  }
+
+  // Fuel Regeneration when not actively retro-burning
+  if (!fighter.isRetroThrusting && fighter.boostDashCooldown <= 0.05) {
+    const regen = fighter.onGround ? PHYSICS.FUEL_REGEN_GROUND : PHYSICS.FUEL_REGEN_AIR;
+    fighter.fuel = Math.min(PHYSICS.MAX_FUEL, fighter.fuel + regen * dt);
+  }
+
+  // Gravity
+  fighter.vy = Math.min(PHYSICS.MAX_FALL_SPEED, fighter.vy + PHYSICS.GRAVITY * dt);
+
+  // Fall Speed Danger Indicator & Red Ground Landing Marker Calculation
+  if (!fighter.onGround && fighter.vy >= PHYSICS.WARN_FALL_SPEED) {
+    fighter.fallWarningActive = true;
+    fighter.fallDangerRatio = Math.min(
+      1.3,
+      (fighter.vy - PHYSICS.WARN_FALL_SPEED) / (PHYSICS.LETHAL_FALL_SPEED - PHYSICS.WARN_FALL_SPEED)
+    );
+    fighter.predictedImpactY = fighter.computeGroundImpactY();
+    if (fighter.isPlayer) {
+      audio.playFallWarningBeep(fighter.fallDangerRatio);
+    }
+  } else {
+    fighter.fallWarningActive = false;
+    fighter.fallDangerRatio = 0;
+    fighter.predictedImpactY = null;
+  }
+
+  // Integrate Position & Resolve Platform Landing + Fall Damage Rule!
+  const prevFootY = fighter.y + fighter.h * 0.5;
+  fighter.x += fighter.vx * dt;
+  fighter.y += fighter.vy * dt;
+
+  // Arena Side Walls (high walls keep horizontal range inside 60..2740, while Floor 1 gaps at <240 and >2560 allow ring-outs!)
+  if (fighter.x < 45) {
+    fighter.x = 45;
+    fighter.vx = Math.abs(fighter.vx) * 0.4;
+  } else if (fighter.x > ARENA.WIDTH - 45) {
+    fighter.x = ARENA.WIDTH - 45;
+    fighter.vx = -Math.abs(fighter.vx) * 0.4;
+  }
+
+  if (fighter.y < 80) {
+    fighter.y = 80;
+    if (fighter.vy < 0) fighter.vy = 0;
+  }
+
+  // Platform One-Way / Solid Top Landing Check
+  const newFootY = fighter.y + fighter.h * 0.5;
+  fighter.onGround = false;
+  fighter.currentPlatform = null;
+
+  if (fighter.vy >= 0) {
+    for (let i = 0; i < PLATFORMS.length; i++) {
+      const pl = PLATFORMS[i];
+      if (!pl.solid && fighter.dropThroughTimer > 0) continue;
+
+      const withinX = fighter.x + fighter.w * 0.42 >= pl.x && fighter.x - fighter.w * 0.42 <= pl.x + pl.w;
+      if (withinX && prevFootY <= pl.y + 10 && newFootY >= pl.y) {
+        const impactSpeed = fighter.vy;
+        fighter.y = pl.y - fighter.h * 0.5;
+        fighter.vy = 0;
+        fighter.onGround = true;
+        fighter.currentPlatform = pl;
+        fighter.ai.fallDecisionMade = false;
+
+        // FALL DAMAGE / LETHAL CRATER CHECK!
+        if (impactSpeed >= PHYSICS.LETHAL_FALL_SPEED) {
+          // Instant Lethal Fall Death (or catastrophic 450 damage exceeding 200HP+100Armor!)
+          const impactX = fighter.x;
+          const impactY = pl.y;
+          vfx.spawnFallCraterExplosion(impactX, impactY);
+
+          const gain = fighter.isPlayer ? 1 : audio.spatialGain(impactX, impactY, player.x, player.y);
+          audio.playFallDeathCrash(gain);
+          camera.addShake(fighter.isPlayer ? 26 : 14 * gain);
+          world.triggerHitStop(0.055);
+
+          killFighter(fighter, fighter.lastAttackerId, 'FALL CRATER', world);
+          return;
+        } else if (impactSpeed >= PHYSICS.WARN_FALL_SPEED) {
+          // Heavy Hard-Landing Shock Damage (95~190 dmg) - rewards partial retro-thrust braking!
+          const ratio =
+            (impactSpeed - PHYSICS.WARN_FALL_SPEED) /
+            (PHYSICS.LETHAL_FALL_SPEED - PHYSICS.WARN_FALL_SPEED);
+          const hardDamage = Math.round(95 + ratio * 115);
+          vfx.spawnHitSparks(fighter.x, pl.y, -Math.PI * 0.5, '#ff9d1c', 16);
+          vfx.spawnFloatingText(fighter.x, fighter.y - 38, `HARD LAND -${hardDamage}`, '#ff9d1c', 16);
+          const gain = fighter.isPlayer ? 1 : audio.spatialGain(fighter.x, pl.y, player.x, player.y);
+          audio.playExplosion(0.65, gain);
+          if (fighter.isPlayer) camera.addShake(11);
+
+          applyDamage(fighter, hardDamage, fighter.lastAttackerId, 'HARD LANDING', world);
+          if (!fighter.alive) return;
+        }
+        break;
+      }
+    }
+  }
+
+  // Ring-Out Void Pit Death (Knocked off the outer edges of Floor 1)
+  if (fighter.y > ARENA.VOID_LIMIT_Y) {
+    vfx.spawnExplosion(fighter.x, ARENA.VOID_LIMIT_Y - 40, 180, '#ff2a54', false);
+    const gain = fighter.isPlayer ? 1 : audio.spatialGain(fighter.x, fighter.y, player.x, player.y);
+    audio.playFallDeathCrash(gain);
+    if (fighter.isPlayer) camera.addShake(20);
+    killFighter(fighter, fighter.lastAttackerId, 'RING OUT', world);
+    return;
+  }
+
+  // Handle Multi-Rocket queued burst shots
+  if (fighter.burstQueue > 0) {
+    fighter.burstTimer -= dt;
+    if (fighter.burstTimer <= 0) {
+      fighter.burstQueue--;
+      fighter.burstTimer = 0.095;
+      spawnWeaponShot(fighter, WEAPONS[2], world, true);
+    }
+  }
+
+  // Primary Weapon Trigger
+  if (ctrl.firing && fighter.fireCooldown <= 0 && fighter.burstQueue <= 0) {
+    const wSpec = WEAPONS[fighter.weaponId];
+    if (!wSpec.infinite && fighter.ammo[fighter.weaponId] <= 0) {
+      fighter.cycleWeapon(-1);
+    } else {
+      fighter.fireCooldown = wSpec.fireInterval;
+      if (!wSpec.infinite) {
+        fighter.ammo[fighter.weaponId]--;
+      }
+
+      if (wSpec.type === 'rocket') {
+        // Multi-Rocket fires 3-round rapid volley!
+        spawnWeaponShot(fighter, wSpec, world, false);
+        fighter.burstQueue = (wSpec.burstCount || 3) - 1;
+        fighter.burstTimer = 0.095;
+      } else {
+        spawnWeaponShot(fighter, wSpec, world, false);
+      }
+
+      // Auto fallback if out of ammo
+      if (!wSpec.infinite && fighter.ammo[fighter.weaponId] <= 0) {
+        fighter.cycleWeapon(-1);
+      }
+    }
+  }
+}
+
+function spawnWeaponShot(shooter, wSpec, world, isBurstFollowup) {
+  const { projectiles, fighters, vfx, audio, camera, player } = world;
+  const muzzleDist = 28;
+  const mx = shooter.x + Math.cos(shooter.aimAngle) * muzzleDist;
+  const my = shooter.y - 6 + Math.sin(shooter.aimAngle) * muzzleDist;
+
+  // Recoil impulse (shooting downward gives slight air hang / boost)
+  const recoilFactor = isBurstFollowup ? 0.55 : 1.0;
+  shooter.vx -= Math.cos(shooter.aimAngle) * wSpec.recoil * recoilFactor;
+  shooter.vy -= Math.sin(shooter.aimAngle) * wSpec.recoil * 0.72 * recoilFactor;
+
+  // Sound & Camera Shake
+  const gain = shooter.isPlayer ? 1 : audio.spatialGain(mx, my, player.x, player.y);
+  audio.playWeaponFire(wSpec.id, gain);
+  if (shooter.isPlayer) {
+    camera.addShake(wSpec.shake * recoilFactor);
+  }
+
+  // Muzzle Flash & Ejected Shell Casing
+  vfx.spawnMuzzleFlash(mx, my, shooter.aimAngle, wSpec.color, wSpec.id === 1 ? 1.45 : 1.0);
+  if (wSpec.shellCasing) {
+    vfx.spawnShellCasing(shooter.x - shooter.facing * 6, shooter.y - 10, shooter.facing, wSpec.id === 1);
+  }
+
+  if (wSpec.type === 'lightning') {
+    // Instant Arc Lightning Beam + Chain Tracking within cone
+    fireArcLightning(shooter, mx, my, wSpec, world);
+    return;
+  }
+
+  const count = wSpec.pellets || 1;
+  for (let i = 0; i < count; i++) {
+    const spreadOffset = (Math.random() - 0.5) * wSpec.spread;
+    const angle = shooter.aimAngle + spreadOffset;
+    const speedJitter = wSpec.type === 'shotgun' ? 0.88 + Math.random() * 0.24 : 1.0;
+    const spd = wSpec.speed * speedJitter;
+
+    projectiles.push({
+      ownerId: shooter.id,
+      weaponId: wSpec.id,
+      type: wSpec.type,
+      x: mx,
+      y: my,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd,
+      angle,
+      speed: spd,
+      damage: wSpec.damage,
+      knockback: wSpec.knockback,
+      splashRadius: wSpec.splashRadius || 0,
+      turnRate: wSpec.turnRate || 0,
+      hitStop: wSpec.hitStop || 0,
+      shake: wSpec.shake || 0,
+      color: wSpec.color,
+      life: wSpec.life || (wSpec.type === 'nova' ? 3.8 : 2.2),
+    });
+  }
+}
+
+function fireArcLightning(shooter, mx, my, wSpec, world) {
+  const { fighters, vfx } = world;
+  const maxRange = wSpec.range;
+  const dirX = Math.cos(shooter.aimAngle);
+  const dirY = Math.sin(shooter.aimAngle);
+
+  let hitTarget = null;
+  let bestScore = Infinity;
+
+  // Lock onto closest enemy inside narrow forward electric arc cone
+  for (let i = 0; i < fighters.length; i++) {
+    const f = fighters[i];
+    if (!f.alive || f.id === shooter.id) continue;
+    const dx = f.x - mx;
+    const dy = f.y - my;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxRange || dist < 1) continue;
+    const dot = (dx * dirX + dy * dirY) / dist;
+    if (dot > 0.86) {
+      const perp = Math.abs(dx * -dirY + dy * dirX);
+      const score = dist + perp * 2.2;
+      if (score < bestScore) {
+        bestScore = score;
+        hitTarget = f;
+      }
+    }
+  }
+
+  let endX = mx + dirX * maxRange;
+  let endY = my + dirY * maxRange;
+
+  // Clip against solid platforms if no closer fighter
+  for (let step = 40; step <= maxRange; step += 32) {
+    const tx = mx + dirX * step;
+    const ty = my + dirY * step;
+    if (hitTarget && step >= Math.hypot(hitTarget.x - mx, hitTarget.y - my)) {
+      endX = hitTarget.x;
+      endY = hitTarget.y - 4;
+      break;
+    }
+    let blocked = false;
+    for (let j = 0; j < PLATFORMS.length; j++) {
+      const pl = PLATFORMS[j];
+      if (pl.solid && tx >= pl.x && tx <= pl.x + pl.w && ty >= pl.y && ty <= pl.y + pl.h) {
+        endX = tx;
+        endY = ty;
+        hitTarget = null;
+        blocked = true;
+        break;
+      }
+    }
+    if (blocked) break;
+  }
+
+  if (hitTarget) {
+    endX = hitTarget.x;
+    endY = hitTarget.y - 4;
+    hitTarget.vx += dirX * wSpec.knockback;
+    hitTarget.vy += dirY * wSpec.knockback * 0.5 - 35;
+    vfx.spawnHitSparks(endX, endY, shooter.aimAngle + Math.PI, '#00e5ff', 5);
+    applyDamage(hitTarget, wSpec.damage, shooter.id, wSpec.code, world);
+  } else {
+    vfx.spawnHitSparks(endX, endY, shooter.aimAngle + Math.PI, '#00e5ff', 2);
+  }
+
+  vfx.spawnLightningArc(mx, my, endX, endY);
+}
+
+export function updateProjectiles(projectiles, fighters, dt, world) {
+  const { vfx, audio, camera, player } = world;
+
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      if (p.splashRadius > 0) {
+        explodeProjectile(p, fighters, world);
+      }
+      projectiles.splice(i, 1);
+      continue;
+    }
+
+    // Homing Nova tracking nearest living enemy!
+    if (p.type === 'nova') {
+      let nearest = null;
+      let nearestDist = 1150;
+      for (let j = 0; j < fighters.length; j++) {
+        const f = fighters[j];
+        if (!f.alive || f.id === p.ownerId) continue;
+        const d = Math.hypot(f.x - p.x, f.y - p.y);
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearest = f;
+        }
+      }
+      if (nearest) {
+        const targetAngle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+        let diff = targetAngle - p.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const maxTurn = p.turnRate * dt;
+        p.angle += Math.max(-maxTurn, Math.min(maxTurn, diff));
+        p.vx = Math.cos(p.angle) * p.speed;
+        p.vy = Math.sin(p.angle) * p.speed;
+      }
+    }
+
+    // Trail particles for Rocket & Homing Nova
+    if (p.type === 'rocket' || p.type === 'nova') {
+      if (Math.random() < 0.75) {
+        vfx.particles.push({
+          x: p.x - Math.cos(p.angle) * 10,
+          y: p.y - Math.sin(p.angle) * 10,
+          vx: (Math.random() - 0.5) * 45,
+          vy: (Math.random() - 0.5) * 45,
+          size: p.type === 'nova' ? 7 : 5,
+          color: p.type === 'nova' ? '#ffd43b' : '#ff7b25',
+          gravity: -40,
+          drag: 3,
+          life: 0.18,
+          maxLife: 0.18,
+          shape: 'circle',
+        });
+      }
+    }
+
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+
+    // Arena Bounds check
+    if (p.x < 20 || p.x > ARENA.WIDTH - 20 || p.y < 30 || p.y > ARENA.VOID_LIMIT_Y) {
+      if (p.splashRadius > 0) explodeProjectile(p, fighters, world);
+      projectiles.splice(i, 1);
+      continue;
+    }
+
+    // Platform Collision (Explosives collide with all platform tops/solids so players can Rocket Jump on any floor!)
+    let hitPlat = false;
+    for (let j = 0; j < PLATFORMS.length; j++) {
+      const pl = PLATFORMS[j];
+      if (p.x >= pl.x && p.x <= pl.x + pl.w && p.y >= pl.y && p.y <= pl.y + pl.h) {
+        if (pl.solid || p.splashRadius > 0 || p.vy > 0) {
+          hitPlat = true;
+          break;
+        }
+      }
+    }
+
+    if (hitPlat) {
+      if (p.splashRadius > 0) {
+        explodeProjectile(p, fighters, world);
+      } else {
+        vfx.spawnHitSparks(p.x, p.y, p.angle + Math.PI, p.color, 5);
+      }
+      projectiles.splice(i, 1);
+      continue;
+    }
+
+    // Fighter Direct Hit Check
+    let hitEnemy = null;
+    for (let j = 0; j < fighters.length; j++) {
+      const f = fighters[j];
+      if (!f.alive || f.id === p.ownerId) continue;
+      if (Math.abs(p.x - f.x) <= f.w * 0.62 && Math.abs(p.y - f.y) <= f.h * 0.58) {
+        hitEnemy = f;
+        break;
+      }
+    }
+
+    if (hitEnemy) {
+      if (p.splashRadius > 0) {
+        // Direct hit bonus + Splash explosion + Mandatory Hit Stop (0.03~0.05s)
+        world.triggerHitStop(p.hitStop);
+        explodeProjectile(p, fighters, world, hitEnemy);
+      } else {
+        const dirX = Math.cos(p.angle);
+        const dirY = Math.sin(p.angle);
+        hitEnemy.vx += dirX * p.knockback;
+        hitEnemy.vy += dirY * p.knockback * 0.55 - 65;
+        vfx.spawnHitSparks(p.x, p.y, p.angle + Math.PI, p.color, p.type === 'shotgun' ? 7 : 5);
+
+        if (p.hitStop > 0 && (p.ownerId === player.id || hitEnemy.isPlayer)) {
+          world.triggerHitStop(p.hitStop);
+        }
+        applyDamage(hitEnemy, p.damage, p.ownerId, WEAPONS[p.weaponId].code, world);
+      }
+      projectiles.splice(i, 1);
+    }
+  }
+}
+
+function explodeProjectile(p, fighters, world, directHitTarget = null) {
+  const { vfx, audio, camera, player } = world;
+  const isNova = p.type === 'nova';
+  vfx.spawnExplosion(p.x, p.y, p.splashRadius, p.color, isNova);
+
+  const gain = audio.spatialGain(p.x, p.y, player.x, player.y);
+  audio.playExplosion(isNova ? 1.55 : 1.0, Math.max(p.ownerId === player.id ? 0.65 : 0, gain));
+  camera.addShake(p.shake * Math.max(p.ownerId === player.id ? 0.75 : 0, gain));
+
+  for (let i = 0; i < fighters.length; i++) {
+    const f = fighters[i];
+    if (!f.alive) continue;
+    const dx = f.x - p.x;
+    const dy = f.y - 6 - p.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > p.splashRadius) continue;
+
+    const falloff = directHitTarget && f.id === directHitTarget.id ? 1.0 : Math.max(0.22, 1 - dist / p.splashRadius);
+    const nx = dist > 1 ? dx / dist : 0;
+    const ny = dist > 1 ? dy / dist : -1;
+
+    // Rocket Jump Friendly Self-Damage Reduction (Quake 3 style!)
+    const isSelf = f.id === p.ownerId;
+    const kbForce = p.knockback * falloff * (isSelf ? 1.18 : 1.0);
+    f.vx += nx * kbForce;
+    f.vy += ny * kbForce - (isSelf ? 140 : 90);
+    f.onGround = false;
+
+    const rawDmg = Math.round(p.damage * falloff * (isSelf ? 0.32 : 1.0));
+    if (rawDmg > 0) {
+      applyDamage(f, rawDmg, isSelf ? f.lastAttackerId : p.ownerId, WEAPONS[p.weaponId].code, world);
+    }
+  }
+}
+
+export function applyDamage(victim, amount, attackerId, weaponLabel, world) {
+  if (!victim.alive || amount <= 0) return;
+
+  victim.hitFlashTimer = 0.095;
+  if (attackerId !== null && attackerId !== undefined && attackerId !== victim.id) {
+    victim.lastAttackerId = attackerId;
+    victim.lastAttackWeapon = weaponLabel;
+    victim.lastHitTimer = 4.5; // Credit ring-out / fall kills within 4.5s!
+  }
+
+  // Quake 3 Armor Absorption (66% absorbed by armor, 34% goes to HP)
+  let absorbed = 0;
+  if (victim.armor > 0) {
+    absorbed = Math.min(victim.armor, Math.ceil(amount * COMBAT.ARMOR_ABSORB_RATIO));
+    victim.armor -= absorbed;
+  }
+  const hpDmg = Math.max(1, amount - absorbed);
+  victim.hp -= hpDmg;
+
+  if (attackerId === world.player.id && !victim.isPlayer) {
+    world.audio.playHitConfirm(victim.hp <= 0);
+    world.vfx.spawnFloatingText(
+      victim.x + (Math.random() - 0.5) * 18,
+      victim.y - 34,
+      `-${amount}`,
+      victim.hp <= 0 ? '#ff2a54' : '#ffd43b',
+      victim.hp <= 0 ? 19 : 14
+    );
+  }
+
+  if (victim.hp <= 0) {
+    world.vfx.spawnExplosion(victim.x, victim.y, 115, victim.color, false);
+    killFighter(victim, attackerId, weaponLabel, world);
+  }
+}
+
+export function killFighter(victim, killerId, methodLabel, world) {
+  if (!victim.alive) return;
+  victim.alive = false;
+  victim.hp = 0;
+  victim.respawnTimer = COMBAT.FIGHTER_RESPAWN_SEC;
+  victim.deaths++;
+  victim.streak = 0;
+
+  let killer = null;
+  if (killerId !== null && killerId !== undefined && killerId !== victim.id) {
+    killer = world.fighters.find((f) => f.id === killerId) || null;
+  }
+
+  if (killer) {
+    killer.frags++;
+    killer.streak++;
+  } else {
+    // Self-crater / suicide costs 1 frag (min 0) like classic arena tournament
+    victim.frags = Math.max(0, victim.frags - 1);
+  }
+
+  world.onKill(killer, victim, methodLabel);
+}
+
+// ============================================================================
+// Quake 3 Style Free-For-All (FFA) Bot AI
+// - Fights ALL other bots + player (true FFA)
+// - Seeks health packs when low HP, high-jumps for upper-tier weapons when on basic MG
+// - Probabilistically engages retro-thrust booster before landing (sometimes misjudges & craters!)
+// ============================================================================
+export function computeBotControl(bot, fighters, pickups, dt) {
+  const ctrl = {
+    moveX: 0,
+    jumpPressed: false,
+    highJumpPressed: false,
+    boostPressed: false,
+    boostHeld: false,
+    dropDown: false,
+    firing: false,
+    aimAngle: bot.aimAngle,
+  };
+
+  if (!bot.alive) return ctrl;
+
+  bot.ai.thinkTimer -= dt;
+  bot.ai.strafeTimer -= dt;
+
+  if (bot.ai.strafeTimer <= 0) {
+    bot.ai.strafeDir = Math.random() > 0.5 ? 1 : -1;
+    bot.ai.strafeTimer = 0.65 + Math.random() * 1.1;
+  }
+
+  // 1. Find nearest living opponent (any fighter, not just player!)
+  let bestEnemy = null;
+  let bestEnemyDist = Infinity;
+  for (let i = 0; i < fighters.length; i++) {
+    const other = fighters[i];
+    if (!other.alive || other.id === bot.id) continue;
+    const d = Math.hypot(other.x - bot.x, other.y - bot.y);
+    if (d < bestEnemyDist) {
+      bestEnemyDist = d;
+      bestEnemy = other;
+    }
+  }
+
+  // 2. Evaluate Pickup Desire (Low HP -> Health Pack; Basic Pulse MG -> Upper-tier Weapon Pad)
+  let desiredPickup = null;
+  const needsHealth = bot.hp < 95;
+  const onlyBasicGun = bot.weaponId === 0;
+
+  if (needsHealth || onlyBasicGun || bestEnemyDist > 760) {
+    let bestPadScore = Infinity;
+    for (let i = 0; i < pickups.length; i++) {
+      const p = pickups[i];
+      if (!p.active) continue;
+      if (needsHealth && p.kind !== 'health' && p.kind !== 'armor') continue;
+      if (!needsHealth && onlyBasicGun && p.kind !== 'weapon') continue;
+
+      const d = Math.hypot(p.x - bot.x, p.y - bot.y);
+      // Higher tier weapons (Nova/Rocket) are extra attractive to bots
+      const tierBonus = p.kind === 'weapon' ? p.weaponId * 110 : 0;
+      const score = d - tierBonus;
+      if (score < bestPadScore) {
+        bestPadScore = score;
+        desiredPickup = p;
+      }
+    }
+  }
+
+  // 3. Movement & Vertical Navigation
+  if (desiredPickup && (needsHealth || onlyBasicGun || bestEnemyDist > 680)) {
+    const dx = desiredPickup.x - bot.x;
+    const dy = desiredPickup.y - 26 - bot.y;
+    ctrl.moveX = Math.abs(dx) > 18 ? Math.sign(dx) : 0;
+
+    // High Jump to reach upper-tier weapons or health pads!
+    if (dy < -170 && bot.highJumpCooldown <= 0 && bot.fuel >= PHYSICS.HIGH_JUMP_FUEL_COST) {
+      ctrl.highJumpPressed = true;
+    } else if (dy < -55 && bot.onGround) {
+      ctrl.jumpPressed = true;
+    } else if (dy > 140 && bot.onGround) {
+      ctrl.dropDown = true;
+    }
+  } else if (bestEnemy) {
+    const dx = bestEnemy.x - bot.x;
+    const dy = bestEnemy.y - bot.y;
+    const preferredRange = bot.weaponId === 1 ? 180 : bot.weaponId === 3 ? 340 : 440;
+
+    if (Math.abs(dx) > preferredRange + 80) {
+      ctrl.moveX = Math.sign(dx);
+    } else if (Math.abs(dx) < preferredRange - 90) {
+      ctrl.moveX = -Math.sign(dx);
+    } else {
+      ctrl.moveX = bot.ai.strafeDir;
+    }
+
+    if (dy < -210 && bot.highJumpCooldown <= 0 && bot.fuel >= 45 && Math.random() < 0.04) {
+      ctrl.highJumpPressed = true;
+    } else if (dy < -75 && bot.onGround && Math.random() < 0.12) {
+      ctrl.jumpPressed = true;
+    } else if (dy > 180 && bot.onGround && Math.random() < 0.06) {
+      ctrl.dropDown = true;
+    }
+
+    // Combat tactical dash
+    if (bestEnemyDist < 480 && bot.boostDashCooldown <= 0 && bot.fuel > 68 && Math.random() < 0.018) {
+      ctrl.boostPressed = true;
+    }
+  }
+
+  // Edge Ring-Out Avoidance on Floor 1 outer pits!
+  if (bot.x < 270) {
+    ctrl.moveX = 1;
+    if (!bot.onGround && bot.boostDashCooldown <= 0 && bot.fuel >= PHYSICS.BOOST_DASH_COST) {
+      ctrl.boostPressed = true;
+    }
+  } else if (bot.x > ARENA.WIDTH - 270) {
+    ctrl.moveX = -1;
+    if (!bot.onGround && bot.boostDashCooldown <= 0 && bot.fuel >= PHYSICS.BOOST_DASH_COST) {
+      ctrl.boostPressed = true;
+    }
+  }
+
+  // 4. Probabilistic Retro-Thrust Fall Survival (Bots save themselves ~80% of lethal falls, ~20% misjudge & CRATER!)
+  if (!bot.onGround && bot.vy > PHYSICS.WARN_FALL_SPEED * 0.85) {
+    if (!bot.ai.fallDecisionMade) {
+      bot.ai.fallDecisionMade = true;
+      // Skill determines retro-landing success probability (72%~88%)
+      bot.ai.willRetroSave = Math.random() < bot.skill;
+    }
+
+    const groundY = bot.predictedImpactY || bot.computeGroundImpactY();
+    const distToGround = groundY !== null ? groundY - (bot.y + bot.h * 0.5) : 999;
+
+    if (bot.ai.willRetroSave && distToGround < 340 && bot.vy > PHYSICS.WARN_FALL_SPEED * 0.92) {
+      ctrl.boostHeld = true;
+    }
+  }
+
+  // 5. Aiming & Firing at Nearest Enemy
+  if (bestEnemy && bestEnemyDist < 1050) {
+    const wSpec = WEAPONS[bot.weaponId];
+    const leadTime = wSpec.type === 'lightning' ? 0 : Math.min(0.45, bestEnemyDist / (wSpec.speed || 1200));
+    const aimX = bestEnemy.x + bestEnemy.vx * leadTime * bot.skill;
+    const aimY = bestEnemy.y + bestEnemy.vy * leadTime * 0.45 * bot.skill;
+    const jitter = (1 - bot.skill) * 0.22 * Math.sin(performance.now() * 0.007 + bot.id);
+    const desiredAngle = Math.atan2(aimY - bot.y, aimX - bot.x) + jitter;
+
+    // Smooth turn
+    let diff = desiredAngle - bot.aimAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    ctrl.aimAngle = bot.aimAngle + diff * Math.min(1, dt * 13);
+
+    const inEffectiveRange = wSpec.type === 'lightning' ? bestEnemyDist <= wSpec.range : bestEnemyDist <= 960;
+    // Avoid blowing self up point-blank with Rocket/Nova
+    const safeSplash = (wSpec.splashRadius || 0) === 0 || bestEnemyDist > 115;
+    if (inEffectiveRange && safeSplash) {
+      ctrl.firing = true;
+    }
+  } else if (Math.abs(ctrl.moveX) > 0.1) {
+    ctrl.aimAngle = ctrl.moveX > 0 ? 0 : Math.PI;
+  }
+
+  return ctrl;
+}
