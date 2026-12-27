@@ -1,4 +1,5 @@
-// Main Game Loop, Hit-Stop Controller, HUD Synchronizer, Killfeed & Match Manager
+// Main Commercial Game Controller, Fullscreen Manager (Native + Landscape Lock + iOS Fallback),
+// Hit-Stop Freeze Controller, SVG Weapon Loadout HUD, Killfeed & Match Lifecycle
 
 import { ARENA, COMBAT, WEAPONS, BOT_ROSTER } from './config.js';
 import { SoundEngine } from './audio.js';
@@ -14,9 +15,11 @@ import {
 } from './entities.js';
 import { InputController } from './input.js';
 import { ArenaRenderer } from './renderer.js';
+import { WEAPON_HUD_SVGS } from './sprites.js';
 
 class HyperDropGame {
   constructor() {
+    this.appShell = document.getElementById('app-shell');
     this.canvas = document.getElementById('game-canvas');
     this.audio = new SoundEngine();
     this.camera = new DynamicCamera();
@@ -26,8 +29,7 @@ class HyperDropGame {
 
     this.viewportW = window.innerWidth;
     this.viewportH = window.innerHeight;
-    this._resizeCanvas();
-    window.addEventListener('resize', () => this._resizeCanvas());
+    this.isPseudoFullscreen = false;
 
     this.running = false;
     this.paused = true;
@@ -43,10 +45,14 @@ class HyperDropGame {
 
     this._cacheHudElements();
     this._buildWeaponRackUI();
-    this._bindMenuButtons();
+    this._bindMenuAndFullscreen();
+    this._resizeCanvas();
+
+    window.addEventListener('resize', () => this._resizeCanvas());
+    window.addEventListener('orientationchange', () => setTimeout(() => this._resizeCanvas(), 120));
+
     this.resetMatch();
 
-    // Render idle attract arena frame behind start briefing
     this.lastTimestamp = performance.now();
     requestAnimationFrame((ts) => this._loop(ts));
   }
@@ -59,6 +65,12 @@ class HyperDropGame {
     this.canvas.height = Math.floor(this.viewportH * dpr);
     const ctx = this.canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Show subtle landscape helper toast on narrow mobile portrait viewports during active play
+    if (this.dom && this.dom.landscapeToast) {
+      const isPortraitMobile = this.viewportH > this.viewportW && this.viewportW < 640;
+      this.dom.landscapeToast.classList.toggle('hidden', !(isPortraitMobile && !this.paused));
+    }
   }
 
   _cacheHudElements() {
@@ -70,6 +82,8 @@ class HyperDropGame {
       fuelVal: document.getElementById('hud-fuel-val'),
       fuelBar: document.getElementById('hud-fuel-bar'),
       timer: document.getElementById('hud-timer'),
+      playerRank: document.getElementById('hud-player-rank'),
+      altitude: document.getElementById('hud-altitude'),
       fallBanner: document.getElementById('fall-alert-banner'),
       weaponRack: document.getElementById('weapon-rack'),
       touchWeaponLabel: document.getElementById('touch-weapon-label'),
@@ -82,25 +96,35 @@ class HyperDropGame {
       victorySub: document.getElementById('victory-sub'),
       finalStandings: document.getElementById('final-standings'),
       btnStart: document.getElementById('btn-start-match'),
+      btnStartFullscreen: document.getElementById('btn-start-fullscreen'),
       btnRestart: document.getElementById('btn-restart-match'),
       btnPlayAgain: document.getElementById('btn-play-again'),
+      btnVictoryFullscreen: document.getElementById('btn-victory-fullscreen'),
       btnMute: document.getElementById('btn-mute'),
       btnFullscreen: document.getElementById('btn-fullscreen'),
+      labelFullscreen: document.getElementById('label-fullscreen'),
+      iconFsEnter: document.getElementById('icon-fs-enter'),
+      iconFsExit: document.getElementById('icon-fs-exit'),
       btnHelp: document.getElementById('btn-help'),
+      landscapeToast: document.getElementById('landscape-toast'),
+      btnToastFullscreen: document.getElementById('btn-toast-fullscreen'),
     };
   }
 
   _buildWeaponRackUI() {
     this.dom.weaponRack.innerHTML = '';
-    this.weaponSlotEls = WEAPONS.map((w) => {
+    this.weaponSlotEls = WEAPONS.map((w, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'weapon-slot';
       btn.id = `weapon-slot-${w.id}`;
       btn.innerHTML = `
-        <span class="w-slot-key">[${w.key}]</span>
+        <div class="w-slot-top">
+          <span class="w-slot-key">${w.key}</span>
+          <span class="w-slot-ammo" id="w-ammo-${w.id}">${w.infinite ? 'INF' : '0'}</span>
+        </div>
+        <div class="w-slot-icon" style="color:${w.color}">${WEAPON_HUD_SVGS[idx] || ''}</div>
         <span class="w-slot-name">${w.code}</span>
-        <span class="w-slot-ammo" id="w-ammo-${w.id}">${w.infinite ? 'INF' : '0'}</span>
       `;
       btn.addEventListener('click', () => {
         this.audio.unlock();
@@ -111,22 +135,110 @@ class HyperDropGame {
     });
   }
 
-  _bindMenuButtons() {
+  // Dedicated Commercial Fullscreen Controller (Native Fullscreen + Webkit + Landscape Lock + Pseudo-Fullscreen Fallback)
+  isFullscreenActive() {
+    return Boolean(
+      document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        this.isPseudoFullscreen
+    );
+  }
+
+  async enterFullscreen() {
+    const target = this.appShell || document.documentElement;
+    try {
+      if (target.requestFullscreen) {
+        await target.requestFullscreen({ navigationUI: 'hide' });
+      } else if (target.webkitRequestFullscreen) {
+        target.webkitRequestFullscreen();
+      }
+    } catch {
+      // Fallback handled below
+    }
+
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      this.isPseudoFullscreen = true;
+      document.body.classList.add('pseudo-fullscreen');
+      window.scrollTo(0, 1);
+    }
+
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+
+    this._syncFullscreenUI();
+    this._resizeCanvas();
+  }
+
+  async exitFullscreen() {
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+      } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+    } catch {
+      // Ignore browser exit errors
+    }
+    this.isPseudoFullscreen = false;
+    document.body.classList.remove('pseudo-fullscreen');
+    this._syncFullscreenUI();
+    this._resizeCanvas();
+  }
+
+  toggleFullscreen() {
+    if (this.isFullscreenActive()) {
+      this.exitFullscreen();
+    } else {
+      this.enterFullscreen();
+    }
+  }
+
+  _syncFullscreenUI() {
+    const active = this.isFullscreenActive();
+    if (!this.dom.btnFullscreen) return;
+    this.dom.btnFullscreen.classList.toggle('is-active', active);
+    if (this.dom.labelFullscreen) {
+      this.dom.labelFullscreen.textContent = active ? '창모드 [F]' : '전체화면 [F]';
+    }
+    if (this.dom.iconFsEnter && this.dom.iconFsExit) {
+      this.dom.iconFsEnter.classList.toggle('hidden', active);
+      this.dom.iconFsExit.classList.toggle('hidden', !active);
+    }
+    if (this.dom.btnVictoryFullscreen) {
+      this.dom.btnVictoryFullscreen.textContent = active ? '창모드 전환 [F]' : '전체화면 전환 [F]';
+    }
+  }
+
+  _startOrResumeMatch() {
+    this.audio.unlock();
+    this.paused = false;
+    this.running = true;
+    this.dom.overlayScreen.classList.add('hidden');
+    this.dom.btnStart.textContent = '전투 복귀 (RESUME)';
+    this.dom.btnStartFullscreen.querySelector('span').textContent = '전체화면으로 복귀 (FULLSCREEN)';
+    this.dom.btnRestart.classList.remove('hidden');
+    this._resizeCanvas();
+    this._announce('HYPER DROP // ENGAGE!', '#ffd43b');
+  }
+
+  _bindMenuAndFullscreen() {
     this.dom.btnStart.addEventListener('click', () => {
-      this.audio.unlock();
-      this.paused = false;
-      this.running = true;
-      this.dom.overlayScreen.classList.add('hidden');
-      this.dom.btnStart.textContent = 'RESUME ARENA';
-      this.dom.btnRestart.classList.remove('hidden');
-      this._announce('PREPARE TO DROP // FIGHT!', '#ffd43b');
+      this._startOrResumeMatch();
+    });
+
+    this.dom.btnStartFullscreen.addEventListener('click', async () => {
+      await this.enterFullscreen();
+      this._startOrResumeMatch();
     });
 
     this.dom.btnRestart.addEventListener('click', () => {
       this.audio.unlock();
       this.resetMatch();
       this.paused = false;
+      this.running = true;
       this.dom.overlayScreen.classList.add('hidden');
+      this._resizeCanvas();
       this._announce('ARENA RESET // FIGHT!', '#00e5ff');
     });
 
@@ -138,30 +250,56 @@ class HyperDropGame {
       this._announce('NEW TOURNAMENT // FIGHT!', '#ffd43b');
     });
 
+    this.dom.btnFullscreen.addEventListener('click', () => {
+      this.audio.unlock();
+      this.toggleFullscreen();
+    });
+
+    if (this.dom.btnVictoryFullscreen) {
+      this.dom.btnVictoryFullscreen.addEventListener('click', () => this.toggleFullscreen());
+    }
+
+    if (this.dom.btnToastFullscreen) {
+      this.dom.btnToastFullscreen.addEventListener('click', () => this.enterFullscreen());
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      this._syncFullscreenUI();
+      this._resizeCanvas();
+    });
+    document.addEventListener('webkitfullscreenchange', () => {
+      this._syncFullscreenUI();
+      this._resizeCanvas();
+    });
+
     this.dom.btnMute.addEventListener('click', () => {
       const muted = this.audio.toggleMute();
       this.dom.btnMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
-    });
-
-    this.dom.btnFullscreen.addEventListener('click', () => {
-      const el = document.documentElement;
-      if (!document.fullscreenElement && el.requestFullscreen) {
-        el.requestFullscreen().catch(() => {});
-      } else if (document.exitFullscreen && document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {});
-      }
     });
 
     this.dom.btnHelp.addEventListener('click', () => {
       if (this.matchEnded) return;
       this.paused = !this.paused;
       this.dom.overlayScreen.classList.toggle('hidden', !this.paused);
+      this._resizeCanvas();
     });
 
     window.addEventListener('keydown', (e) => {
+      // 'F' or 'F11' toggles Fullscreen cleanly anytime!
+      if ((e.code === 'KeyF' || e.code === 'F11') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        this.toggleFullscreen();
+        return;
+      }
+      if (e.code === 'KeyM') {
+        const muted = this.audio.toggleMute();
+        this.dom.btnMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+        return;
+      }
       if (e.code === 'Escape' && this.running && !this.matchEnded) {
         this.paused = !this.paused;
         this.dom.overlayScreen.classList.toggle('hidden', !this.paused);
+        this._resizeCanvas();
       }
     });
   }
@@ -176,12 +314,12 @@ class HyperDropGame {
     this.matchEnded = false;
     this.dom.killfeed.innerHTML = '';
 
-    // Create Player
+    // Create Player Gladiator
     this.player = new Fighter({
       id: 0,
       name: 'PLAYER',
       isPlayer: true,
-      color: '#00e5ff',
+      color: '#00d2ff',
       visor: '#ffd43b',
     });
     this.fighters.push(this.player);
@@ -199,7 +337,6 @@ class HyperDropGame {
       this.fighters.push(bot);
     });
 
-    // Spawn everyone dispersed across vertical tiers
     this.fighters.forEach((f) => f.spawn(this.fighters));
     this.camera.snapTo(this.player.x, this.player.y);
     this._syncHUD();
@@ -220,7 +357,8 @@ class HyperDropGame {
 
   _handleKill(killer, victim, methodLabel) {
     const item = document.createElement('div');
-    const isFall = methodLabel.includes('FALL') || methodLabel.includes('RING') || methodLabel.includes('LANDING');
+    const isFall =
+      methodLabel.includes('FALL') || methodLabel.includes('RING') || methodLabel.includes('LANDING');
     item.className = `kill-item${isFall ? ' fall-death' : ''}`;
 
     if (killer) {
@@ -234,16 +372,15 @@ class HyperDropGame {
       this.dom.killfeed.removeChild(this.dom.killfeed.lastChild);
     }
 
-    // Quake 3 Style Announcer Callouts for Player
     if (killer && killer.isPlayer) {
       if (killer.streak === 2) this._announce('DOUBLE FRAG!', '#ffd43b');
       else if (killer.streak === 3) this._announce('MULTI FRAG!!', '#ff9d1c');
       else if (killer.streak === 5) this._announce('RAMPAGE!!', '#00e5ff');
       else if (killer.streak >= 7) this._announce('GODLIKE GLADIATOR!!!', '#ff2a54');
-      else if (isFall) this._announce(`RING-OUT! +1 FRAG`, '#1eff8e');
+      else if (isFall) this._announce('RING-OUT! +1 FRAG', '#16f48b');
     } else if (victim.isPlayer) {
       if (methodLabel === 'FALL CRATER') {
-        this._announce('CRATERED! USE RETRO-BOOSTER [SHIFT / BOOST]', '#ff2a54');
+        this._announce('CRATERED! ENGAGE RETRO-BOOSTER [SHIFT / BOOST]', '#ff2a54');
       } else if (methodLabel === 'RING OUT') {
         this._announce('RING OUT! WATCH THE LEDGE!', '#ff2a54');
       }
@@ -251,7 +388,6 @@ class HyperDropGame {
 
     this._syncScoreboard();
 
-    // Check FFA Tournament Frag Limit Victory
     const topFighter = [...this.fighters].sort((a, b) => b.frags - a.frags)[0];
     if (topFighter && topFighter.frags >= ARENA.FRAG_LIMIT && !this.matchEnded) {
       this._finishMatch(topFighter);
@@ -265,7 +401,7 @@ class HyperDropGame {
     const sorted = [...this.fighters].sort((a, b) => b.frags - a.frags || a.deaths - b.deaths);
     this.dom.victoryTitle.textContent = winner.isPlayer
       ? 'VICTORY // ARENA CHAMPION!'
-      : `${winner.name} WINS THE MATCH`;
+      : `${winner.name} CLAIMS THE CROWN`;
     this.dom.victorySub.textContent = `최종 스코어 — ${ARENA.FRAG_LIMIT} 프랙 토너먼트 종료 (${this._formatClock(
       this.matchTime
     )})`;
@@ -274,7 +410,7 @@ class HyperDropGame {
       .map(
         (f, idx) => `
         <div class="standing-row ${idx === 0 ? 'winner' : ''}">
-          <span>#${idx + 1} ${f.isPlayer ? 'YOU (PLAYER)' : f.name}</span>
+          <span>#${idx + 1} ${f.isPlayer ? '★ YOU (PLAYER)' : f.name}</span>
           <span>${f.frags} FRAGS // ${f.deaths} DEATHS</span>
         </div>
       `
@@ -290,13 +426,26 @@ class HyperDropGame {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
+  _computeTierLabel(y) {
+    if (y < 820) return '5F';
+    if (y < 1280) return '4F';
+    if (y < 1760) return '3F';
+    if (y < 2200) return '2F';
+    return '1F';
+  }
+
   _syncScoreboard() {
     const sorted = [...this.fighters].sort((a, b) => b.frags - a.frags);
+    const playerIdx = sorted.findIndex((f) => f.isPlayer);
+    if (this.dom.playerRank && playerIdx >= 0) {
+      this.dom.playerRank.textContent = `#${playerIdx + 1}`;
+    }
+
     this.dom.scoreboardMini.innerHTML = sorted
       .map(
-        (f) => `
+        (f, idx) => `
         <div class="score-row ${f.isPlayer ? 'is-player' : ''}">
-          <span>${f.isPlayer ? 'YOU' : f.name}</span>
+          <span>#${idx + 1} ${f.isPlayer ? 'YOU' : f.name}</span>
           <span>${f.frags}</span>
         </div>
       `
@@ -318,6 +467,9 @@ class HyperDropGame {
     this.dom.fuelBar.style.width = `${Math.max(0, p.fuel)}%`;
 
     this.dom.timer.textContent = this._formatClock(this.matchTime);
+    if (this.dom.altitude) {
+      this.dom.altitude.textContent = this._computeTierLabel(p.y);
+    }
     this.dom.fallBanner.classList.toggle('hidden', !(p.alive && p.fallWarningActive));
 
     const currentWeapon = WEAPONS[p.weaponId];
@@ -336,14 +488,14 @@ class HyperDropGame {
 
     if (this.announcerTimer <= 0 && this.dom.announcer.textContent !== '') {
       if (!p.alive) {
-        this.dom.announcer.style.color = '#98a9c4';
-        this.dom.announcer.textContent = `RESPAWNING IN ${p.respawnTimer.toFixed(1)}s...`;
+        this.dom.announcer.style.color = '#90a4c2';
+        this.dom.announcer.textContent = `DEPLOYING IN ${p.respawnTimer.toFixed(1)}s...`;
       } else {
         this.dom.announcer.textContent = '';
       }
     } else if (!p.alive && this.announcerTimer <= 0) {
-      this.dom.announcer.style.color = '#98a9c4';
-      this.dom.announcer.textContent = `RESPAWNING IN ${p.respawnTimer.toFixed(1)}s...`;
+      this.dom.announcer.style.color = '#90a4c2';
+      this.dom.announcer.textContent = `DEPLOYING IN ${p.respawnTimer.toFixed(1)}s...`;
     }
   }
 
@@ -352,7 +504,6 @@ class HyperDropGame {
       this.announcerTimer -= dt;
     }
 
-    // Mandatory Hit-Stop (0.03~0.05s freeze frame on heavy Shotgun/Rocket/Nova/Crater impact!)
     if (this.hitStopTimer > 0) {
       this.hitStopTimer -= dt;
       this.camera.update(dt * 0.25, this.player, this.viewportW, this.viewportH);
@@ -373,7 +524,6 @@ class HyperDropGame {
       onKill: (killer, victim, method) => this._handleKill(killer, victim, method),
     };
 
-    // Update Player + Bots
     for (let i = 0; i < this.fighters.length; i++) {
       const f = this.fighters[i];
       const ctrl = f.isPlayer
@@ -382,7 +532,6 @@ class HyperDropGame {
       updateFighterPhysics(f, ctrl, dt, world);
     }
 
-    // Update Projectiles & Pickups & VFX
     updateProjectiles(this.projectiles, this.fighters, dt, world);
     updatePickups(this.pickups, this.fighters, dt, this.vfx, this.audio, this.player);
     this.vfx.update(dt);

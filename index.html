@@ -3,71 +3,106 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="description" content="HYPER DROP: VR GLADIATOR — 메탈슬러그식 타격감과 퀘이크 3 수직 아레나 슈터의 역분사 착지 액션 프로토타입" />
-  <meta name="theme-color" content="#0a0e17" />
+  <meta name="description" content="HYPER DROP: VR GLADIATOR — 상용 아케이드 에디션 2D 수직 아레나 슈터" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>HYPER DROP // VR GLADIATOR 2D ARENA</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23090d16'/%3E%3Cpath d='M16 4l10 12h-6v12h-8V16H6z' fill='%23ff9d1c'/%3E%3C/svg%3E" />
+  <title>HYPER DROP // VR GLADIATOR — ARENA EDITION</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070b14'/%3E%3Cpath d='M16 4l11 11h-6v13h-10V15H5z' fill='%23ff9d1c'/%3E%3Ccircle cx='16' cy='15' r='3.2' fill='%2300e5ff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Noto+Sans+KR:wght@500;700;900&family=Russo+One&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
   <main id="app-shell">
     <canvas id="game-canvas" aria-label="Hyper Drop VR Gladiator 2D Arena Canvas"></canvas>
 
-    <!-- HUD Layer -->
+    <!-- Top Commercial Esports Broadcast & Combat HUD -->
     <header id="hud-top" class="hud-panel" aria-live="polite">
-      <div class="hud-vitals">
-        <div class="stat-group">
-          <div class="stat-header">
-            <span class="stat-label">HP // VITAL</span>
-            <span id="hud-hp-val" class="stat-num">200</span>
-          </div>
-          <div class="bar-track hp-track">
-            <div id="hud-hp-bar" class="bar-fill hp-fill" style="width: 100%"></div>
-          </div>
+      <!-- Left: Gladiator Tactical Vitals Rig -->
+      <div class="hud-vitals-rig">
+        <div class="pilot-emblem" aria-hidden="true">
+          <svg viewBox="0 0 44 44" width="38" height="38">
+            <polygon points="22,2 40,12 40,32 22,42 4,32 4,12" fill="#0d1829" stroke="#00e5ff" stroke-width="2" />
+            <path d="M12 18h20l-3 9H15z" fill="#ffd43b" />
+            <path d="M15 29h14l-2 5H17z" fill="#00e5ff" opacity="0.7" />
+          </svg>
         </div>
-        <div class="stat-group">
-          <div class="stat-header">
-            <span class="stat-label">ARMOR // SHIELD</span>
-            <span id="hud-armor-val" class="stat-num">100</span>
+        <div class="vitals-bars">
+          <div class="vital-row">
+            <div class="vital-meta">
+              <span class="vital-tag hp-tag">VITALITY</span>
+              <span id="hud-hp-val" class="vital-val">200</span>
+            </div>
+            <div class="segmented-track hp-track">
+              <div id="hud-hp-bar" class="segmented-fill hp-fill" style="width: 100%"></div>
+            </div>
           </div>
-          <div class="bar-track armor-track">
-            <div id="hud-armor-bar" class="bar-fill armor-fill" style="width: 100%"></div>
+
+          <div class="vital-row">
+            <div class="vital-meta">
+              <span class="vital-tag armor-tag">AEGIS SHIELD</span>
+              <span id="hud-armor-val" class="vital-val">100</span>
+            </div>
+            <div class="segmented-track armor-track">
+              <div id="hud-armor-bar" class="segmented-fill armor-fill" style="width: 100%"></div>
+            </div>
           </div>
-        </div>
-        <div class="stat-group">
-          <div class="stat-header">
-            <span class="stat-label">RETRO-THRUST // FUEL</span>
-            <span id="hud-fuel-val" class="stat-num">100%</span>
-          </div>
-          <div class="bar-track fuel-track">
-            <div id="hud-fuel-bar" class="bar-fill fuel-fill" style="width: 100%"></div>
+
+          <div class="vital-row">
+            <div class="vital-meta">
+              <span class="vital-tag fuel-tag">RETRO-THRUST</span>
+              <span id="hud-fuel-val" class="vital-val">100%</span>
+            </div>
+            <div class="segmented-track fuel-track">
+              <div id="hud-fuel-bar" class="segmented-fill fuel-fill" style="width: 100%"></div>
+            </div>
           </div>
         </div>
       </div>
 
+      <!-- Center: Tournament Scoreboard Crown & Critical Descent Alert -->
       <div class="hud-center-status">
-        <div class="arena-badge">
-          <span class="arena-mode">FFA // 15 FRAGS</span>
-          <span id="hud-timer" class="arena-clock">00:00</span>
+        <div class="tournament-crown">
+          <div class="crown-side">
+            <span class="crown-sub">RANKING</span>
+            <span id="hud-player-rank" class="crown-stat">#1</span>
+          </div>
+          <div class="crown-core">
+            <span class="arena-mode">VR ARENA // 15 FRAGS</span>
+            <span id="hud-timer" class="arena-clock">00:00</span>
+          </div>
+          <div class="crown-side">
+            <span class="crown-sub">ALTITUDE</span>
+            <span id="hud-altitude" class="crown-stat">1F</span>
+          </div>
         </div>
+
         <div id="fall-alert-banner" class="fall-alert hidden">
-          CRITICAL DESCENT! ENGAGE RETRO-BOOSTER [SHIFT / BOOST]
+          <span class="alert-icon">&#9888;</span>
+          <span>TERMINAL VELOCITY! ENGAGE RETRO-BOOSTER [SHIFT / BOOST]</span>
         </div>
       </div>
 
+      <!-- Right: Custom SVG Weapon Loadout & Fullscreen / Utility Controls -->
       <div class="hud-right-panel">
         <div id="weapon-rack" class="weapon-rack" role="toolbar" aria-label="Weapon Slots">
-          <!-- Populated dynamically -->
+          <!-- Populated dynamically with custom SVG weapon silhouettes -->
         </div>
         <div class="hud-actions">
+          <button id="btn-fullscreen" class="sys-btn fullscreen-btn" type="button" title="Toggle Fullscreen (F)">
+            <svg id="icon-fs-enter" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+              <path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <svg id="icon-fs-exit" class="hidden" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+              <path d="M8 3v5H3M12 3v5h5M8 17v-5H3M12 17v-5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span id="label-fullscreen">전체화면 [F]</span>
+          </button>
           <button id="btn-mute" class="sys-btn" type="button" title="Toggle Audio">SFX: ON</button>
-          <button id="btn-fullscreen" class="sys-btn" type="button" title="Fullscreen">FULL</button>
-          <button id="btn-help" class="sys-btn" type="button" title="Pause & Guide">GUIDE</button>
+          <button id="btn-help" class="sys-btn" type="button" title="Pause & Guide (ESC)">MENU</button>
         </div>
       </div>
     </header>
@@ -76,98 +111,141 @@
     <aside id="killfeed" class="killfeed" aria-label="Kill Feed"></aside>
     <aside id="scoreboard-mini" class="scoreboard-mini" aria-label="Leaderboard"></aside>
 
-    <!-- Center Announcer (Double Kill / Godlike / Respawn) -->
+    <!-- Center Esports Announcer Banner -->
     <div id="announcer-box" class="announcer-box" aria-live="assertive"></div>
 
-    <!-- Mobile Touch Controls Overlay -->
+    <!-- Mobile Portrait Orientation Prompt (subtle floating toast when portrait on small screen) -->
+    <div id="landscape-toast" class="landscape-toast hidden">
+      <span>가로 모드 &amp; 전체화면에서 최고의 조작감을 제공합니다</span>
+      <button id="btn-toast-fullscreen" type="button">전체화면 전환</button>
+    </div>
+
+    <!-- Mobile Touch Controls Overlay (Ergonomic Commercial Twin-Stick + Tactile Triggers) -->
     <section id="touch-controls" class="touch-layer" aria-label="Touch Controls">
-      <!-- Left Virtual Joystick (Move + Up Jump) -->
+      <!-- Left Virtual Analog Stick -->
       <div id="stick-move-zone" class="stick-zone left-zone">
         <div id="stick-move-base" class="stick-base">
+          <div class="stick-ring-ticks"></div>
           <span class="stick-hint">MOVE / JUMP</span>
-          <div id="stick-move-knob" class="stick-knob"></div>
+          <div id="stick-move-knob" class="stick-knob">
+            <div class="knob-core"></div>
+          </div>
         </div>
       </div>
 
-      <!-- Right Virtual Aim & Auto-Fire Joystick + Action Cluster -->
+      <!-- Right Virtual 360 Aim & Auto-Fire Stick + Tactile Action Buttons -->
       <div id="right-touch-cluster" class="right-cluster">
         <div id="stick-aim-zone" class="stick-zone right-zone">
           <div id="stick-aim-base" class="stick-base aim-base">
-            <span class="stick-hint">AIM &amp; FIRE</span>
-            <div id="stick-aim-knob" class="stick-knob aim-knob"></div>
+            <div class="stick-ring-ticks aim-ticks"></div>
+            <span class="stick-hint">360&deg; AIM &amp; FIRE</span>
+            <div id="stick-aim-knob" class="stick-knob aim-knob">
+              <div class="knob-core aim-core"></div>
+            </div>
           </div>
         </div>
 
-        <button id="btn-touch-boost" class="action-btn boost-btn" type="button">
+        <button id="btn-touch-boost" class="action-btn boost-btn" type="button" aria-label="Retro Booster">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M12 3l6 9h-4v9h-4v-9H6z" fill="currentColor" />
+          </svg>
           <span class="btn-main">BOOST</span>
           <span class="btn-sub">역분사</span>
         </button>
-        <button id="btn-touch-highjump" class="action-btn highjump-btn" type="button">
+
+        <button id="btn-touch-highjump" class="action-btn highjump-btn" type="button" aria-label="High Jump">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M12 2l7 7-2.1 2.1L13.5 7.7V16h-3V7.7L7.1 11.1 5 9zm-5 17h10v3H7z" fill="currentColor" />
+          </svg>
           <span class="btn-main">HI-JUMP</span>
           <span class="btn-sub">고공도약</span>
         </button>
-        <button id="btn-touch-weapon" class="action-btn weapon-btn" type="button">
-          <span class="btn-main">SWAP</span>
+
+        <button id="btn-touch-weapon" class="action-btn weapon-btn" type="button" aria-label="Swap Weapon">
+          <span class="btn-main">WEAPON</span>
           <span class="btn-sub" id="touch-weapon-label">PULSE</span>
         </button>
       </div>
     </section>
 
-    <!-- Start / Briefing / Pause Modal -->
+    <!-- Commercial Title / Briefing / Pause Overlay -->
     <section id="overlay-screen" class="overlay-screen">
       <div class="briefing-frame">
-        <div class="briefing-top">
-          <span class="vr-tag">VR TOURNAMENT BUILD // VERTICAL ARENA v1.0</span>
-          <h1>HYPER DROP: GLADIATOR</h1>
-          <p class="subtitle">메탈슬러그식 하드코어 타격감 &times; 퀘이크 3 5층 수직 난전 슈터</p>
+        <div class="briefing-hero">
+          <div class="hero-copy">
+            <div class="edition-line">HYPER-VERTICAL ARENA TOURNAMENT // EDITION 2.0</div>
+            <h1>HYPER DROP<span>GLADIATOR</span></h1>
+            <p class="subtitle">메탈슬러그식 헤비 메카닉 타격감 &times; 퀘이크 3 5층 수직 아레나 난전 슈터</p>
+          </div>
+          <div class="hero-badge-card">
+            <div class="badge-metric">
+              <span class="m-num">5F</span>
+              <span class="m-lbl">VERTICAL TIERS</span>
+            </div>
+            <div class="badge-metric">
+              <span class="m-num">300</span>
+              <span class="m-lbl">HP + SHIELD</span>
+            </div>
+            <div class="badge-metric">
+              <span class="m-num">FFA</span>
+              <span class="m-lbl">5 GLADIATORS</span>
+            </div>
+          </div>
         </div>
 
         <div class="briefing-columns">
           <div class="info-block danger-highlight">
-            <h2>01. 핵심 규칙: 역분사 착지 &amp; 추락사</h2>
+            <h2>CORE MECHANIC // 역분사 착지 &amp; 추락사</h2>
             <ul>
-              <li><strong>5층 수직 아레나:</strong> 고공 점프(High Jump)나 로켓 점프로 단숨에 3~5층 고지대로 도약할 수 있습니다.</li>
-              <li><strong>추락사 주의:</strong> 임계 낙하 속도를 넘기면 캐릭터 주변에 <strong>스피드 라인</strong>과 바닥 <strong>빨간 착지 경고 마커</strong>가 켜지며, 그대로 충돌 시 <strong>치명적 추락사(CRATERED!)</strong>합니다.</li>
-              <li><strong>역분사 생존:</strong> 착지 직전 <strong>부스터(Shift / 우클릭 / BOOST 버튼)</strong>를 분사해 낙하 속도를 상쇄하세요!</li>
+              <li><strong>5층 고도전:</strong> <code>HI-JUMP(E/Q)</code> 또는 로켓 점프로 단숨에 3~5층 스카이 데크로 기습 도약합니다.</li>
+              <li><strong>종단 속도 추락사:</strong> 한계 낙하 속도 돌파 시 <strong>에어로 스피드 라인</strong>과 바닥 <strong>홀로그램 위험 타겟</strong>이 점등되며 그대로 충돌 시 <strong>즉사(CRATERED!)</strong>합니다.</li>
+              <li><strong>역분사 세이브:</strong> 착지 직전 <strong>부스터(Shift / 우클릭 / BOOST 홀드)</strong>를 분사해 하강 에너지를 상쇄하세요!</li>
             </ul>
           </div>
 
           <div class="info-block">
-            <h2>02. 아레나 무기 5종 &amp; 조작 체계</h2>
+            <h2>ARSENAL // 아레나 5종 웨폰 &amp; 조작</h2>
             <ul class="weapon-list-brief">
-              <li><span class="w-tag w1">1. PULSE MG</span> 기본 연사 기관총 (탄피 배출)</li>
-              <li><span class="w-tag w2">2. SCATTER</span> 근접 폭딜 샷건 + 강력 넉백/링아웃</li>
-              <li><span class="w-tag w3">3. MULTI-ROCKET</span> 3연발 스플래시 바주카 + 로켓 점프</li>
-              <li><span class="w-tag w4">4. ARC LIGHTNING</span> 중근거리 체인 전격 지속 딜링</li>
-              <li><span class="w-tag w5">5. HOMING NOVA</span> 적 자동 추적 광역 폭발 최종 병기</li>
+              <li><span class="w-tag w1">01 PULSE RIFLE</span> 고속 연사 중기관총 + 황동 탄피 배출</li>
+              <li><span class="w-tag w2">02 SCATTER</span> 근접 8발 폭딜 샷건 + 링아웃 강넉백</li>
+              <li><span class="w-tag w3">03 TRI-ROCKET</span> 3연발 마이크로 미사일 + 로켓 점프</li>
+              <li><span class="w-tag w4">04 ARC CANNON</span> 중근거리 고압 플라즈마 체인 전격</li>
+              <li><span class="w-tag w5">05 NOVA CORE</span> 최상층 스폰 적 자동 추적 초광역 폭발탄</li>
             </ul>
             <div class="controls-summary">
-              <div><strong>PC:</strong> <code>A/D</code> 이동 · <code>W/Space</code> 점프 · <code>E/Q(길게 Space)</code> 고공점프 · <code>Shift/우클릭</code> 역분사 부스터 · <code>1~5/휠</code> 무기</div>
-              <div><strong>MOBILE:</strong> 좌측 이동/점프 스틱 · 우측 조준/자동사격 스틱 + 고공점프 / 부스터(역분사) / 무기교체 버튼</div>
+              <div><strong>PC:</strong> <code>A/D</code> 이동 · <code>W/Space</code> 점프 · <code>E/Q</code> 고공도약 · <code>Shift/우클릭</code> 역분사 부스터 · <code>1~5/휠</code> 무기 · <code>F</code> 전체화면</div>
+              <div><strong>MOBILE:</strong> 좌측 아날로그 이동/점프 · 우측 360&deg; 조준/자동사격 + 역분사 / 고공도약 / 무기교체 트리거</div>
             </div>
           </div>
         </div>
 
         <div class="briefing-footer">
-          <button id="btn-start-match" class="cta-launch" type="button">
-            ENTER VR ARENA (START FFA MATCH)
-          </button>
           <button id="btn-restart-match" class="cta-secondary hidden" type="button">
-            NEW MATCH RESET
+            매치 초기화 (RESET)
+          </button>
+          <button id="btn-start-fullscreen" class="cta-fullscreen" type="button">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>전체화면으로 출격 (FULLSCREEN)</span>
+          </button>
+          <button id="btn-start-match" class="cta-launch" type="button">
+            일반 출격 (START MATCH)
           </button>
         </div>
       </div>
     </section>
 
-    <!-- Match End Result Modal -->
+    <!-- Match End Championship Podium Modal -->
     <section id="victory-screen" class="overlay-screen hidden">
       <div class="briefing-frame result-frame">
-        <span class="vr-tag">TOURNAMENT COMPLETE</span>
-        <h2 id="victory-title" class="victory-headline">CHAMPION!</h2>
+        <div class="edition-line">TOURNAMENT FINAL STANDINGS</div>
+        <h2 id="victory-title" class="victory-headline">ARENA CHAMPION!</h2>
         <p id="victory-sub" class="subtitle"></p>
         <div id="final-standings" class="final-standings"></div>
         <div class="briefing-footer">
-          <button id="btn-play-again" class="cta-launch" type="button">PLAY ANOTHER ROUND</button>
+          <button id="btn-victory-fullscreen" class="cta-secondary" type="button">전체화면 전환 [F]</button>
+          <button id="btn-play-again" class="cta-launch" type="button">다음 라운드 출격 (REMATCH)</button>
         </div>
       </div>
     </section>
