@@ -439,18 +439,28 @@ class HyperDropGame {
     const item = document.createElement('div');
     const isFall =
       methodLabel.includes('FALL') || methodLabel.includes('RING') || methodLabel.includes('LANDING');
-    item.className = `kill-item${isFall ? ' fall-death' : ''}`;
+    const involvesPlayer = (killer && killer.isPlayer) || (victim && victim.isPlayer);
+    item.className = `kill-item${isFall ? ' fall-death' : ''}${involvesPlayer ? ' player-involved' : ''}`;
 
-    if (killer) {
-      item.textContent = `${killer.name} [${methodLabel}] ${victim.name}`;
+    const killerTag = killer ? (killer.isPlayer ? 'YOU' : killer.name) : null;
+    const victimTag = victim.isPlayer ? 'YOU' : victim.name;
+
+    if (killerTag) {
+      item.innerHTML = `<span class="kf-killer">${killerTag}</span> <span class="kf-method">[${methodLabel}]</span> <span class="kf-victim">${victimTag}</span>`;
     } else {
-      item.textContent = `${victim.name} [${methodLabel}]`;
+      item.innerHTML = `<span class="kf-victim">${victimTag}</span> <span class="kf-method">[${methodLabel}]</span>`;
     }
 
     this.dom.killfeed.prepend(item);
-    while (this.dom.killfeed.children.length > 5) {
+    // Keep at most 3 compact lines under center timer so combat view stays completely clear!
+    while (this.dom.killfeed.children.length > 3) {
       this.dom.killfeed.removeChild(this.dom.killfeed.lastChild);
     }
+    setTimeout(() => {
+      if (item.parentNode === this.dom.killfeed) {
+        item.remove();
+      }
+    }, 4500);
 
     if (killer && killer.isPlayer) {
       if (killer.streak === 2) this._announce('DOUBLE FRAG!', '#ffd43b');
@@ -459,16 +469,14 @@ class HyperDropGame {
       else if (killer.streak >= 7) this._announce('GODLIKE GLADIATOR!!!', '#ff2a54');
       else if (isFall) this._announce('RING-OUT! +1 FRAG', '#16f48b');
     } else if (victim.isPlayer) {
-      if (methodLabel === 'FALL CRATER') {
-        this._announce('CRATERED! ENGAGE RETRO-BOOSTER [SHIFT / BOOST]', '#ff2a54');
-      } else if (methodLabel === 'RING OUT') {
+      if (methodLabel === 'RING OUT') {
         this._announce('RING OUT! WATCH THE LEDGE!', '#ff2a54');
       }
     }
 
     this._syncScoreboard();
 
-    const topFighter = [...this.fighters].sort((a, b) => b.frags - a.frags)[0];
+    const topFighter = [...this.fighters].sort((a, b) => b.frags - a.frags || a.deaths - b.deaths)[0];
     if (topFighter && topFighter.frags >= ARENA.FRAG_LIMIT && !this.matchEnded) {
       this._finishMatch(topFighter);
     }
@@ -486,16 +494,40 @@ class HyperDropGame {
       this.matchTime
     )})`;
 
-    this.dom.finalStandings.innerHTML = sorted
-      .map(
-        (f, idx) => `
-        <div class="standing-row ${idx === 0 ? 'winner' : ''}">
-          <span>#${idx + 1} ${f.isPlayer ? '★ YOU (PLAYER)' : f.name}</span>
-          <span>${f.frags} FRAGS // ${f.deaths} DEATHS</span>
-        </div>
-      `
-      )
+    const rowsHtml = sorted
+      .map((f, idx) => {
+        const kdRatio = f.deaths === 0 ? f.frags.toFixed(1) : (f.frags / f.deaths).toFixed(2);
+        const rowClass = `${idx === 0 ? 'winner ' : ''}${f.isPlayer ? 'is-player-row' : ''}`.trim();
+        return `
+          <tr class="${rowClass}">
+            <td class="col-rank">#${idx + 1}</td>
+            <td class="col-name">${f.isPlayer ? '★ YOU (PLAYER)' : f.name}</td>
+            <td class="col-k">${f.frags}K</td>
+            <td class="col-d">${f.deaths}D</td>
+            <td class="col-kd">${kdRatio}</td>
+            <td class="col-ring">${f.ringOutKills || 0}</td>
+          </tr>
+        `;
+      })
       .join('');
+
+    this.dom.finalStandings.innerHTML = `
+      <table class="standings-table" aria-label="Match Final Statistics">
+        <thead>
+          <tr>
+            <th>RANK</th>
+            <th>GLADIATOR</th>
+            <th>KILLS</th>
+            <th>DEATHS</th>
+            <th>K/D</th>
+            <th>RING-OUT</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+    `;
 
     this.dom.victoryScreen.classList.remove('hidden');
   }
@@ -515,22 +547,31 @@ class HyperDropGame {
   }
 
   _syncScoreboard() {
-    const sorted = [...this.fighters].sort((a, b) => b.frags - a.frags);
+    const sorted = [...this.fighters].sort((a, b) => b.frags - a.frags || a.deaths - b.deaths);
     const playerIdx = sorted.findIndex((f) => f.isPlayer);
     if (this.dom.playerRank && playerIdx >= 0) {
       this.dom.playerRank.textContent = `#${playerIdx + 1}`;
     }
 
-    this.dom.scoreboardMini.innerHTML = sorted
+    const headerHtml = `
+      <div class="score-header">
+        <span>RANK // GLADIATOR</span>
+        <span>K / D</span>
+      </div>
+    `;
+
+    const rowsHtml = sorted
       .map(
         (f, idx) => `
         <div class="score-row ${f.isPlayer ? 'is-player' : ''}">
-          <span>#${idx + 1} ${f.isPlayer ? 'YOU' : f.name}</span>
-          <span>${f.frags}</span>
+          <span class="s-name"><em class="s-rank">#${idx + 1}</em> ${f.isPlayer ? '★ YOU' : f.name}</span>
+          <span class="s-kd"><b>${f.frags}K</b> <i class="s-sep">/</i> <span class="s-d">${f.deaths}D</span></span>
         </div>
       `
       )
       .join('');
+
+    this.dom.scoreboardMini.innerHTML = headerHtml + rowsHtml;
   }
 
   _syncHUD() {

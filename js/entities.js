@@ -68,6 +68,7 @@ export class Fighter {
     // Match Stats
     this.frags = 0;
     this.deaths = 0;
+    this.ringOutKills = 0;
     this.streak = 0;
 
     // Bot AI Memory
@@ -981,6 +982,12 @@ export function killFighter(victim, killerId, methodLabel, world) {
   victim.deaths++;
   victim.streak = 0;
 
+  // Shatter gladiator exo-suit armor fragments in all directions!
+  if (world.vfx && world.vfx.spawnArmorShatter) {
+    const shatterY = Math.min(victim.y, ARENA.VOID_LIMIT_Y - 50);
+    world.vfx.spawnArmorShatter(victim.x, shatterY, victim.color, victim.visor);
+  }
+
   let killer = null;
   if (killerId !== null && killerId !== undefined && killerId !== victim.id) {
     killer = world.fighters.find((f) => f.id === killerId) || null;
@@ -989,8 +996,11 @@ export function killFighter(victim, killerId, methodLabel, world) {
   if (killer) {
     killer.frags++;
     killer.streak++;
+    if (methodLabel && methodLabel.includes('RING')) {
+      killer.ringOutKills++;
+    }
   } else {
-    // Self-crater / suicide costs 1 frag (min 0) like classic arena tournament
+    // Self-ring-out / suicide costs 1 frag (min 0) like classic arena tournament
     victim.frags = Math.max(0, victim.frags - 1);
   }
 

@@ -1,51 +1,244 @@
-// Commercial 2D Vertical VR Coliseum Renderer
-// Features multi-layer parallax megastructure skyline, riveted steel truss platforms with thruster engines,
-// holographic 3D weapon pedestals, articulated armored gladiators, bespoke projectiles, and holographic HUD reticles.
+// Commercial 2D Indie Sci-Fi / Cyberpunk Vertical Arena Renderer (Locked 60fps Pure Canvas 2D)
+// 1. 4-Layer Deep Parallax Background:
+//    - Layer 0 (Far): Deep navy/slate gradient + giant VR Coliseum Geodesic Dome ribs + Atmospheric Haze
+//    - Layer 1 (Mid-Far): Megastructure steel silhouettes & diagonal girders
+//    - Layer 2 (Mid-Near): Glowing Cyberpunk Hologram Billboards, vertical columns & floating energy motes
+//    - Layer 3 (Foreground Atmosphere): Angled Volumetric Spotlights sweeping across the arena
+// 2. Pre-Baked Procedural Platform Textures (zero per-frame geometry overhead!):
+//    - Metal panel seams, bolts/rivets, yellow/black & cyan/dark hazard stripes, lower open steel truss framework,
+//      and razor-sharp Neon Cyan / White Edge Rim-Light on top walkable surfaces!
+// 3. Optimized Fake-Glow ('lighter' radial gradients) for projectiles, visor, nova, and item spawn pads + subtle edge vignette.
 
 import { ARENA, PHYSICS, COMBAT, WEAPONS, PLATFORMS } from './config.js';
-import { drawGladiatorCharacter, drawDetailedWeapon } from './sprites.js';
+import { drawGladiatorCharacter, drawDetailedWeapon, drawFakeGlow, hexToRgba } from './sprites.js';
 
 export class ArenaRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.skyStars = this._generateSkyProps();
+    this.energyMotes = this._generateEnergyMotes();
+    this.holoBillboards = this._defineHoloBillboards();
+    this.platformSprites = this._bakeAllPlatforms();
   }
 
-  _generateSkyProps() {
-    const props = [];
-    for (let i = 0; i < 65; i++) {
-      props.push({
+  _generateEnergyMotes() {
+    const motes = [];
+    for (let i = 0; i < 80; i++) {
+      motes.push({
         x: Math.random() * 3200,
-        y: Math.random() * 2200,
-        r: 0.8 + Math.random() * 1.9,
-        alpha: 0.25 + Math.random() * 0.6,
-        speed: 0.5 + Math.random() * 1.5,
+        y: Math.random() * 2400,
+        r: 1.0 + Math.random() * 2.4,
+        alpha: 0.22 + Math.random() * 0.58,
+        speedY: 10 + Math.random() * 26,
+        driftPhase: Math.random() * Math.PI * 2,
+        isCyan: i % 3 !== 0,
       });
     }
-    return props;
+    return motes;
+  }
+
+  _defineHoloBillboards() {
+    return [
+      { x: 520, y: 1840, w: 230, h: 92, color: '#00e5ff', title: 'HYPER//DROP', sub: 'VR LEAGUE S-09' },
+      { x: 2120, y: 1820, w: 240, h: 94, color: '#ff9d1c', title: 'AEGIS CORP', sub: 'COMBAT EXO-RIGS' },
+      { x: 1360, y: 1220, w: 280, h: 104, color: '#ff2a54', title: 'NOVA CROWN', sub: 'LIVE BROADCAST // FFA' },
+      { x: 640, y: 840, w: 210, h: 84, color: '#00e5ff', title: 'PULSE ARMS', sub: 'ZERO FALL PROTOCOL' },
+      { x: 2040, y: 860, w: 220, h: 86, color: '#ffd43b', title: 'APEX TIER 05', sub: 'CHAMPIONSHIP SECTOR' },
+    ];
+  }
+
+  // Pre-bake every platform's metallic seams, rivets, hazard stripes, lower steel trusses, and neon top rim-light
+  // onto an offscreen canvas once at startup -> commercial pixel/vector detail at 0ms runtime cost!
+  _bakeAllPlatforms() {
+    const tierColors = ['#38bdf8', '#00e5ff', '#00e5ff', '#ff9d1c', '#ffd43b', '#ff2a54'];
+    const sprites = new Map();
+
+    for (let i = 0; i < PLATFORMS.length; i++) {
+      const pl = PLATFORMS[i];
+      const accent = tierColors[pl.tier] || '#00e5ff';
+      const trussH = pl.solid ? 20 : 24; // Exposed steel under-truss framework depth
+      const padGlow = 10;
+      const totalW = pl.w + padGlow * 2;
+      const totalH = pl.h + trussH + padGlow * 2;
+
+      const off = document.createElement('canvas');
+      off.width = Math.ceil(totalW);
+      off.height = Math.ceil(totalH);
+      const c = off.getContext('2d');
+
+      const ox = padGlow;
+      const oy = padGlow;
+
+      // 1. Open Lower Structural Steel Truss Girder Framework underneath the main deck!
+      const trussTop = oy + pl.h - 2;
+      const trussBot = oy + pl.h + trussH - 4;
+      c.strokeStyle = '#182438';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(ox + 14, trussTop);
+      c.lineTo(ox + 24, trussBot);
+      c.lineTo(ox + pl.w - 24, trussBot);
+      c.lineTo(ox + pl.w - 14, trussTop);
+      c.stroke();
+
+      // Zig-zag Warren Truss diagonal steel struts
+      c.strokeStyle = '#253652';
+      c.lineWidth = 2.2;
+      c.beginPath();
+      const step = 32;
+      for (let tx = ox + 24; tx < ox + pl.w - 36; tx += step) {
+        c.moveTo(tx, trussTop);
+        c.lineTo(tx + step * 0.5, trussBot);
+        c.lineTo(tx + step, trussTop);
+      }
+      c.stroke();
+
+      // Subtle cyan LED conduit running inside the truss belly
+      c.strokeStyle = hexToRgba(accent, 0.25);
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(ox + 28, trussBot - 3);
+      c.lineTo(ox + pl.w - 28, trussBot - 3);
+      c.stroke();
+
+      // 2. Beveled Heavy Armored Steel Deck Chassis
+      const bevel = pl.solid ? 12 : 8;
+      const bodyGrad = c.createLinearGradient(ox, oy, ox, oy + pl.h);
+      bodyGrad.addColorStop(0, '#30435f');
+      bodyGrad.addColorStop(0.28, '#1e2c44');
+      bodyGrad.addColorStop(0.78, '#111a2b');
+      bodyGrad.addColorStop(1, '#090e19');
+
+      c.save();
+      c.beginPath();
+      c.moveTo(ox, oy);
+      c.lineTo(ox + pl.w, oy);
+      c.lineTo(ox + pl.w, oy + pl.h - bevel);
+      c.lineTo(ox + pl.w - bevel, oy + pl.h);
+      c.lineTo(ox + bevel, oy + pl.h);
+      c.lineTo(ox, oy + pl.h - bevel);
+      c.closePath();
+      c.fillStyle = bodyGrad;
+      c.fill();
+      c.clip();
+
+      // 3. Diagonal Hazard Stripes Band (Yellow/Black on solid & bridges, Cyan/Dark on upper tiers)
+      const useAmberHazard = pl.solid || pl.label.includes('BRIDGE') || pl.tier >= 4;
+      const stripeH = Math.min(11, pl.h * 0.36);
+      const stripeY = oy + pl.h - stripeH - 2;
+      c.fillStyle = '#080d17';
+      c.fillRect(ox, stripeY, pl.w, stripeH);
+
+      c.fillStyle = useAmberHazard ? 'rgba(255, 180, 28, 0.42)' : 'rgba(0, 229, 255, 0.26)';
+      for (let sx = ox - 24; sx < ox + pl.w + 24; sx += 22) {
+        c.beginPath();
+        c.moveTo(sx, stripeY + stripeH);
+        c.lineTo(sx + 10, stripeY);
+        c.lineTo(sx + 18, stripeY);
+        c.lineTo(sx + 8, stripeY + stripeH);
+        c.closePath();
+        c.fill();
+      }
+
+      // 4. Procedural Metal Panel Seams & Specular Bolt/Rivet Heads!
+      const panelWidth = 76;
+      for (let px = ox + panelWidth; px < ox + pl.w - 18; px += panelWidth) {
+        // Dark recessed seam + 1px light edge bevel
+        c.fillStyle = 'rgba(4, 7, 14, 0.78)';
+        c.fillRect(px, oy + 5, 2, pl.h - stripeH - 7);
+        c.fillStyle = 'rgba(186, 214, 247, 0.16)';
+        c.fillRect(px + 2, oy + 5, 1, pl.h - stripeH - 7);
+
+        // Twin bolts/rivets flanking each panel seam
+        for (const rx of [px - 6, px + 7]) {
+          for (const ry of [oy + 9, oy + Math.max(13, pl.h - stripeH - 6)]) {
+            if (ry < stripeY - 2) {
+              c.fillStyle = '#070b14';
+              c.beginPath();
+              c.arc(rx, ry + 0.8, 1.8, 0, Math.PI * 2);
+              c.fill();
+              c.fillStyle = '#94a3b8';
+              c.beginPath();
+              c.arc(rx, ry, 1.5, 0, Math.PI * 2);
+              c.fill();
+            }
+          }
+        }
+      }
+
+      c.restore(); // release clip
+
+      // Crisp dark metallic outline
+      c.strokeStyle = '#060a13';
+      c.lineWidth = 1.8;
+      c.beginPath();
+      c.moveTo(ox, oy);
+      c.lineTo(ox + pl.w, oy);
+      c.lineTo(ox + pl.w, oy + pl.h - bevel);
+      c.lineTo(ox + pl.w - bevel, oy + pl.h);
+      c.lineTo(ox + bevel, oy + pl.h);
+      c.lineTo(ox, oy + pl.h - bevel);
+      c.closePath();
+      c.stroke();
+
+      // 5. Armored Chamfered End-Bumpers with Neon Indicator Slits
+      for (const isLeft of [true, false]) {
+        const bx = isLeft ? ox : ox + pl.w - 14;
+        c.fillStyle = '#283852';
+        c.fillRect(bx, oy - 1, 14, Math.min(16, pl.h - 4));
+        c.strokeStyle = '#050912';
+        c.strokeRect(bx, oy - 1, 14, Math.min(16, pl.h - 4));
+        c.fillStyle = accent;
+        c.fillRect(bx + 3, oy + 3, 8, 3.5);
+      }
+
+      // 6. HIGH-CONTRAST WALKABLE TOP SURFACE NEON CYAN / WHITE RIM LIGHT (Edge Highlight!)
+      // Soft upward neon bloom along walkable surface
+      const rimGlow = c.createLinearGradient(ox, oy - 8, ox, oy + 6);
+      rimGlow.addColorStop(0, 'rgba(0, 229, 255, 0)');
+      rimGlow.addColorStop(0.58, hexToRgba('#00e5ff', 0.34));
+      rimGlow.addColorStop(1, 'rgba(0, 229, 255, 0)');
+      c.fillStyle = rimGlow;
+      c.fillRect(ox + 2, oy - 8, pl.w - 4, 14);
+
+      // Sub-rim Neon Cyan Strip (3px) + Razor-Sharp White Specular Top Edge (1.8px)
+      c.fillStyle = '#00e5ff';
+      c.fillRect(ox + 3, oy + 1.5, pl.w - 6, 2.8);
+      c.fillStyle = '#ffffff';
+      c.fillRect(ox + 2, oy, pl.w - 4, 1.8);
+
+      // Industrial Stencil Callsign
+      c.font = '700 9.5px "Chakra Petch", sans-serif';
+      c.fillStyle = 'rgba(226, 238, 255, 0.55)';
+      c.textAlign = 'left';
+      c.fillText(pl.label, ox + 18, oy + pl.h - 4);
+
+      sprites.set(i, { canvas: off, padGlow, accent, trussH });
+    }
+
+    return sprites;
   }
 
   render(state, viewportW, viewportH) {
     const ctx = this.ctx;
     const { camera, fighters, pickups, projectiles, vfx, player, time } = state;
 
-    // 1. Atmospheric Multi-Stop Sci-Fi Coliseum Skybox + Distant Megastructure Parallax
-    this._drawParallaxSkybox(ctx, camera, viewportW, viewportH, time);
+    // 1. 4-Layer Deep Cyberpunk / VR Dome Parallax Background (Screen + Parallax Space)
+    this._drawMultiLayerParallax(ctx, camera, viewportW, viewportH, time);
 
     ctx.save();
     camera.applyTransform(ctx, viewportW, viewportH);
 
-    // 2. Arena Megastructure Towers, Stadium Floodlights & Elevation Tier Gates
-    this._drawArenaArchitecture(ctx, time);
+    // 2. World-Space Arena Pillars, Volumetric Spotlights, Containment Walls & Ring-Out Plasma Abyss
+    this._drawArenaWorldProps(ctx, time);
 
-    // 3. Riveted Heavy Steel & Hover-Thruster Platforms (5 Vertical Tiers)
+    // 3. Pre-Baked Riveted Steel & Truss Platforms + Animated Hover-Thruster Plumes
     this._drawPlatforms(ctx, time);
 
-    // 4. Holographic Pedestal Pickups (with actual weapon models & 15s radial recharge rings)
+    // 4. Fake-Glow Holographic Pedestal Pickups (15s radial respawn)
     this._drawPickups(ctx, pickups, time);
 
-    // 5. Aerodynamic Speed Cones & Holographic Red Ground Target Reticles for Lethal Fall!
+    // 5. Fast-Drop Aerodynamic Airflow Streaks & Landing Spot Ring
     for (let i = 0; i < fighters.length; i++) {
       const f = fighters[i];
       if (f.alive && f.fallWarningActive) {
@@ -53,7 +246,7 @@ export class ArenaRenderer {
       }
     }
 
-    // 6. Articulated Armored VR Gladiators + Sleek Tactical Nameplates + Player Auto-Aim Lock-On Marker
+    // 6. Futuristic Gladiator Exo-Suits + Neon Visors + Energy Scarves + Auto-Aim Lock-On Reticle
     const lockedEnemyId = player && player.alive ? player.lockOnTargetId : null;
     for (let i = 0; i < fighters.length; i++) {
       const f = fighters[i];
@@ -62,139 +255,218 @@ export class ArenaRenderer {
       }
     }
 
-    // 7. Commercial Projectiles (Finned Rockets, Singularity Nova Orbs, Plasma Tracer Bolts)
+    // 7. Neon Fake-Glow Projectiles (Plasma Bolts, Finned Missiles, Homing Nova Sun)
     this._drawProjectiles(ctx, projectiles, time);
 
-    // 8. Layered Combat VFX (Casings, Additive Fireballs, Sparks, Lightning, Shockwaves)
+    // 8. Layered Combat VFX (Casings, Shattered Armor Shards, Booster Smoke/Flames, Explosions)
     vfx.render(ctx);
 
     ctx.restore();
 
-    // 9. Screen-Space Cinematic Post Vignette & Terminal Velocity Cockpit Speed Streaks
+    // 9. Cinematic Vignette & High-Speed Edge Wind Streaks
     this._drawPostAtmosphere(ctx, viewportW, viewportH, player, time);
   }
 
-  _drawParallaxSkybox(ctx, camera, w, h, time) {
+  _drawMultiLayerParallax(ctx, camera, w, h, time) {
+    // --- LAYER 0 (FAR - 0.08x): Deep Navy / Dark Slate Gradient + Giant VR Geodesic Dome Ribs ---
     const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-    skyGrad.addColorStop(0, '#040813');
-    skyGrad.addColorStop(0.45, '#0b162a');
-    skyGrad.addColorStop(0.82, '#13223c');
-    skyGrad.addColorStop(1, '#1e162b');
+    skyGrad.addColorStop(0, '#040711');
+    skyGrad.addColorStop(0.38, '#091326');
+    skyGrad.addColorStop(0.76, '#101f38');
+    skyGrad.addColorStop(1, '#16233b');
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Distant Nebula / Stadium Upper Spotlight Glow
-    const sunGrad = ctx.createRadialGradient(w * 0.5, h * 0.18, 20, w * 0.5, h * 0.22, Math.max(w, h) * 0.65);
-    sunGrad.addColorStop(0, 'rgba(0, 229, 255, 0.14)');
-    sunGrad.addColorStop(0.5, 'rgba(255, 157, 28, 0.05)');
-    sunGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = sunGrad;
-    ctx.fillRect(0, 0, w, h);
+    const camOffsetX = camera.x - ARENA.WIDTH * 0.5;
+    const camOffsetY = camera.y - ARENA.HEIGHT * 0.5;
 
-    // Far Parallax Floating Dust / Distant Stadium Lights (Factor 0.18)
-    const px = camera.x * 0.16;
-    const py = camera.y * 0.16;
-    for (let i = 0; i < this.skyStars.length; i++) {
-      const s = this.skyStars[i];
-      const sx = ((s.x - px) % w + w) % w;
-      const sy = ((s.y - py) % h + h) % h;
-      const twinkle = s.alpha * (0.65 + 0.35 * Math.sin(time * s.speed + i));
-      ctx.fillStyle = i % 5 === 0 ? `rgba(255, 190, 92, ${twinkle})` : `rgba(180, 232, 255, ${twinkle})`;
+    // Giant VR Arena Geodesic Dome Structural Ribs & Overhead Ocular Ring
+    ctx.save();
+    const domeX = w * 0.5 - camOffsetX * 0.08;
+    const domeY = h * 0.46 - camOffsetY * 0.07;
+    ctx.translate(domeX, domeY);
+
+    const domeRadius = Math.max(w, h) * 0.78;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.075)';
+    ctx.lineWidth = 3;
+    for (let r = 0.45; r <= 1.15; r += 0.23) {
       ctx.beginPath();
-      ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(0, domeRadius * 0.32, domeRadius * r, Math.PI * 1.06, Math.PI * 1.94);
+      ctx.stroke();
     }
 
-    // Mid-Parallax Distant Coliseum Spire Silhouettes (Factor 0.32)
-    ctx.save();
-    const midShiftX = -(camera.x - ARENA.WIDTH * 0.5) * 0.22;
-    const midShiftY = -(camera.y - ARENA.HEIGHT * 0.5) * 0.15;
-    ctx.translate(w * 0.5 + midShiftX, h * 0.58 + midShiftY);
-
-    ctx.fillStyle = 'rgba(8, 15, 28, 0.72)';
-    const towers = [
-      { x: -920, w: 150, h: 680 },
-      { x: -640, w: 190, h: 520 },
-      { x: -320, w: 230, h: 760 },
-      { x: 90, w: 220, h: 710 },
-      { x: 420, w: 175, h: 560 },
-      { x: 740, w: 165, h: 690 },
-    ];
-    for (const tw of towers) {
+    // Radial Steel Arch Ribs converging toward the VR Dome Apex
+    ctx.strokeStyle = 'rgba(15, 28, 48, 0.85)';
+    ctx.lineWidth = 10;
+    for (let a = -5; a <= 5; a++) {
+      const ang = -Math.PI * 0.5 + a * 0.16;
       ctx.beginPath();
-      ctx.moveTo(tw.x, 420);
-      ctx.lineTo(tw.x, 420 - tw.h);
-      ctx.lineTo(tw.x + tw.w * 0.25, 420 - tw.h - 38);
-      ctx.lineTo(tw.x + tw.w * 0.75, 420 - tw.h - 38);
-      ctx.lineTo(tw.x + tw.w, 420 - tw.h);
-      ctx.lineTo(tw.x + tw.w, 420);
+      ctx.moveTo(Math.cos(ang) * domeRadius * 0.2, Math.sin(ang) * domeRadius * 0.2);
+      ctx.lineTo(Math.cos(ang) * domeRadius * 1.25, Math.sin(ang) * domeRadius * 1.25 + 240);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // --- LAYER 1 (MID-FAR - 0.20x): Cyberpunk Megastructure Steel Tower Silhouettes & Atmospheric Haze ---
+    ctx.save();
+    const l1X = w * 0.5 - camOffsetX * 0.2;
+    const l1Y = h * 0.62 - camOffsetY * 0.14;
+    ctx.translate(l1X, l1Y);
+
+    const towers = [
+      { x: -1040, w: 170, h: 740, neon: '#00e5ff' },
+      { x: -730, w: 210, h: 580, neon: '#ff9d1c' },
+      { x: -380, w: 250, h: 820, neon: '#00e5ff' },
+      { x: 110, w: 240, h: 760, neon: '#ff2a54' },
+      { x: 460, w: 195, h: 610, neon: '#00e5ff' },
+      { x: 790, w: 185, h: 730, neon: '#ffd43b' },
+    ];
+
+    for (const tw of towers) {
+      ctx.fillStyle = 'rgba(7, 13, 25, 0.82)';
+      ctx.beginPath();
+      ctx.moveTo(tw.x, 480);
+      ctx.lineTo(tw.x, 480 - tw.h);
+      ctx.lineTo(tw.x + tw.w * 0.24, 480 - tw.h - 42);
+      ctx.lineTo(tw.x + tw.w * 0.76, 480 - tw.h - 42);
+      ctx.lineTo(tw.x + tw.w, 480 - tw.h);
+      ctx.lineTo(tw.x + tw.w, 480);
       ctx.closePath();
       ctx.fill();
 
-      // Tower vertical beacon strip
-      ctx.fillStyle = 'rgba(0, 229, 255, 0.11)';
-      ctx.fillRect(tw.x + tw.w * 0.46, 420 - tw.h + 24, 6, tw.h - 60);
-      ctx.fillStyle = 'rgba(8, 15, 28, 0.72)';
+      // Distant Cyber Window Grid & Vertical Neon Spine
+      ctx.fillStyle = hexToRgba(tw.neon, 0.12);
+      ctx.fillRect(tw.x + tw.w * 0.47, 480 - tw.h + 20, 5, tw.h - 80);
+      for (let wy = 480 - tw.h + 60; wy < 360; wy += 48) {
+        ctx.fillRect(tw.x + 22, wy, tw.w - 44, 2);
+      }
+    }
+    ctx.restore();
+
+    // Soft Atmospheric Haze Band separating far dome from mid-ground
+    const hazeGrad = ctx.createLinearGradient(0, h * 0.25, 0, h);
+    hazeGrad.addColorStop(0, 'rgba(10, 22, 42, 0)');
+    hazeGrad.addColorStop(0.55, 'rgba(16, 36, 64, 0.22)');
+    hazeGrad.addColorStop(1, 'rgba(12, 22, 40, 0.42)');
+    ctx.fillStyle = hazeGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // --- LAYER 2 (MID-NEAR - 0.42x): Blurred Neon Hologram Billboards & Drifting Energy Particles ---
+    ctx.save();
+    const l2X = w * 0.5 - (camera.x - ARENA.WIDTH * 0.5) * 0.42;
+    const l2Y = h * 0.5 - (camera.y - ARENA.HEIGHT * 0.5) * 0.36;
+    ctx.translate(l2X - ARENA.WIDTH * 0.5, l2Y - ARENA.HEIGHT * 0.5);
+
+    for (let i = 0; i < this.holoBillboards.length; i++) {
+      const bb = this.holoBillboards[i];
+      const flicker = 0.82 + 0.18 * Math.sin(time * 3.5 + i * 2.1);
+
+      // Soft Fake Glow behind billboard
+      drawFakeGlow(ctx, bb.x + bb.w * 0.5, bb.y + bb.h * 0.5, bb.w * 0.72, bb.color, 0.16 * flicker);
+
+      // Translucent Hologram Frame
+      ctx.fillStyle = hexToRgba(bb.color, 0.065 * flicker);
+      ctx.strokeStyle = hexToRgba(bb.color, 0.28 * flicker);
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(bb.x, bb.y, bb.w, bb.h);
+      ctx.strokeRect(bb.x, bb.y, bb.w, bb.h);
+
+      // Hologram Scanlines
+      ctx.fillStyle = hexToRgba(bb.color, 0.07 * flicker);
+      for (let sy = bb.y + 6; sy < bb.y + bb.h - 4; sy += 8) {
+        ctx.fillRect(bb.x + 4, sy, bb.w - 8, 2);
+      }
+
+      // Corner Brackets
+      ctx.fillStyle = hexToRgba(bb.color, 0.55 * flicker);
+      ctx.fillRect(bb.x - 2, bb.y - 2, 12, 3);
+      ctx.fillRect(bb.x + bb.w - 10, bb.y + bb.h - 1, 12, 3);
+
+      // Holographic Typography
+      ctx.textAlign = 'center';
+      ctx.font = '700 20px "Russo One", "Chakra Petch", sans-serif';
+      ctx.fillStyle = hexToRgba(bb.color, 0.34 * flicker);
+      ctx.fillText(bb.title, bb.x + bb.w * 0.5, bb.y + 44);
+
+      ctx.font = '700 11px "Chakra Petch", sans-serif';
+      ctx.fillStyle = hexToRgba('#e2f1ff', 0.28 * flicker);
+      ctx.fillText(bb.sub, bb.x + bb.w * 0.5, bb.y + 66);
+    }
+    ctx.restore();
+
+    // Drifting Fine Energy Motes / Dust (0.55x parallax)
+    const mxShift = camera.x * 0.45;
+    const myShift = camera.y * 0.45;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < this.energyMotes.length; i++) {
+      const m = this.energyMotes[i];
+      const sx = (((m.x - mxShift + Math.sin(time * 0.8 + m.driftPhase) * 24) % w) + w) % w;
+      const sy = (((m.y - myShift - time * m.speedY) % h) + h) % h;
+      const pulse = m.alpha * (0.6 + 0.4 * Math.sin(time * 2.2 + i));
+      ctx.fillStyle = m.isCyan
+        ? `rgba(0, 229, 255, ${pulse * 0.55})`
+        : `rgba(255, 176, 64, ${pulse * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, m.r, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
 
-  _drawArenaArchitecture(ctx, time) {
-    // Diagonal Stadium Floodlight Beams sweeping from top corners
-    ctx.save();
-    const beamAlpha = 0.045 + 0.015 * Math.sin(time * 1.4);
-    const leftBeam = ctx.createLinearGradient(200, 80, 1300, 1900);
-    leftBeam.addColorStop(0, `rgba(0, 229, 255, ${beamAlpha * 1.6})`);
-    leftBeam.addColorStop(1, 'rgba(0, 229, 255, 0)');
-    ctx.fillStyle = leftBeam;
-    ctx.beginPath();
-    ctx.moveTo(120, 60);
-    ctx.lineTo(420, 60);
-    ctx.lineTo(1550, 2400);
-    ctx.lineTo(950, 2400);
-    ctx.closePath();
-    ctx.fill();
-
-    const rightBeam = ctx.createLinearGradient(ARENA.WIDTH - 200, 80, 1500, 1900);
-    rightBeam.addColorStop(0, `rgba(255, 157, 28, ${beamAlpha * 1.5})`);
-    rightBeam.addColorStop(1, 'rgba(255, 157, 28, 0)');
-    ctx.fillStyle = rightBeam;
-    ctx.beginPath();
-    ctx.moveTo(ARENA.WIDTH - 420, 60);
-    ctx.lineTo(ARENA.WIDTH - 120, 60);
-    ctx.lineTo(1850, 2400);
-    ctx.lineTo(1250, 2400);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // Heavy Background Support Megapillars with Cross-Bracing Trusses
+  _drawArenaWorldProps(ctx, time) {
+    // 1. Vertical Industrial Columns with Cross-Bracing Girders
     const pillarXs = [360, 1050, 1750, 2440];
-    ctx.strokeStyle = 'rgba(148, 179, 219, 0.055)';
-    ctx.fillStyle = 'rgba(11, 19, 34, 0.52)';
+    ctx.fillStyle = 'rgba(9, 16, 30, 0.48)';
+    ctx.strokeStyle = 'rgba(148, 187, 233, 0.05)';
     ctx.lineWidth = 2;
 
     for (const px of pillarXs) {
-      ctx.fillRect(px - 34, 140, 68, ARENA.FLOOR_Y - 100);
+      ctx.fillRect(px - 32, 120, 64, ARENA.FLOOR_Y - 80);
       ctx.beginPath();
-      for (let y = 180; y < ARENA.FLOOR_Y - 120; y += 140) {
-        ctx.moveTo(px - 32, y);
-        ctx.lineTo(px + 32, y + 70);
-        ctx.lineTo(px - 32, y + 140);
+      for (let y = 160; y < ARENA.FLOOR_Y - 120; y += 140) {
+        ctx.moveTo(px - 30, y);
+        ctx.lineTo(px + 30, y + 70);
+        ctx.lineTo(px - 30, y + 140);
       }
       ctx.stroke();
     }
 
-    // Outer Energy Containment Wall Emitters (x = 40 and x = ARENA.WIDTH - 40)
+    // 2. Angled Volumetric Stadium Spotlights sweeping diagonally down from the upper dome!
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const sway = Math.sin(time * 0.7) * 90;
+    const beams = [
+      { topX: 260, botX: 1120 + sway, wTop: 180, wBot: 520, color: '0, 229, 255', alpha: 0.055 },
+      { topX: 1180, botX: 1880 - sway * 0.6, wTop: 160, wBot: 460, color: '0, 210, 255', alpha: 0.042 },
+      { topX: 2540, botX: 1640 - sway, wTop: 180, wBot: 520, color: '255, 165, 40', alpha: 0.048 },
+    ];
+
+    for (const b of beams) {
+      const grad = ctx.createLinearGradient(b.topX, 60, b.botX, ARENA.FLOOR_Y);
+      grad.addColorStop(0, `rgba(${b.color}, ${b.alpha * 1.45})`);
+      grad.addColorStop(0.55, `rgba(${b.color}, ${b.alpha * 0.65})`);
+      grad.addColorStop(1, `rgba(${b.color}, 0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(b.topX - b.wTop * 0.5, 50);
+      ctx.lineTo(b.topX + b.wTop * 0.5, 50);
+      ctx.lineTo(b.botX + b.wBot * 0.5, ARENA.FLOOR_Y);
+      ctx.lineTo(b.botX - b.wBot * 0.5, ARENA.FLOOR_Y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 3. Outer Energy Containment Wall Emitters
     for (const wallX of [38, ARENA.WIDTH - 38]) {
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.25)';
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.28)';
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(wallX, 70);
       ctx.lineTo(wallX, ARENA.VOID_LIMIT_Y);
       ctx.stroke();
 
-      // Emitter nodes every 240px
       for (let ny = 180; ny < ARENA.FLOOR_Y; ny += 240) {
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(wallX - 9, ny - 14, 18, 28);
@@ -203,7 +475,7 @@ export class ArenaRenderer {
       }
     }
 
-    // Sleek Holographic Elevation Sector Signboards (1F ~ 5F)
+    // 4. Holographic Elevation Sector Signboards (1F ~ 5F)
     const tiers = [
       { y: 2335, code: '01', title: 'COLISEUM MAIN DECK', tag: 'RING-OUT ABYSS ON OUTER FLANKS' },
       { y: 1905, code: '02', title: 'TACTICAL GALLERIES', tag: 'ALTITUDE +460M' },
@@ -215,162 +487,79 @@ export class ArenaRenderer {
     ctx.save();
     for (const t of tiers) {
       const cx = ARENA.WIDTH * 0.5;
-      // Subtle horizon laser divider
       const lineGrad = ctx.createLinearGradient(220, t.y, ARENA.WIDTH - 220, t.y);
       lineGrad.addColorStop(0, 'rgba(0, 229, 255, 0)');
-      lineGrad.addColorStop(0.5, 'rgba(148, 187, 233, 0.09)');
+      lineGrad.addColorStop(0.5, 'rgba(148, 187, 233, 0.085)');
       lineGrad.addColorStop(1, 'rgba(0, 229, 255, 0)');
       ctx.fillStyle = lineGrad;
       ctx.fillRect(220, t.y + 18, ARENA.WIDTH - 440, 2);
 
-      // Center Holo Badge
       ctx.textAlign = 'center';
-      ctx.font = '700 28px "Russo One", "Chakra Petch", sans-serif';
-      ctx.fillStyle = 'rgba(226, 238, 255, 0.075)';
+      ctx.font = '700 26px "Russo One", "Chakra Petch", sans-serif';
+      ctx.fillStyle = 'rgba(226, 238, 255, 0.068)';
       ctx.fillText(`SECTOR ${t.code} // ${t.title}`, cx, t.y);
 
-      ctx.font = '700 12px "Chakra Petch", sans-serif';
-      ctx.fillStyle = 'rgba(255, 157, 28, 0.19)';
+      ctx.font = '700 11.5px "Chakra Petch", sans-serif';
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.17)';
       ctx.fillText(t.tag, cx, t.y + 14);
     }
     ctx.restore();
 
-    // Bottom Ring-Out Plasma Reactor Abyss (Glowing Hazard Field)
-    const abyssPulse = 0.65 + 0.35 * Math.sin(time * 4.5);
+    // 5. Bottom Ring-Out Plasma Reactor Abyss
+    const abyssPulse = 0.68 + 0.32 * Math.sin(time * 4.5);
     const voidGrad = ctx.createLinearGradient(0, ARENA.FLOOR_Y + 20, 0, ARENA.VOID_LIMIT_Y);
     voidGrad.addColorStop(0, 'rgba(255, 42, 84, 0)');
-    voidGrad.addColorStop(0.65, `rgba(255, 42, 84, ${0.18 * abyssPulse})`);
-    voidGrad.addColorStop(1, `rgba(255, 60, 100, ${0.52 * abyssPulse})`);
+    voidGrad.addColorStop(0.65, `rgba(255, 42, 84, ${0.2 * abyssPulse})`);
+    voidGrad.addColorStop(1, `rgba(255, 60, 100, ${0.56 * abyssPulse})`);
     ctx.fillStyle = voidGrad;
     ctx.fillRect(40, ARENA.FLOOR_Y + 20, ARENA.WIDTH - 80, ARENA.VOID_LIMIT_Y - ARENA.FLOOR_Y);
 
-    // Warning floating laser buoys over outer ring-out pits (x < 240 and x > 2560)
     ctx.save();
     ctx.font = '700 12px "Chakra Petch", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = `rgba(255, 62, 98, ${0.55 + 0.3 * Math.sin(time * 8)})`;
+    ctx.fillStyle = `rgba(255, 72, 108, ${0.58 + 0.3 * Math.sin(time * 8)})`;
     ctx.fillText('▼ RING-OUT ABYSS ▼', 140, ARENA.FLOOR_Y + 18);
     ctx.fillText('▼ RING-OUT ABYSS ▼', ARENA.WIDTH - 140, ARENA.FLOOR_Y + 18);
     ctx.restore();
   }
 
   _drawPlatforms(ctx, time) {
-    const tierColors = ['#94a3b8', '#38bdf8', '#00e5ff', '#ff9d1c', '#ffd43b', '#ff2a54'];
-
     for (let i = 0; i < PLATFORMS.length; i++) {
       const pl = PLATFORMS[i];
-      const accent = tierColors[pl.tier] || '#00e5ff';
+      const baked = this.platformSprites.get(i);
 
-      ctx.save();
-
-      // 1. Beveled Steel Girder Body (chamfered lower corners instead of flat box!)
-      const bevel = pl.solid ? 14 : 9;
-      const bodyGrad = ctx.createLinearGradient(pl.x, pl.y, pl.x, pl.y + pl.h);
-      bodyGrad.addColorStop(0, '#27364f');
-      bodyGrad.addColorStop(0.35, '#182338');
-      bodyGrad.addColorStop(1, '#0b1220');
-
-      ctx.fillStyle = bodyGrad;
-      ctx.strokeStyle = '#060a13';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(pl.x, pl.y);
-      ctx.lineTo(pl.x + pl.w, pl.y);
-      ctx.lineTo(pl.x + pl.w, pl.y + pl.h - bevel);
-      ctx.lineTo(pl.x + pl.w - bevel, pl.y + pl.h);
-      ctx.lineTo(pl.x + bevel, pl.y + pl.h);
-      ctx.lineTo(pl.x, pl.y + pl.h - bevel);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // 2. Internal Structural Truss Bays & Rivets / Hazard Stripes
-      ctx.save();
-      ctx.clip();
-
-      if (pl.solid) {
-        // Heavy Coliseum Deck Diagonal Caution Stripes along lower band
-        ctx.fillStyle = 'rgba(255, 157, 28, 0.14)';
-        for (let sx = pl.x - 30; sx < pl.x + pl.w + 30; sx += 34) {
-          ctx.beginPath();
-          ctx.moveTo(sx, pl.y + pl.h);
-          ctx.lineTo(sx + 14, pl.y + 10);
-          ctx.lineTo(sx + 25, pl.y + 10);
-          ctx.lineTo(sx + 11, pl.y + pl.h);
-          ctx.closePath();
-          ctx.fill();
-        }
-      } else {
-        // Aerial Platform Recessed Truss Ribbing
-        ctx.strokeStyle = 'rgba(148, 187, 233, 0.14)';
-        ctx.lineWidth = 1.8;
-        for (let rx = pl.x + 24; rx < pl.x + pl.w - 20; rx += 38) {
-          ctx.beginPath();
-          ctx.moveTo(rx, pl.y + 6);
-          ctx.lineTo(rx + 16, pl.y + pl.h - 3);
-          ctx.lineTo(rx + 32, pl.y + 6);
-          ctx.stroke();
-        }
+      if (baked) {
+        // Blit pre-baked riveted metal panel + hazard stripe + under-truss + neon cyan/white rim-light sprite!
+        ctx.drawImage(baked.canvas, pl.x - baked.padGlow, pl.y - baked.padGlow);
       }
-      ctx.restore();
 
-      // 3. Underside Hover-Thruster Pods keeping aerial platforms aloft!
-      if (pl.tier >= 2) {
-        const podOffsets = pl.w > 460 ? [52, pl.w * 0.5, pl.w - 52] : [48, pl.w - 48];
-        const jetFlicker = 0.72 + 0.28 * Math.sin(time * 24 + i);
+      // Live Animated Hover-Thruster Plasma Cones underneath aerial platforms
+      if (pl.tier >= 2 || !pl.solid) {
+        const accent = baked ? baked.accent : '#00e5ff';
+        const podOffsets = pl.w > 460 ? [46, pl.w * 0.5, pl.w - 46] : [42, pl.w - 42];
+        const jetFlicker = 0.74 + 0.26 * Math.sin(time * 24 + i * 1.7);
 
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
         for (const off of podOffsets) {
           const tx = pl.x + off;
-          const ty = pl.y + pl.h;
+          const ty = pl.y + pl.h + 14;
 
-          // Thruster nozzle housing
-          ctx.fillStyle = '#1e293b';
-          ctx.beginPath();
-          ctx.moveTo(tx - 14, ty - 2);
-          ctx.lineTo(tx + 14, ty - 2);
-          ctx.lineTo(tx + 9, ty + 8);
-          ctx.lineTo(tx - 9, ty + 8);
-          ctx.closePath();
-          ctx.fill();
-
-          // Hover plasma glow cone
-          const hoverGrad = ctx.createLinearGradient(tx, ty + 6, tx, ty + 24);
-          hoverGrad.addColorStop(0, accent);
+          const hoverGrad = ctx.createLinearGradient(tx, ty, tx, ty + 24);
+          hoverGrad.addColorStop(0, '#ffffff');
+          hoverGrad.addColorStop(0.35, accent);
           hoverGrad.addColorStop(1, 'rgba(0, 229, 255, 0)');
           ctx.fillStyle = hoverGrad;
-          ctx.globalAlpha = 0.55 * jetFlicker;
+          ctx.globalAlpha = 0.52 * jetFlicker;
           ctx.beginPath();
-          ctx.moveTo(tx - 8, ty + 7);
-          ctx.lineTo(tx + 8, ty + 7);
-          ctx.lineTo(tx, ty + 22 + jetFlicker * 5);
+          ctx.moveTo(tx - 7, ty);
+          ctx.lineTo(tx + 7, ty);
+          ctx.lineTo(tx, ty + 20 + jetFlicker * 6);
           ctx.closePath();
           ctx.fill();
-          ctx.globalAlpha = 1;
         }
+        ctx.restore();
       }
-
-      // 4. High-Grip Metallic Top Tread Deck + Glowing Energy Edge Rail
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(pl.x + 2, pl.y, pl.w - 4, 2.5);
-
-      ctx.fillStyle = accent;
-      ctx.fillRect(pl.x + 10, pl.y + 2.5, pl.w - 20, 3);
-
-      // Armored Bumper End-Caps with LED Beacon
-      for (const sideX of [pl.x, pl.x + pl.w - 12]) {
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(sideX, pl.y - 1, 12, 11);
-        ctx.fillStyle = accent;
-        ctx.fillRect(sideX + 3, pl.y + 2, 6, 4);
-      }
-
-      // Sector stencil plate
-      ctx.font = '700 9.5px "Chakra Petch", sans-serif';
-      ctx.fillStyle = 'rgba(226, 238, 255, 0.42)';
-      ctx.textAlign = 'left';
-      ctx.fillText(pl.label, pl.x + 16, pl.y + pl.h - 6);
-
-      ctx.restore();
     }
   }
 
@@ -383,7 +572,7 @@ export class ArenaRenderer {
 
       ctx.save();
 
-      // 1. Sculpted Emitter Pedestal on Platform Surface
+      // Emitter Pedestal Base + Fake Glow Pad Bloom
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = 1.5;
@@ -396,12 +585,14 @@ export class ArenaRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Emitter aperture glow bar
       ctx.fillStyle = p.active ? padColor : 'rgba(148, 163, 184, 0.25)';
       ctx.fillRect(p.x - 16, p.y - 6, 32, 3.5);
 
+      if (p.active) {
+        drawFakeGlow(ctx, p.x, p.y - 6, 28, padColor, 0.42);
+      }
+
       if (!p.active) {
-        // 15-Second Holographic Recharge Ring
         const progress = Math.max(0, 1 - p.timer / COMBAT.PICKUP_RESPAWN_SEC);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
         ctx.lineWidth = 3;
@@ -423,39 +614,39 @@ export class ArenaRenderer {
         continue;
       }
 
-      // 2. Active Volumetric Hologram Projector Cone
       const bob = Math.sin(p.phase + time * 2.2) * 5.5;
       const iy = p.y - 34 + bob;
 
-      const coneGrad = ctx.createLinearGradient(p.x, p.y - 72, p.x, p.y - 7);
+      // Additive Volumetric Hologram Projector Beam & Fake Glow Halo
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const coneGrad = ctx.createLinearGradient(p.x, p.y - 74, p.x, p.y - 7);
       coneGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      coneGrad.addColorStop(1, padColor + '40');
+      coneGrad.addColorStop(1, hexToRgba(padColor, 0.28));
       ctx.fillStyle = coneGrad;
       ctx.beginPath();
       ctx.moveTo(p.x - 15, p.y - 7);
       ctx.lineTo(p.x + 15, p.y - 7);
-      ctx.lineTo(p.x + 26, p.y - 70);
-      ctx.lineTo(p.x - 26, p.y - 70);
+      ctx.lineTo(p.x + 26, p.y - 72);
+      ctx.lineTo(p.x - 26, p.y - 72);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
 
-      // Orbiting Holo-Ring
-      ctx.strokeStyle = padColor + '88';
-      ctx.lineWidth = 1.6;
+      drawFakeGlow(ctx, p.x, iy, 32, padColor, 0.36);
+
+      ctx.strokeStyle = hexToRgba(padColor, 0.55);
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.ellipse(p.x, iy, 24, 7, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // 3. Render Actual Detailed Item Artwork (Actual Gun / Med-Core / Hex Aegis Shield)
       ctx.save();
       ctx.translate(p.x, iy);
-
       if (p.kind === 'weapon') {
-        // Render the actual commercial sci-fi gun sprite floating on the pad!
         ctx.scale(0.92, 0.92);
         drawDetailedWeapon(ctx, p.weaponId, padColor, 0, time, false);
       } else if (p.kind === 'health') {
-        // Armored Bio-Med Stim Capsule
         ctx.fillStyle = '#091526';
         ctx.strokeStyle = '#16f48b';
         ctx.lineWidth = 2.2;
@@ -471,7 +662,6 @@ export class ArenaRenderer {
         ctx.fillRect(-5, -1.2, 10, 2.4);
         ctx.fillRect(-1.2, -5, 2.4, 10);
       } else {
-        // Hexagonal Aegis Energy Shield Battery
         ctx.fillStyle = '#08182b';
         ctx.strokeStyle = '#00e5ff';
         ctx.lineWidth = 2.4;
@@ -487,7 +677,6 @@ export class ArenaRenderer {
         ctx.fill();
         ctx.stroke();
 
-        // Inner crest
         ctx.fillStyle = '#00e5ff';
         ctx.beginPath();
         ctx.moveTo(0, -9);
@@ -501,7 +690,6 @@ export class ArenaRenderer {
       }
       ctx.restore();
 
-      // Floating Tag Label
       ctx.font = '700 10.5px "Chakra Petch", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#060a12';
@@ -513,14 +701,11 @@ export class ArenaRenderer {
     }
   }
 
-  // Cool Aerodynamic Cyan Speed Lines + Drop-Zone Guide Ring (Zero Fall Damage!)
   _drawFallHazardIndicators(ctx, f, time) {
     const isSuperDrop = f.vy >= PHYSICS.LETHAL_FALL_SPEED;
     const dropColor = '#00e5ff';
 
     ctx.save();
-
-    // 1. Sleek Cyan Airflow Streaks around Fast-Dropping Fighter
     ctx.strokeStyle = isSuperDrop ? 'rgba(0, 229, 255, 0.65)' : 'rgba(180, 236, 255, 0.42)';
     ctx.lineWidth = isSuperDrop ? 2.0 : 1.4;
 
@@ -535,7 +720,6 @@ export class ArenaRenderer {
       ctx.stroke();
     }
 
-    // 2. Subtle Landing Spot Guide Ring for the Player only
     if (f.isPlayer && f.predictedImpactY !== null) {
       const impactY = f.predictedImpactY;
       const rOuter = 24 + Math.sin(time * 14) * 3;
@@ -554,10 +738,9 @@ export class ArenaRenderer {
   _drawFighterWithPlate(ctx, f, time, isLockedOn = false, player = null) {
     const wSpec = WEAPONS[f.weaponId];
 
-    // Faint hairline sightline from player weapon muzzle to locked-on target
     if (isLockedOn && player && player.alive) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.22)';
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.24)';
       ctx.lineWidth = 1.1;
       ctx.setLineDash([6, 6]);
       ctx.beginPath();
@@ -570,17 +753,14 @@ export class ArenaRenderer {
     ctx.save();
     ctx.translate(f.x, f.y);
 
-    // Draw Full Articulated Armored Gladiator Character
     drawGladiatorCharacter(ctx, f, wSpec, time);
 
-    // Thin, Intuitive Auto-Aim Lock-On Marker around Target!
     if (isLockedOn) {
       this._drawLockOnReticle(ctx, time);
     }
 
-    // Sleek Skewed Esports Overhead HUD Plate
     ctx.save();
-    ctx.translate(0, -45);
+    ctx.translate(0, -46);
 
     ctx.font = '700 10.5px "Chakra Petch", sans-serif';
     ctx.textAlign = 'center';
@@ -589,7 +769,6 @@ export class ArenaRenderer {
     ctx.fillStyle = f.isPlayer ? '#00e5ff' : isLockedOn ? '#ffd43b' : '#f1f5f9';
     ctx.fillText(f.isPlayer ? '★ YOU' : f.name, 0, -11);
 
-    // Skewed Dual-Layer Vitality + Aegis Shield Bar
     const bw = 46;
     ctx.transform(1, 0, -0.25, 1, 0, 0);
     ctx.fillStyle = 'rgba(6, 10, 18, 0.88)';
@@ -620,29 +799,23 @@ export class ArenaRenderer {
     ctx.save();
     ctx.translate(0, -3);
 
-    // 1. Thin Corner Framing Brackets (1.4px crisp hairline)
     ctx.strokeStyle = '#00e5ff';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    // Top-Left
     ctx.moveTo(-halfW, -halfH + corner);
     ctx.lineTo(-halfW, -halfH);
     ctx.lineTo(-halfW + corner, -halfH);
-    // Top-Right
     ctx.moveTo(halfW - corner, -halfH);
     ctx.lineTo(halfW, -halfH);
     ctx.lineTo(halfW, -halfH + corner);
-    // Bottom-Right
     ctx.moveTo(halfW, halfH - corner);
     ctx.lineTo(halfW, halfH);
     ctx.lineTo(halfW - corner, halfH);
-    // Bottom-Left
     ctx.moveTo(-halfW + corner, halfH);
     ctx.lineTo(-halfW, halfH);
     ctx.lineTo(-halfW, halfH - corner);
     ctx.stroke();
 
-    // 2. Center Hairline Rotating Diamond Pip & Micro "LOCK" Tick
     ctx.save();
     ctx.rotate(time * 2.4);
     ctx.strokeStyle = 'rgba(255, 212, 59, 0.9)';
@@ -655,7 +828,6 @@ export class ArenaRenderer {
     ctx.stroke();
     ctx.restore();
 
-    // Top downward pointer chevron above nameplate
     ctx.fillStyle = '#00e5ff';
     ctx.beginPath();
     ctx.moveTo(0, -58 + breathe * 0.5);
@@ -675,37 +847,28 @@ export class ArenaRenderer {
       ctx.rotate(p.angle);
 
       if (p.type === 'nova') {
-        // 5. HOMING NOVA: Miniature Sun Singularity with Rotating Corona Rings!
+        // HOMING NOVA: High-Bloom Additive Singularity Sun + Orbiting Rings!
         const pulse = 1 + 0.16 * Math.sin(time * 26);
+        drawFakeGlow(ctx, 0, 0, 34 * pulse, '#ffd43b', 0.85);
 
-        // Outer plasma halo
-        const halo = ctx.createRadialGradient(0, 0, 3, 0, 0, 24 * pulse);
-        halo.addColorStop(0, '#ffffff');
-        halo.addColorStop(0.35, '#ffd43b');
-        halo.addColorStop(0.7, 'rgba(255, 120, 20, 0.55)');
-        halo.addColorStop(1, 'rgba(255, 60, 0, 0)');
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(0, 0, 24 * pulse, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Rotating orbital gyro blades
+        ctx.save();
         ctx.rotate(time * 12);
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = '#00e5ff';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 15, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 16, 6, 0, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
 
-        // White-hot core
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
         ctx.fill();
       } else if (p.type === 'rocket') {
-        // 3. MULTI-ROCKET: Fin-stabilized Tactical Missile + Afterburner Plume
-        // Jet flame plume
-        const jetLen = 14 + Math.random() * 10;
+        // MULTI-ROCKET: Fin-stabilized Missile + Additive Afterburner Glow
+        drawFakeGlow(ctx, -12, 0, 18, '#ff9d1c', 0.65);
+
+        const jetLen = 15 + Math.random() * 10;
         const jetGrad = ctx.createLinearGradient(-10, 0, -10 - jetLen, 0);
         jetGrad.addColorStop(0, '#ffffff');
         jetGrad.addColorStop(0.4, '#ff9d1c');
@@ -718,7 +881,6 @@ export class ArenaRenderer {
         ctx.closePath();
         ctx.fill();
 
-        // Stabilizer tail fins
         ctx.fillStyle = '#475569';
         ctx.beginPath();
         ctx.moveTo(-11, -3);
@@ -729,7 +891,6 @@ export class ArenaRenderer {
         ctx.lineTo(-6, 3);
         ctx.fill();
 
-        // Cylindrical missile fuselage
         ctx.fillStyle = '#e2e8f0';
         ctx.strokeStyle = '#090d16';
         ctx.lineWidth = 1.4;
@@ -743,7 +904,6 @@ export class ArenaRenderer {
         ctx.fill();
         ctx.stroke();
 
-        // Crimson warhead nosecone
         ctx.fillStyle = '#ff2a54';
         ctx.beginPath();
         ctx.moveTo(4, -4);
@@ -752,25 +912,30 @@ export class ArenaRenderer {
         ctx.closePath();
         ctx.fill();
       } else {
-        // 1 & 2. PULSE / SCATTER: Glowing Aerodynamic Plasma Tracer Bolt (tapered teardrop + additive streak)
-        const tailLen = p.type === 'shotgun' ? 24 : 34;
+        // PULSE / SCATTER: Additive Neon Bloom Plasma Bolt (Fake-Glow Halo + White-Hot Core)
+        drawFakeGlow(ctx, 2, 0, p.type === 'shotgun' ? 14 : 17, p.color, 0.58);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const tailLen = p.type === 'shotgun' ? 26 : 36;
         const boltGrad = ctx.createLinearGradient(-tailLen, 0, 10, 0);
         boltGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-        boltGrad.addColorStop(0.65, p.color);
+        boltGrad.addColorStop(0.62, p.color);
         boltGrad.addColorStop(1, '#ffffff');
 
         ctx.fillStyle = boltGrad;
         ctx.beginPath();
         ctx.moveTo(-tailLen, 0);
-        ctx.lineTo(5, -3.2);
-        ctx.arc(6, 0, 3.2, -Math.PI * 0.5, Math.PI * 0.5);
+        ctx.lineTo(5, -3.4);
+        ctx.arc(6, 0, 3.4, -Math.PI * 0.5, Math.PI * 0.5);
         ctx.closePath();
         ctx.fill();
 
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.ellipse(4, 0, 6, 1.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(4, 0, 6.5, 1.9, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
 
       ctx.restore();
@@ -778,14 +943,21 @@ export class ArenaRenderer {
   }
 
   _drawPostAtmosphere(ctx, w, h, player, time) {
-    // Subtle Commercial Cinema Edge Vignette
-    const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.36, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
+    // Subtle Commercial Cinema Vignette focusing player gaze onto the center combat arena!
+    const vig = ctx.createRadialGradient(
+      w * 0.5,
+      h * 0.5,
+      Math.min(w, h) * 0.34,
+      w * 0.5,
+      h * 0.5,
+      Math.max(w, h) * 0.76
+    );
     vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vig.addColorStop(1, 'rgba(3, 6, 14, 0.44)');
+    vig.addColorStop(0.68, 'rgba(4, 8, 18, 0.16)');
+    vig.addColorStop(1, 'rgba(2, 5, 12, 0.54)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
 
-    // Cool Cyan Wind Speed Streaks during High-Altitude Fast Drops (Zero Fall Damage)
     if (player && player.alive && player.fallWarningActive) {
       ctx.save();
       const alpha = Math.min(0.32, 0.1 + player.fallDangerRatio * 0.22);
