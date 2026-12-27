@@ -550,7 +550,7 @@ class HyperDropGame {
     if (this.dom.altitude) {
       this.dom.altitude.textContent = this._computeTierLabel(p.y);
     }
-    this.dom.fallBanner.classList.toggle('hidden', !(p.alive && p.fallWarningActive));
+    this.dom.fallBanner.classList.add('hidden');
 
     const currentWeapon = WEAPONS[p.weaponId];
     this.dom.touchWeaponLabel.textContent = currentWeapon.code;

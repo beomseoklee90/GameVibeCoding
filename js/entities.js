@@ -402,24 +402,21 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
   // Gravity
   fighter.vy = Math.min(PHYSICS.MAX_FALL_SPEED, fighter.vy + PHYSICS.GRAVITY * dt);
 
-  // Fall Speed Danger Indicator & Red Ground Landing Marker Calculation
+  // Fast Descent Speed-Line & Landing Zone Indicator (Visual cool factor only — ZERO fall damage!)
   if (!fighter.onGround && fighter.vy >= PHYSICS.WARN_FALL_SPEED) {
     fighter.fallWarningActive = true;
     fighter.fallDangerRatio = Math.min(
-      1.3,
+      1.0,
       (fighter.vy - PHYSICS.WARN_FALL_SPEED) / (PHYSICS.LETHAL_FALL_SPEED - PHYSICS.WARN_FALL_SPEED)
     );
     fighter.predictedImpactY = fighter.computeGroundImpactY();
-    if (fighter.isPlayer) {
-      audio.playFallWarningBeep(fighter.fallDangerRatio);
-    }
   } else {
     fighter.fallWarningActive = false;
     fighter.fallDangerRatio = 0;
     fighter.predictedImpactY = null;
   }
 
-  // Integrate Position & Resolve Platform Landing + Fall Damage Rule!
+  // Integrate Position & Resolve Platform Landing (Zero Fall Damage!)
   const prevFootY = fighter.y + fighter.h * 0.5;
   fighter.x += fighter.vx * dt;
   fighter.y += fighter.vy * dt;
@@ -449,7 +446,7 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
       if (!pl.solid && fighter.dropThroughTimer > 0) continue;
 
       const withinX = fighter.x + fighter.w * 0.42 >= pl.x && fighter.x - fighter.w * 0.42 <= pl.x + pl.w;
-      if (withinX && prevFootY <= pl.y + 10 && newFootY >= pl.y) {
+      if (withinX && prevFootY <= pl.y + Math.max(12, pl.h * 0.5) && newFootY >= pl.y) {
         const impactSpeed = fighter.vy;
         fighter.y = pl.y - fighter.h * 0.5;
         fighter.vy = 0;
@@ -457,34 +454,23 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
         fighter.currentPlatform = pl;
         fighter.ai.fallDecisionMade = false;
 
-        // FALL DAMAGE / LETHAL CRATER CHECK!
-        if (impactSpeed >= PHYSICS.LETHAL_FALL_SPEED) {
-          // Instant Lethal Fall Death (or catastrophic 450 damage exceeding 200HP+100Armor!)
-          const impactX = fighter.x;
-          const impactY = pl.y;
-          vfx.spawnFallCraterExplosion(impactX, impactY);
-
-          const gain = fighter.isPlayer ? 1 : audio.spatialGain(impactX, impactY, player.x, player.y);
-          audio.playFallDeathCrash(gain);
-          camera.addShake(fighter.isPlayer ? 26 : 14 * gain);
-          world.triggerHitStop(0.055);
-
-          killFighter(fighter, fighter.lastAttackerId, 'FALL CRATER', world);
-          return;
-        } else if (impactSpeed >= PHYSICS.WARN_FALL_SPEED) {
-          // Heavy Hard-Landing Shock Damage (95~190 dmg) - rewards partial retro-thrust braking!
-          const ratio =
-            (impactSpeed - PHYSICS.WARN_FALL_SPEED) /
-            (PHYSICS.LETHAL_FALL_SPEED - PHYSICS.WARN_FALL_SPEED);
-          const hardDamage = Math.round(95 + ratio * 115);
-          vfx.spawnHitSparks(fighter.x, pl.y, -Math.PI * 0.5, '#ff9d1c', 16);
-          vfx.spawnFloatingText(fighter.x, fighter.y - 38, `HARD LAND -${hardDamage}`, '#ff9d1c', 16);
-          const gain = fighter.isPlayer ? 1 : audio.spatialGain(fighter.x, pl.y, player.x, player.y);
-          audio.playExplosion(0.65, gain);
-          if (fighter.isPlayer) camera.addShake(11);
-
-          applyDamage(fighter, hardDamage, fighter.lastAttackerId, 'HARD LANDING', world);
-          if (!fighter.alive) return;
+        // Zero Fall Damage! High-speed drops trigger a satisfying Heavy Mech Touchdown Shockwave instead!
+        if (impactSpeed >= PHYSICS.WARN_FALL_SPEED) {
+          const isSuperDrop = impactSpeed >= PHYSICS.LETHAL_FALL_SPEED;
+          vfx.spawnHitSparks(fighter.x, pl.y, -Math.PI * 0.5, isSuperDrop ? '#00e5ff' : '#cbd5e1', isSuperDrop ? 16 : 9);
+          vfx.shockwaves.push({
+            x: fighter.x,
+            y: pl.y,
+            r: 8,
+            maxR: isSuperDrop ? 105 : 65,
+            color: '#00e5ff',
+            lineWidth: isSuperDrop ? 5 : 3.5,
+            life: 0.2,
+            maxLife: 0.2,
+          });
+          if (fighter.isPlayer) {
+            camera.addShake(isSuperDrop ? 6.5 : 3.5);
+          }
         }
         break;
       }
@@ -1030,18 +1016,10 @@ export function computeBotControl(bot, fighters, pickups, dt, difficulty = DIFFI
     }
   }
 
-  // 4. Probabilistic Retro-Thrust Fall Survival (Scaled by Difficulty!)
-  if (!bot.onGround && bot.vy > PHYSICS.WARN_FALL_SPEED * 0.85) {
-    if (!bot.ai.fallDecisionMade) {
-      bot.ai.fallDecisionMade = true;
-      const saveProb = Math.min(0.97, (diffCfg.retroSaveChance || 0.65) * (0.85 + bot.skill * 0.2));
-      bot.ai.willRetroSave = Math.random() < saveProb;
-    }
-
-    const groundY = bot.predictedImpactY || bot.computeGroundImpactY();
-    const distToGround = groundY !== null ? groundY - (bot.y + bot.h * 0.5) : 999;
-
-    if (bot.ai.willRetroSave && distToGround < 340 && bot.vy > PHYSICS.WARN_FALL_SPEED * 0.92) {
+  // 4. Optional Mid-Air Hover Control (Fall damage is disabled, so bots keep fuel for combat jumps/dashes!)
+  if (!bot.onGround && bot.vy > PHYSICS.LETHAL_FALL_SPEED && bestEnemy && bestEnemyDist < 420 && bot.fuel > 65) {
+    // Brief tactical air-brake only when hovering to shoot an enemy mid-air
+    if (bot.y < bestEnemy.y - 40 && Math.random() < 0.25) {
       ctrl.boostHeld = true;
     }
   }

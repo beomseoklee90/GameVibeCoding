@@ -206,9 +206,9 @@ export class ArenaRenderer {
     const tiers = [
       { y: 2335, code: '01', title: 'COLISEUM MAIN DECK', tag: 'RING-OUT ABYSS ON OUTER FLANKS' },
       { y: 1905, code: '02', title: 'TACTICAL GALLERIES', tag: 'ALTITUDE +460M' },
-      { y: 1425, code: '03', title: 'AERIAL COMBAT HUB', tag: 'ALTITUDE +940M // FALL DAMAGE ACTIVE' },
-      { y: 965, code: '04', title: 'SKYLINE SPIRES', tag: 'ALTITUDE +1400M // LETHAL VELOCITY ZONE' },
-      { y: 485, code: '05', title: 'APEX NOVA CROWN', tag: 'ALTITUDE +1880M // RETRO-THRUST MANDATORY' },
+      { y: 1425, code: '03', title: 'AERIAL COMBAT HUB', tag: 'ALTITUDE +940M // ROCKET & HEALTH ZONE' },
+      { y: 965, code: '04', title: 'SKYLINE SPIRES', tag: 'ALTITUDE +1400M // MEGA PICKUP ZONE' },
+      { y: 485, code: '05', title: 'APEX NOVA CROWN', tag: 'ALTITUDE +1880M // ULTIMATE NOVA WEAPON' },
     ];
 
     ctx.save();
@@ -512,94 +512,39 @@ export class ArenaRenderer {
     }
   }
 
-  // Commercial Mach-Cone Speed Lines + Rotating Holographic Red Ground Target Reticle!
+  // Cool Aerodynamic Cyan Speed Lines + Drop-Zone Guide Ring (Zero Fall Damage!)
   _drawFallHazardIndicators(ctx, f, time) {
-    const isLethal = f.vy >= PHYSICS.LETHAL_FALL_SPEED;
-    const warnColor = isLethal ? '#ff244c' : '#ff9d1c';
-    const pulse = 0.7 + 0.3 * Math.sin(time * (isLethal ? 30 : 18));
+    const isSuperDrop = f.vy >= PHYSICS.LETHAL_FALL_SPEED;
+    const dropColor = '#00e5ff';
 
     ctx.save();
 
-    // 1. Mach Shockwave Bow-Curve & Vertical Airflow Streaks around Falling Fighter
-    ctx.strokeStyle = isLethal ? `rgba(255, 36, 76, ${0.88 * pulse})` : 'rgba(255, 176, 46, 0.72)';
-    ctx.lineWidth = isLethal ? 2.6 : 1.8;
+    // 1. Sleek Cyan Airflow Streaks around Fast-Dropping Fighter
+    ctx.strokeStyle = isSuperDrop ? 'rgba(0, 229, 255, 0.65)' : 'rgba(180, 236, 255, 0.42)';
+    ctx.lineWidth = isSuperDrop ? 2.0 : 1.4;
 
-    // Aerodynamic Mach bow arc beneath boots
-    ctx.beginPath();
-    ctx.arc(f.x, f.y + 8, 28, Math.PI * 0.18, Math.PI * 0.82);
-    ctx.stroke();
-
-    for (let i = -3; i <= 3; i++) {
+    for (let i = -2; i <= 2; i++) {
       if (i === 0) continue;
-      const lx = f.x + i * 11.5 + Math.sin(time * 38 + i) * 2.5;
-      const len = 42 + f.fallDangerRatio * 56;
-      const ly = f.y + ((time * 960 + i * 53) % 44) - 22;
+      const lx = f.x + i * 14 + Math.sin(time * 32 + i) * 2;
+      const len = 34 + f.fallDangerRatio * 40;
+      const ly = f.y + ((time * 860 + i * 53) % 40) - 20;
       ctx.beginPath();
       ctx.moveTo(lx, ly - len);
-      ctx.lineTo(lx, ly + 14);
+      ctx.lineTo(lx, ly + 10);
       ctx.stroke();
     }
 
-    // 2. Laser Rangefinder Beam & Holographic Ground Impact Target Reticle
-    const impactY = f.predictedImpactY;
-    if (impactY !== null) {
-      const distMeters = Math.max(0, Math.round((impactY - (f.y + f.h * 0.5)) / 10));
-
-      const beamGrad = ctx.createLinearGradient(f.x, f.y + 20, f.x, impactY);
-      beamGrad.addColorStop(0, 'rgba(255, 36, 76, 0.12)');
-      beamGrad.addColorStop(1, warnColor);
-      ctx.setLineDash([12, 8]);
-      ctx.strokeStyle = beamGrad;
-      ctx.lineWidth = 2.2;
+    // 2. Subtle Landing Spot Guide Ring for the Player only
+    if (f.isPlayer && f.predictedImpactY !== null) {
+      const impactY = f.predictedImpactY;
+      const rOuter = 24 + Math.sin(time * 14) * 3;
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.14)';
+      ctx.strokeStyle = dropColor;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(f.x, f.y + f.h * 0.5);
-      ctx.lineTo(f.x, impactY);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Ground Impact Hologram Target Ring
-      const rOuter = 34 + Math.sin(time * 24) * 5;
-      ctx.fillStyle = isLethal ? `rgba(255, 36, 76, ${0.32 * pulse})` : 'rgba(255, 157, 28, 0.22)';
-      ctx.strokeStyle = warnColor;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(f.x, impactY, rOuter * 1.35, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(f.x, impactY, rOuter * 1.25, 8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-
-      // Inner Crosshair Brackets
-      ctx.beginPath();
-      ctx.ellipse(f.x, impactY, rOuter * 0.65, 5.5, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Animated Triple Warning Chevrons pointing down at impact spot
-      for (let c = 0; c < 2; c++) {
-        const cy = impactY - 10 - c * 11 + ((time * 45) % 10);
-        ctx.fillStyle = warnColor;
-        ctx.beginPath();
-        ctx.moveTo(f.x, cy);
-        ctx.lineTo(f.x - 11, cy - 10);
-        ctx.lineTo(f.x - 5, cy - 10);
-        ctx.lineTo(f.x, cy - 4);
-        ctx.lineTo(f.x + 5, cy - 10);
-        ctx.lineTo(f.x + 11, cy - 10);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      // Danger Pill Badge
-      const label = isLethal ? `CRATER HAZARD (${distMeters}M) // BOOST!` : `FAST DROP (${distMeters}M)`;
-      ctx.font = '700 11.5px "Chakra Petch", sans-serif';
-      ctx.textAlign = 'center';
-      const tw = ctx.measureText(label).width + 16;
-      ctx.fillStyle = 'rgba(7, 11, 20, 0.88)';
-      ctx.strokeStyle = warnColor;
-      ctx.lineWidth = 1.6;
-      ctx.fillRect(f.x - tw * 0.5, impactY - 50, tw, 19);
-      ctx.strokeRect(f.x - tw * 0.5, impactY - 50, tw, 19);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(label, f.x, impactY - 36.5);
     }
 
     ctx.restore();
@@ -765,20 +710,19 @@ export class ArenaRenderer {
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
 
-    // Terminal Fall Velocity Cockpit Radial Speed Lines
+    // Cool Cyan Wind Speed Streaks during High-Altitude Fast Drops (Zero Fall Damage)
     if (player && player.alive && player.fallWarningActive) {
       ctx.save();
-      const isLethal = player.fallDangerRatio >= 1;
-      const alpha = Math.min(0.62, 0.2 + player.fallDangerRatio * 0.35);
-      ctx.strokeStyle = isLethal ? `rgba(255, 36, 76, ${alpha})` : `rgba(255, 157, 28, ${alpha})`;
-      ctx.lineWidth = isLethal ? 2.5 : 1.8;
+      const alpha = Math.min(0.32, 0.1 + player.fallDangerRatio * 0.22);
+      ctx.strokeStyle = `rgba(0, 229, 255, ${alpha})`;
+      ctx.lineWidth = 1.8;
 
-      for (let i = 0; i < 20; i++) {
-        const sideX = i % 2 === 0 ? (i * 21) % (w * 0.15) : w - ((i * 21) % (w * 0.15));
-        const yOffset = ((time * 1750 + i * 137) % (h + 220)) - 110;
+      for (let i = 0; i < 16; i++) {
+        const sideX = i % 2 === 0 ? (i * 21) % (w * 0.14) : w - ((i * 21) % (w * 0.14));
+        const yOffset = ((time * 1650 + i * 137) % (h + 220)) - 110;
         ctx.beginPath();
         ctx.moveTo(sideX, yOffset);
-        ctx.lineTo(sideX, yOffset + 100 + player.fallDangerRatio * 75);
+        ctx.lineTo(sideX, yOffset + 90 + player.fallDangerRatio * 60);
         ctx.stroke();
       }
       ctx.restore();

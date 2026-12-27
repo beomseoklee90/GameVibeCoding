@@ -246,7 +246,7 @@ export const DIFFICULTY_PRESETS = {
     label: 'EASY',
     krLabel: '입문 (EASY)',
     badgeColor: '#16f48b',
-    desc: '봇 조준 오차 큼 · 사격 템포 느림 · 공격력 55% · 추락 실수 잦음 (편안한 도파민 학살 모드)',
+    desc: '봇 조준 오차 큼 · 사격 템포 느림 · 공격력 55% (낙하 대미지 없이 편안하게 즐기는 도파민 학살 모드)',
     aimLeadFactor: 0.08,
     aimJitterRad: 0.42,
     turnSpeed: 4.8,
