@@ -80,6 +80,7 @@ class HyperDropGame {
     this._cacheHudElements();
     this._buildWeaponRackUI();
     this._bindMenuAndFullscreen();
+    this._initLegalAndCookieConsent();
     this._syncMapUI();
     this._syncDifficultyUI();
     this._resizeCanvas();
@@ -161,6 +162,19 @@ class HyperDropGame {
       diffButtonsWrap: document.getElementById('difficulty-buttons'),
       landscapeToast: document.getElementById('landscape-toast'),
       btnToastFullscreen: document.getElementById('btn-toast-fullscreen'),
+      legalModal: document.getElementById('legal-modal'),
+      btnCloseLegal: document.getElementById('btn-close-legal'),
+      btnCloseLegalBottom: document.getElementById('btn-close-legal-bottom'),
+      chkCookieAnalytics: document.getElementById('chk-cookie-analytics'),
+      chkCookieAds: document.getElementById('chk-cookie-ads'),
+      btnCookieRejectOptional: document.getElementById('btn-cookie-reject-optional'),
+      btnCookieSavePrefs: document.getElementById('btn-cookie-save-prefs'),
+      btnCookieAcceptAllModal: document.getElementById('btn-cookie-accept-all-modal'),
+      cookieSaveStatus: document.getElementById('cookie-save-status'),
+      cookieBanner: document.getElementById('cookie-consent-banner'),
+      btnCookieCustomize: document.getElementById('btn-cookie-customize'),
+      btnCookieEssential: document.getElementById('btn-cookie-essential'),
+      btnCookieAccept: document.getElementById('btn-cookie-accept'),
     };
   }
 
@@ -503,12 +517,186 @@ class HyperDropGame {
         this.dom.btnMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
         return;
       }
-      if (e.code === 'Escape' && this.running && !this.matchEnded) {
-        this.paused = !this.paused;
-        this.dom.overlayScreen.classList.toggle('hidden', !this.paused);
-        this._resizeCanvas();
+      if (e.code === 'Escape') {
+        if (this.dom.legalModal && !this.dom.legalModal.classList.contains('hidden')) {
+          this.closeLegalModal();
+          return;
+        }
+        if (this.running && !this.matchEnded) {
+          this.paused = !this.paused;
+          this.dom.overlayScreen.classList.toggle('hidden', !this.paused);
+          this._resizeCanvas();
+        }
       }
     });
+  }
+
+  _initLegalAndCookieConsent() {
+    const CONSENT_KEY = 'hyperdrop_cookie_consent_v1';
+
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null');
+    } catch {
+      saved = null;
+    }
+
+    if (this.dom.chkCookieAnalytics) {
+      this.dom.chkCookieAnalytics.checked = saved ? Boolean(saved.analytics) : true;
+    }
+    if (this.dom.chkCookieAds) {
+      this.dom.chkCookieAds.checked = saved ? Boolean(saved.ads) : false;
+    }
+
+    // Show bottom cookie consent bar on first visit until user chooses
+    if (!saved && this.dom.cookieBanner) {
+      this.dom.cookieBanner.classList.remove('hidden');
+    }
+
+    // Open legal modal to specific tab ('privacy' | 'cookies' | 'copyright')
+    document.querySelectorAll('[data-legal-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.openLegalModal(btn.dataset.legalOpen || 'privacy');
+      });
+    });
+
+    // Tab switching inside legal modal
+    document.querySelectorAll('[data-legal-tab]').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        this._switchLegalTab(tabBtn.dataset.legalTab || 'privacy');
+      });
+    });
+
+    if (this.dom.btnCloseLegal) {
+      this.dom.btnCloseLegal.addEventListener('click', () => this.closeLegalModal());
+    }
+    if (this.dom.btnCloseLegalBottom) {
+      this.dom.btnCloseLegalBottom.addEventListener('click', () => this.closeLegalModal());
+    }
+    if (this.dom.legalModal) {
+      this.dom.legalModal.addEventListener('click', (e) => {
+        if (e.target === this.dom.legalModal) {
+          this.closeLegalModal();
+        }
+      });
+    }
+
+    // Bottom Cookie Banner buttons
+    if (this.dom.btnCookieCustomize) {
+      this.dom.btnCookieCustomize.addEventListener('click', () => {
+        this.openLegalModal('cookies');
+      });
+    }
+    if (this.dom.btnCookieEssential) {
+      this.dom.btnCookieEssential.addEventListener('click', () => {
+        this._applyCookieConsent({ analytics: false, ads: false }, '필수 쿠키만 허용되었습니다.');
+      });
+    }
+    if (this.dom.btnCookieAccept) {
+      this.dom.btnCookieAccept.addEventListener('click', () => {
+        this._applyCookieConsent({ analytics: true, ads: true }, '분석 및 향후 광고 쿠키에 모두 동의하셨습니다.');
+      });
+    }
+
+    // Modal Cookie Preference buttons
+    if (this.dom.btnCookieRejectOptional) {
+      this.dom.btnCookieRejectOptional.addEventListener('click', () => {
+        this._applyCookieConsent({ analytics: false, ads: false }, '✓ 필수 쿠키만 허용되도록 저장되었습니다 (GA4·광고 쿠키 비활성화).');
+      });
+    }
+    if (this.dom.btnCookieSavePrefs) {
+      this.dom.btnCookieSavePrefs.addEventListener('click', () => {
+        const analytics = this.dom.chkCookieAnalytics ? this.dom.chkCookieAnalytics.checked : false;
+        const ads = this.dom.chkCookieAds ? this.dom.chkCookieAds.checked : false;
+        this._applyCookieConsent(
+          { analytics, ads },
+          `✓ 쿠키 설정이 저장되었습니다 (통계 분석: ${analytics ? '허용' : '거부'} / 향후 광고: ${ads ? '허용' : '거부'}).`
+        );
+      });
+    }
+    if (this.dom.btnCookieAcceptAllModal) {
+      this.dom.btnCookieAcceptAllModal.addEventListener('click', () => {
+        this._applyCookieConsent({ analytics: true, ads: true }, '✓ 모든 쿠키(통계 분석 및 향후 광고) 허용으로 저장되었습니다.');
+      });
+    }
+  }
+
+  _switchLegalTab(tabId) {
+    document.querySelectorAll('[data-legal-tab]').forEach((btn) => {
+      const active = btn.dataset.legalTab === tabId;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    ['privacy', 'cookies', 'copyright'].forEach((id) => {
+      const panel = document.getElementById(`legal-panel-${id}`);
+      if (panel) {
+        const active = id === tabId;
+        panel.classList.toggle('active', active);
+        panel.classList.toggle('hidden', !active);
+      }
+    });
+  }
+
+  openLegalModal(tabId = 'privacy') {
+    if (!this.dom.legalModal) return;
+    this._switchLegalTab(tabId);
+    if (this.dom.cookieSaveStatus) {
+      this.dom.cookieSaveStatus.textContent = '';
+    }
+    this.dom.legalModal.classList.remove('hidden');
+  }
+
+  closeLegalModal() {
+    if (!this.dom.legalModal) return;
+    this.dom.legalModal.classList.add('hidden');
+  }
+
+  _applyCookieConsent({ analytics, ads }, statusMessage = '') {
+    const payload = {
+      necessary: true,
+      analytics: Boolean(analytics),
+      ads: Boolean(ads),
+      updatedAt: new Date().toISOString(),
+    };
+
+    try {
+      localStorage.setItem('hyperdrop_cookie_consent_v1', JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota / private mode restriction
+    }
+
+    if (this.dom.chkCookieAnalytics) {
+      this.dom.chkCookieAnalytics.checked = payload.analytics;
+    }
+    if (this.dom.chkCookieAds) {
+      this.dom.chkCookieAds.checked = payload.ads;
+    }
+
+    // Live Google Consent Mode v2 update + best-effort _ga cookie cleanup when analytics is revoked
+    if (typeof window.gtag === 'function') {
+      window.gtag('consent', 'update', {
+        analytics_storage: payload.analytics ? 'granted' : 'denied',
+        ad_storage: payload.ads ? 'granted' : 'denied',
+        ad_user_data: payload.ads ? 'granted' : 'denied',
+        ad_personalization: payload.ads ? 'granted' : 'denied',
+      });
+    }
+
+    if (!payload.analytics && typeof document !== 'undefined') {
+      document.cookie.split(';').forEach((raw) => {
+        const name = raw.split('=')[0].trim();
+        if (name.startsWith('_ga') || name === '_gid') {
+          document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+        }
+      });
+    }
+
+    if (this.dom.cookieBanner) {
+      this.dom.cookieBanner.classList.add('hidden');
+    }
+    if (this.dom.cookieSaveStatus && statusMessage) {
+      this.dom.cookieSaveStatus.textContent = statusMessage;
+    }
   }
 
   resetMatch() {

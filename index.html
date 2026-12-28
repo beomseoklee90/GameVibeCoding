@@ -1,13 +1,33 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-SZ5TS4QT1S"></script>
+  <!-- Google Consent Mode v2 + Google tag (gtag.js) -->
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
+    (function () {
+      var saved = null;
+      try {
+        saved = JSON.parse(localStorage.getItem('hyperdrop_cookie_consent_v1') || 'null');
+      } catch (e) {
+        saved = null;
+      }
+      var analyticsGranted = !saved || saved.analytics !== false;
+      var adsGranted = Boolean(saved && saved.ads === true);
+      gtag('consent', 'default', {
+        analytics_storage: analyticsGranted ? 'granted' : 'denied',
+        ad_storage: adsGranted ? 'granted' : 'denied',
+        ad_user_data: adsGranted ? 'granted' : 'denied',
+        ad_personalization: adsGranted ? 'granted' : 'denied',
+        functionality_storage: 'granted',
+        security_storage: 'granted'
+      });
+    })();
+  </script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-SZ5TS4QT1S"></script>
+  <script>
     gtag('js', new Date());
-    gtag('config', 'G-SZ5TS4QT1S');
+    gtag('config', 'G-SZ5TS4QT1S', { anonymize_ip: true });
   </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -306,7 +326,7 @@
           <div class="info-block">
             <h2>TACTICAL GIMMICKS // 진지 구축 · 은신 커튼 · 네온 가시</h2>
             <ul>
-              <li><strong>배틀필드식 10초 점령 &amp; 10분 영토 승부:</strong> 거점(<code>A~G</code>)에 <strong>10.0초</strong> 머물면 방벽·보급 진지가 구축되며, 비우면 즉시 <strong>0.0초 초기화</strong>됩니다. 10분 종료 시 최다 영토 보유 팀이 승리합니다.</li>
+              <li><strong>전술 거점 10초 점령 &amp; 10분 영토 승부:</strong> 거점(<code>A~G</code>)에 <strong>10.0초</strong> 머물면 방벽·보급 진지가 구축되며, 비우면 즉시 <strong>0.0초 초기화</strong>됩니다. 10분 종료 시 최다 영토 보유 팀이 승리합니다.</li>
               <li><strong>은신 구역 (디지털 갈대밭) &amp; 네온 가시 함정:</strong> <code>STEALTH FIELD</code> 진입 시 반투명 은신되어 적 AI 시야에서 완전히 사라집니다(사격/피격 시 <strong>1.5초 발각</strong>, AI는 최후 위치에 견제 사격·수색). 벽면/천장 <strong>네온 가시</strong> 접촉 시 고정 데미지(18) + 반발 넉백(0.4초 무적) 및 넉백 처치 시 <code>⚡ SPIKED!</code> 킬이 인정됩니다!</li>
             </ul>
           </div>
@@ -319,7 +339,7 @@
               <li><span class="w-tag w3">03 TRI-ROCKET</span> 3연발 마이크로 미사일 + 로켓 점프</li>
               <li><span class="w-tag w4">04 ARC CANNON ★1정</span> 맵 내 1정 유니크 전격포 (사망 시 드롭)</li>
               <li><span class="w-tag w5">05 NOVA CORE</span> 적군 전용 자동 추적 초광역 폭발탄</li>
-              <li><span class="w-tag w6">06 HYPER-CANON ★결전</span> 1정 한정 · <strong>30초 무적 관통/파쇄 BFG!</strong></li>
+              <li><span class="w-tag w6">06 HYPER-CANON ★결전</span> 1정 한정 · <strong>30초 무적 관통 실드 브레이커!</strong></li>
             </ul>
             <div class="controls-summary">
               <div><strong>PC:</strong> <code>A/D</code> 이동 · <code>W/Space</code> 점프 · <code>E/Q</code> 고공도약 · <code>Shift/우클릭</code> 역분사 부스터 · <code>1~6/휠</code> 무기 · <code>F</code> 전체화면</div>
@@ -342,6 +362,18 @@
             일반 출격 (START MATCH)
           </button>
         </div>
+
+        <!-- Commercial Legal, Privacy & Cookie Settings Footer -->
+        <footer class="legal-footer-bar" aria-label="저작권 및 개인정보·쿠키 안내">
+          <span class="copyright-line">&copy; 2026 <strong>beomseoklee90</strong>. All Rights Reserved. (100% Procedural Canvas &amp; Synth Audio)</span>
+          <nav class="legal-links" aria-label="정책 바로가기">
+            <button type="button" class="legal-link-btn" data-legal-open="privacy">개인정보처리방침</button>
+            <span class="legal-sep" aria-hidden="true">&middot;</span>
+            <button type="button" class="legal-link-btn" data-legal-open="cookies">쿠키 정책 및 설정</button>
+            <span class="legal-sep" aria-hidden="true">&middot;</span>
+            <button type="button" class="legal-link-btn" data-legal-open="copyright">저작권 &amp; 라이선스</button>
+          </nav>
+        </footer>
       </div>
     </section>
 
@@ -356,8 +388,131 @@
           <button id="btn-victory-fullscreen" class="cta-secondary" type="button">전체화면 전환 [F]</button>
           <button id="btn-play-again" class="cta-launch" type="button">다음 라운드 출격 (REMATCH)</button>
         </div>
+        <div class="legal-footer-bar compact">
+          <span class="copyright-line">&copy; 2026 beomseoklee90. All Rights Reserved.</span>
+          <div class="legal-links">
+            <button type="button" class="legal-link-btn" data-legal-open="privacy">개인정보처리방침</button>
+            <span class="legal-sep" aria-hidden="true">&middot;</span>
+            <button type="button" class="legal-link-btn" data-legal-open="cookies">쿠키 설정</button>
+            <span class="legal-sep" aria-hidden="true">&middot;</span>
+            <button type="button" class="legal-link-btn" data-legal-open="copyright">저작권 안내</button>
+          </div>
+        </div>
       </div>
     </section>
+
+    <!-- Privacy Policy, Cookie Preferences & Copyright Notice Modal -->
+    <section id="legal-modal" class="overlay-screen legal-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
+      <div class="briefing-frame legal-frame">
+        <div class="legal-modal-header">
+          <div>
+            <div class="edition-line">LEGAL &amp; PRIVACY COMPLIANCE // 서비스 정책 및 권리 고지</div>
+            <h2 id="legal-modal-title" class="legal-headline">개인정보처리방침 · 쿠키 정책 · 저작권 안내</h2>
+          </div>
+          <button id="btn-close-legal" class="legal-close-btn" type="button" aria-label="정책 창 닫기">&times;</button>
+        </div>
+
+        <div class="legal-tabs" role="tablist" aria-label="정책 문서 탭">
+          <button type="button" class="legal-tab active" role="tab" aria-selected="true" data-legal-tab="privacy">개인정보처리방침</button>
+          <button type="button" class="legal-tab" role="tab" aria-selected="false" data-legal-tab="cookies">쿠키 정책 &amp; 동의 설정</button>
+          <button type="button" class="legal-tab" role="tab" aria-selected="false" data-legal-tab="copyright">저작권 &amp; 오픈폰트 고지</button>
+        </div>
+
+        <div class="legal-body">
+          <!-- Tab 1: Privacy Policy -->
+          <article id="legal-panel-privacy" class="legal-panel active" role="tabpanel">
+            <h3>1. 개인정보의 처리 목적 및 수집 항목</h3>
+            <p><strong>HYPER DROP: VR GLADIATOR</strong>(이하 &ldquo;본 게임&rdquo;)는 별도의 회원가입이나 로그인 절차 없이 즉시 플레이할 수 있는 웹 아케이드 게임으로, 이름·이메일·전화번호 등 <strong>개인을 직접 식별할 수 있는 민감 개인정보를 직접 입력받거나 서버에 저장하지 않습니다.</strong></p>
+            <ul>
+              <li><strong>자동 수집 항목(통계·품질 개선):</strong> 서비스 이용 과정에서 접속 브라우저/OS 종류, 화면 해상도, 접속 국가/언어, 방문 일시, 페이지 이용 기록 및 쿠키 식별자(익명화 IP 기반)가 Google Analytics 4(GA4)를 통해 자동 생성·수집될 수 있습니다.</li>
+              <li><strong>브라우저 로컬 저장소(LocalStorage):</strong> 이용자의 쿠키 동의 설정값(<code>hyperdrop_cookie_consent_v1</code>)만 이용자 기기 브라우저 내부에 저장되며 외부 서버로 전송되지 않습니다.</li>
+            </ul>
+
+            <h3>2. 제3자 서비스(분석 및 향후 광고 게재) 안내</h3>
+            <ul>
+              <li><strong>방문 통계 분석 (Google Analytics 4):</strong> 본 게임은 접속 통계 및 게임 플레이 환경 최적화를 위해 Google LLC가 제공하는 웹 분석 서비스인 Google Analytics(측정 ID: <code>G-SZ5TS4QT1S</code>, IP 익명화 적용)를 사용합니다.</li>
+              <li><strong>향후 맞춤형/비맞춤형 광고 서비스(Google AdSense 등):</strong> 본 게임은 무료 서비스 운영을 위해 추후 Google AdSense 등 제3자 광고 플랫폼을 도입할 수 있습니다. 광고 도입 시 Google 및 제휴 광고 사업자는 쿠키(예: DoubleClick/AdSense 쿠키)를 사용하여 이용자의 이전 방문 기록에 기반한 광고를 게재할 수 있으며, 이용자는 본 게임 내 <strong>[쿠키 정책 &amp; 동의 설정]</strong> 또는 <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">Google 광고 설정</a>에서 언제든지 맞춤형 광고 쿠키를 거부할 수 있습니다.</li>
+            </ul>
+
+            <h3>3. 보유 기간 및 이용자 권리·문의처</h3>
+            <p>이용자는 언제든지 브라우저 쿠키를 삭제하거나 본 게임 하단의 <strong>[쿠키 설정]</strong>에서 분석·광고 쿠키 수집 동의를 철회할 수 있습니다. Google의 데이터 처리 방식은 <a href="https://policies.google.com/technologies/partner-sites?hl=ko" target="_blank" rel="noopener noreferrer">Google 파트너 사이트 데이터 사용 정책</a>에서 확인하실 수 있습니다.</p>
+            <p class="legal-meta">시행일 및 최종 업데이트: 2026년 12월 28일 &middot; 운영 및 권리자: <strong>beomseoklee90</strong> (<a href="https://github.com/beomseoklee90/GameVibeCoding" target="_blank" rel="noopener noreferrer">GitHub 공식 저장소</a>)</p>
+          </article>
+
+          <!-- Tab 2: Cookie Policy & Live Consent Controls -->
+          <article id="legal-panel-cookies" class="legal-panel hidden" role="tabpanel">
+            <h3>쿠키(Cookie) 및 로컬 스토리지 사용 안내</h3>
+            <p>쿠키는 웹사이트 접속 시 브라우저에 저장되는 작은 텍스트 파일입니다. 본 게임은 Google Consent Mode v2 표준을 준수하여 아래 선택에 따라 분석 및 향후 광고 쿠키의 저장 여부를 즉시 반영합니다.</p>
+
+            <div class="cookie-pref-list">
+              <div class="cookie-pref-card">
+                <div class="cookie-pref-info">
+                  <div class="cookie-pref-title">필수 기능 저장소 (Strictly Necessary) <span class="cookie-pill required">항상 활성</span></div>
+                  <p>쿠키 동의 상태 저장, 사운드/난이도/맵 UI 동작 등 게임의 기본 실행에 반드시 필요한 브라우저 로컬 저장소입니다.</p>
+                </div>
+              </div>
+
+              <label class="cookie-pref-card interactive" for="chk-cookie-analytics">
+                <div class="cookie-pref-info">
+                  <div class="cookie-pref-title">성능 및 통계 분석 쿠키 (Google Analytics 4)</div>
+                  <p>익명화된 방문자 수, 기기 비율(모바일/PC), 체류 시간 등을 집계하여 게임 밸런스와 프레임 최적화에 활용합니다 (<code>_ga</code> 등).</p>
+                </div>
+                <input id="chk-cookie-analytics" class="cookie-toggle-input" type="checkbox" checked />
+              </label>
+
+              <label class="cookie-pref-card interactive" for="chk-cookie-ads">
+                <div class="cookie-pref-info">
+                  <div class="cookie-pref-title">광고 및 맞춤형 마케팅 쿠키 (향후 광고 도입 대비)</div>
+                  <p>현재 게임 내 광고는 비활성 상태이며, 추후 Google AdSense 등 광고 게재 시 관련성 높은 광고 제공 및 빈도 제한에 사용되는 쿠키 권한(<code>ad_storage</code>, <code>ad_personalization</code>)을 미리 설정합니다.</p>
+                </div>
+                <input id="chk-cookie-ads" class="cookie-toggle-input" type="checkbox" />
+              </label>
+            </div>
+
+            <div class="cookie-pref-actions">
+              <button id="btn-cookie-reject-optional" class="cta-secondary" type="button">필수 쿠키만 허용</button>
+              <button id="btn-cookie-save-prefs" class="cta-fullscreen" type="button">선택 설정 저장</button>
+              <button id="btn-cookie-accept-all-modal" class="cta-launch" type="button">모두 동의 및 저장</button>
+            </div>
+            <p id="cookie-save-status" class="cookie-save-status" aria-live="polite"></p>
+          </article>
+
+          <!-- Tab 3: Copyright & Open Font License -->
+          <article id="legal-panel-copyright" class="legal-panel hidden" role="tabpanel">
+            <h3>1. 게임 소프트웨어 및 시청각 창작물 저작권</h3>
+            <p><strong>&copy; 2026 beomseoklee90. All Rights Reserved.</strong></p>
+            <p>본 게임(<strong>HYPER DROP: VR GLADIATOR</strong>)의 소스 코드, 게임 규칙 설계(수직 역분사 기동, 10초 거점 요새화, 디지털 갈대밭 은신 커튼 및 네온 스파이크 시스템 등), UI 레이아웃, 프로시저럴 Canvas 2D 그래픽 렌더러 및 Web Audio API 신시사이저 사운드 코드는 저작권법의 보호를 받는 독자 창작물입니다.</p>
+            <ul>
+              <li>개인적인 플레이, 스트리밍 방송·영상 콘텐츠 제작 및 링크 공유는 자유롭게 허용됩니다.</li>
+              <li>권리자의 사전 허가 없는 소스 코드·그래픽·사운드 로직의 무단 복제, 리스킨 재배포 및 상업적 도용을 금지합니다.</li>
+            </ul>
+
+            <h3>2. 제3자 에셋 미사용 및 오픈폰트 라이선스(OFL-1.1) 고지</h3>
+            <ul>
+              <li><strong>그래픽 &amp; 오디오:</strong> 외부 상용/무료 이미지 및 음원 샘플을 일절 사용하지 않고, 100% 자체 수학·프로시저럴 코드로 실시간 생성합니다.</li>
+              <li><strong>타이포그래피 (Google Fonts &mdash; SIL Open Font License 1.1):</strong> 화면 표시에 사용된 <code>Chakra Petch</code>, <code>Noto Sans KR</code>, <code>Russo One</code> 글꼴은 <a href="https://openfontlicense.org" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a>에 따라 상업적·비상업적 웹 임베딩이 정식 허용된 오픈소스 글꼴입니다.</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="briefing-footer legal-modal-footer">
+          <button id="btn-close-legal-bottom" class="cta-launch" type="button">확인 및 닫기 (CLOSE)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Non-Intrusive Cookie Consent Banner -->
+    <aside id="cookie-consent-banner" class="cookie-banner hidden" role="region" aria-label="쿠키 사용 동의 안내">
+      <div class="cookie-banner-text">
+        <span class="cookie-badge">COOKIE &amp; PRIVACY</span>
+        <p>본 게임은 쾌적한 플레이 환경 개선을 위한 익명 방문 통계(Google Analytics) 및 향후 서비스 운영(광고 게재 등)을 위해 쿠키를 사용합니다. 원하시는 쿠키 범위를 선택하실 수 있습니다.</p>
+      </div>
+      <div class="cookie-banner-actions">
+        <button id="btn-cookie-customize" class="cookie-btn-ghost" type="button">상세 설정 · 정책</button>
+        <button id="btn-cookie-essential" class="cookie-btn-outline" type="button">필수만 허용</button>
+        <button id="btn-cookie-accept" class="cookie-btn-primary" type="button">모두 동의</button>
+      </div>
+    </aside>
   </main>
 
   <script type="module" src="./js/main.js"></script>
