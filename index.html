@@ -144,17 +144,36 @@
         <!-- Compact Killfeed positioned directly below top-center timer -->
         <aside id="killfeed" class="killfeed" aria-label="Kill Feed"></aside>
 
+        <!-- Center Esports Announcer Banner (In-flow Translucent Pill — Zero Banner Overlap!) -->
+        <div id="announcer-box" class="announcer-box is-empty" aria-live="polite"></div>
+
         <div id="fall-alert-banner" class="fall-alert hidden">
           <span class="alert-icon">&#9888;</span>
           <span>TERMINAL VELOCITY!</span>
         </div>
       </div>
 
-      <!-- Right: Custom SVG Weapon Loadout & Fullscreen / Utility Controls -->
+      <!-- Right: Custom SVG Weapon Loadout, Active Weapon Readout & Utility Controls -->
       <div class="hud-right-panel">
         <div id="weapon-rack" class="weapon-rack" role="toolbar" aria-label="Weapon Slots">
           <!-- Populated dynamically with custom SVG weapon silhouettes -->
         </div>
+
+        <div id="active-weapon-readout" class="active-weapon-readout" role="status" aria-live="polite">
+          <div id="aw-icon" class="aw-icon" aria-hidden="true"></div>
+          <div class="aw-info">
+            <div class="aw-top-line">
+              <span id="aw-slot-badge" class="aw-slot-badge">KEY 1</span>
+              <strong id="aw-name" class="aw-name">펄스 기관총</strong>
+            </div>
+            <span id="aw-code" class="aw-code">PULSE</span>
+          </div>
+          <div class="aw-ammo-box">
+            <span class="aw-ammo-lbl">AMMO</span>
+            <strong id="aw-ammo" class="aw-ammo">∞ INF</strong>
+          </div>
+        </div>
+
         <div class="hud-actions">
           <button id="btn-map-switch" class="sys-btn map-hud-btn" type="button" title="아레나 맵 전환 (클릭 시 전환)">
             MAP 01: 팀 진지 점령전
@@ -179,9 +198,6 @@
 
     <!-- Left Mini Leaderboard (with K / D display) -->
     <aside id="scoreboard-mini" class="scoreboard-mini" aria-label="Leaderboard"></aside>
-
-    <!-- Center Esports Announcer Banner -->
-    <div id="announcer-box" class="announcer-box" aria-live="assertive"></div>
 
     <!-- Mobile Portrait Orientation Prompt (subtle floating toast when portrait on small screen) -->
     <div id="landscape-toast" class="landscape-toast hidden">
@@ -231,8 +247,8 @@
         </button>
 
         <button id="btn-touch-weapon" class="action-btn weapon-btn" type="button" aria-label="Swap Weapon">
-          <span class="btn-main">WEAPON</span>
-          <span class="btn-sub" id="touch-weapon-label">PULSE</span>
+          <span class="btn-main" id="touch-weapon-label">PULSE</span>
+          <span class="btn-sub" id="touch-weapon-ammo">∞ INF</span>
         </button>
       </div>
     </section>

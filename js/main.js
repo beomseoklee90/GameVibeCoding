@@ -134,7 +134,15 @@ class HyperDropGame {
       invBarFill: document.getElementById('inv-bar-fill'),
       fallBanner: document.getElementById('fall-alert-banner'),
       weaponRack: document.getElementById('weapon-rack'),
+      activeWeaponReadout: document.getElementById('active-weapon-readout'),
+      awIcon: document.getElementById('aw-icon'),
+      awSlotBadge: document.getElementById('aw-slot-badge'),
+      awName: document.getElementById('aw-name'),
+      awCode: document.getElementById('aw-code'),
+      awAmmo: document.getElementById('aw-ammo'),
+      touchWeaponBtn: document.getElementById('btn-touch-weapon'),
       touchWeaponLabel: document.getElementById('touch-weapon-label'),
+      touchWeaponAmmo: document.getElementById('touch-weapon-ammo'),
       killfeed: document.getElementById('killfeed'),
       scoreboardMini: document.getElementById('scoreboard-mini'),
       announcer: document.getElementById('announcer-box'),
@@ -308,10 +316,12 @@ class HyperDropGame {
       btn.type = 'button';
       btn.className = `weapon-slot${w.id === 5 ? ' hyper-slot' : ''}`;
       btn.id = `weapon-slot-${w.id}`;
+      btn.style.setProperty('--w-accent', w.color);
+      btn.title = `[${w.key}] ${w.name} (${w.code})`;
       btn.innerHTML = `
         <div class="w-slot-top">
           <span class="w-slot-key">${w.key}</span>
-          <span class="w-slot-ammo" id="w-ammo-${w.id}">${w.infinite ? 'INF' : '0'}</span>
+          <span class="w-slot-ammo" id="w-ammo-${w.id}">${w.infinite ? '∞' : '0'}</span>
         </div>
         <div class="w-slot-icon" style="color:${w.color}">${WEAPON_HUD_SVGS[idx] || ''}</div>
         <span class="w-slot-name">${w.code}</span>
@@ -775,7 +785,9 @@ class HyperDropGame {
   _announce(text, color = '#ffd43b') {
     this.dom.announcer.textContent = text;
     this.dom.announcer.style.color = color;
-    this.announcerTimer = 2.1;
+    this.dom.announcer.style.setProperty('--announcer-accent', color);
+    this.dom.announcer.classList.toggle('is-empty', !text);
+    this.announcerTimer = 1.45;
   }
 
   _pushFeedItem(htmlText, extraClass = '') {
@@ -784,14 +796,14 @@ class HyperDropGame {
     item.className = `kill-item${extraClass ? ` ${extraClass}` : ''}`;
     item.innerHTML = htmlText;
     this.dom.killfeed.prepend(item);
-    while (this.dom.killfeed.children.length > 3) {
+    while (this.dom.killfeed.children.length > 2) {
       this.dom.killfeed.removeChild(this.dom.killfeed.lastChild);
     }
     setTimeout(() => {
       if (item.parentNode === this.dom.killfeed) {
         item.remove();
       }
-    }, 4500);
+    }, 2800);
   }
 
   _handleArcEvent(type, actor, x, y, extra = null) {
@@ -1304,7 +1316,42 @@ class HyperDropGame {
     }
 
     const currentWeapon = WEAPONS[p.weaponId];
-    this.dom.touchWeaponLabel.textContent = currentWeapon.code;
+    const currentAmmoVal = currentWeapon.infinite ? '∞' : String(p.ammo[p.weaponId]);
+    const isLowAmmo = !currentWeapon.infinite && p.ammo[p.weaponId] <= Math.max(2, Math.ceil((currentWeapon.pickupAmmo || 6) * 0.3));
+
+    if (this.dom.activeWeaponReadout) {
+      if (this._lastRenderedWeaponId !== p.weaponId) {
+        this._lastRenderedWeaponId = p.weaponId;
+        this.dom.activeWeaponReadout.style.setProperty('--aw-color', currentWeapon.color);
+        if (this.dom.awIcon) {
+          this.dom.awIcon.style.color = currentWeapon.color;
+          this.dom.awIcon.innerHTML = WEAPON_HUD_SVGS[p.weaponId] || '';
+        }
+        if (this.dom.awSlotBadge) {
+          this.dom.awSlotBadge.textContent = `KEY ${currentWeapon.key}`;
+        }
+        if (this.dom.awName) {
+          this.dom.awName.textContent = currentWeapon.name;
+        }
+        if (this.dom.awCode) {
+          this.dom.awCode.textContent = currentWeapon.code;
+        }
+      }
+      if (this.dom.awAmmo) {
+        this.dom.awAmmo.textContent = currentWeapon.infinite ? '∞ INF' : `${currentAmmoVal}발`;
+        this.dom.awAmmo.classList.toggle('low-ammo', isLowAmmo);
+      }
+    }
+
+    if (this.dom.touchWeaponLabel) {
+      this.dom.touchWeaponLabel.textContent = currentWeapon.code;
+    }
+    if (this.dom.touchWeaponAmmo) {
+      this.dom.touchWeaponAmmo.textContent = currentWeapon.infinite ? '∞ INF' : `${currentAmmoVal} AMMO`;
+    }
+    if (this.dom.touchWeaponBtn) {
+      this.dom.touchWeaponBtn.style.borderColor = currentWeapon.color;
+    }
 
     for (let i = 0; i < WEAPONS.length; i++) {
       const slotEl = this.weaponSlotEls[i];
@@ -1313,20 +1360,29 @@ class HyperDropGame {
       slotEl.classList.toggle('active', p.weaponId === i);
       const ammoEl = document.getElementById(`w-ammo-${i}`);
       if (ammoEl) {
-        ammoEl.textContent = WEAPONS[i].infinite ? 'INF' : String(p.ammo[i]);
+        ammoEl.textContent = WEAPONS[i].infinite ? '∞' : String(p.ammo[i]);
       }
     }
 
     if (this.announcerTimer <= 0 && this.dom.announcer.textContent !== '') {
       if (!p.alive) {
         this.dom.announcer.style.color = '#90a4c2';
+        this.dom.announcer.style.setProperty('--announcer-accent', '#90a4c2');
         this.dom.announcer.textContent = `DEPLOYING IN ${p.respawnTimer.toFixed(1)}s...`;
+        this.dom.announcer.classList.remove('is-empty');
       } else {
         this.dom.announcer.textContent = '';
+        this.dom.announcer.classList.add('is-empty');
       }
     } else if (!p.alive && this.announcerTimer <= 0) {
       this.dom.announcer.style.color = '#90a4c2';
+      this.dom.announcer.style.setProperty('--announcer-accent', '#90a4c2');
       this.dom.announcer.textContent = `DEPLOYING IN ${p.respawnTimer.toFixed(1)}s...`;
+      this.dom.announcer.classList.remove('is-empty');
+    } else if (this.announcerTimer > 0 && this.announcerTimer < 0.38) {
+      this.dom.announcer.style.opacity = String(Math.max(0.15, (this.announcerTimer / 0.38) * 0.78));
+    } else if (this.announcerTimer >= 0.38) {
+      this.dom.announcer.style.opacity = '0.78';
     }
   }
 
