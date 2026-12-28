@@ -63,20 +63,43 @@
         </div>
       </div>
 
-      <!-- Center: Tournament Scoreboard Crown & Compact Center Killfeed -->
+      <!-- Center: Tournament Scoreboard Crown, Conquest Territory Bar & Compact Center Killfeed -->
       <div class="hud-center-status">
         <div class="tournament-crown">
           <div class="crown-side">
-            <span class="crown-sub">RANKING</span>
-            <span id="hud-player-rank" class="crown-stat">#1</span>
+            <span id="hud-left-label" class="crown-sub">BLUE TEAM</span>
+            <span id="hud-player-rank" class="crown-stat">1 SEC</span>
           </div>
           <div class="crown-core">
-            <span id="hud-arena-mode" class="arena-mode">MAP 01 // COLISEUM SPIRE</span>
-            <span id="hud-timer" class="arena-clock">00:00</span>
+            <span id="hud-arena-mode" class="arena-mode">MAP 01 // FRONTLINE CONQUEST</span>
+            <span id="hud-timer" class="arena-clock">10:00</span>
           </div>
           <div class="crown-side">
             <span class="crown-sub">ALTITUDE</span>
             <span id="hud-altitude" class="crown-stat">1F</span>
+          </div>
+        </div>
+
+        <!-- Battlefield-Style 7-Sector Territory Tug-of-War Status Bar (Active in MAP 01 Conquest!) -->
+        <div id="conquest-hud-bar" class="conquest-hud-bar" role="region" aria-label="Territory Ownership">
+          <div class="cq-team-score cq-blue">
+            <span class="cq-team-tag">BLUE</span>
+            <strong id="cq-blue-count">1</strong>
+          </div>
+          <div id="cq-sector-pills" class="cq-sector-pills">
+            <!-- Populated dynamically with [A]..[G] sector badges -->
+          </div>
+          <div class="cq-team-score cq-red">
+            <strong id="cq-red-count">1</strong>
+            <span class="cq-team-tag">RED</span>
+          </div>
+        </div>
+
+        <!-- Player Active 10.0s Territory Capture Prompt (Shown when standing inside a sector!) -->
+        <div id="conquest-capture-prompt" class="conquest-capture-prompt hidden" role="status">
+          <span id="cq-cap-text" class="cq-cap-text">🚩 CAPTURING [B] BRAVO // 4.2s / 10.0s</span>
+          <div class="cq-cap-track">
+            <div id="cq-cap-fill" class="cq-cap-fill" style="width: 0%"></div>
           </div>
         </div>
 
@@ -106,7 +129,7 @@
         </div>
         <div class="hud-actions">
           <button id="btn-map-switch" class="sys-btn map-hud-btn" type="button" title="아레나 맵 전환 (클릭 시 전환)">
-            MAP 01: 콜로세움
+            MAP 01: 팀 진지 점령전
           </button>
           <button id="btn-difficulty" class="sys-btn diff-hud-btn" type="button" title="봇 AI 난이도 전환">
             AI: NORMAL
@@ -191,48 +214,56 @@
       <div class="briefing-frame">
         <div class="briefing-hero">
           <div class="hero-copy">
-            <div class="edition-line">HYPER-VERTICAL ARENA TOURNAMENT // EDITION 2.5</div>
+            <div class="edition-line">HYPER-VERTICAL ARENA TOURNAMENT // EDITION 3.0 CONQUEST</div>
             <h1>HYPER DROP<span>GLADIATOR</span></h1>
-            <p class="subtitle">메탈슬러그식 헤비 메카닉 타격감 &times; 퀘이크 3 5층 수직 아레나 &amp; 삼거리 상성 공방 슈터</p>
+            <p class="subtitle">메탈슬러그식 타격감 &times; 배틀필드식 4vs4 대형 수직 진지 점령전(땅따먹기) &amp; 아레나 슈터</p>
           </div>
           <div class="hero-badge-card">
             <div class="badge-metric">
-              <span class="m-num">2 MAPS</span>
-              <span class="m-lbl">ARENA MODES</span>
+              <span class="m-num">7 BASES</span>
+              <span class="m-lbl">10s CAPTURE</span>
             </div>
             <div class="badge-metric">
-              <span class="m-num">300</span>
-              <span class="m-lbl">HP + SHIELD</span>
+              <span class="m-num">10:00</span>
+              <span class="m-lbl">TIME LIMIT</span>
             </div>
             <div class="badge-metric">
-              <span class="m-num">FFA</span>
-              <span class="m-lbl">5 GLADIATORS</span>
+              <span class="m-num">4 vs 4</span>
+              <span class="m-lbl">BLUE vs RED</span>
             </div>
           </div>
         </div>
 
-        <!-- Arena Map Selector (Map 01: Coliseum Spire vs Map 02: Trinity Crossroads) -->
-        <div class="map-select-panel" role="radiogroup" aria-label="아레나 맵 선택">
+        <!-- Arena Map & Mode Selector (Map 01: 4v4 Team Conquest, Map 02: Trinity Crossroads, Map 03: Coliseum Spire) -->
+        <div class="map-select-panel" role="radiogroup" aria-label="아레나 맵 및 모드 선택">
           <div class="diff-panel-header">
-            <span class="diff-title map-panel-title">ARENA MAP SELECT // 전투 맵 선택</span>
-            <span id="map-desc-text" class="diff-desc">표준 5층 오픈 아레나 · 중앙 3F 유니크 ARC 쟁탈전 &amp; 최상층 호밍 노바</span>
+            <span class="diff-title map-panel-title">ARENA MODE &amp; MAP SELECT // 전투 모드 선택</span>
+            <span id="map-desc-text" class="diff-desc">4vs4 팀 땅따먹기 (4400x3400 초대형 6층 전장) · 7개 진지 10초 체류 점령(이탈 시 0초 초기화) · 10분 종료 시 다수 영토 보유 팀 승리!</span>
           </div>
-          <div id="map-buttons" class="map-btn-grid">
-            <button type="button" class="map-option active" data-map="coliseum">
+          <div id="map-buttons" class="map-btn-grid three-cols">
+            <button type="button" class="map-option map-conquest-card active" data-map="conquest">
               <div class="map-opt-top">
-                <span class="map-badge">MAP 01</span>
-                <span class="map-name-en">COLISEUM SPIRE</span>
+                <span class="map-badge conquest-badge">MAP 01 &middot; MAIN</span>
+                <span class="map-name-en">FRONTLINE CONQUEST</span>
               </div>
-              <span class="map-name-kr">5층 수직 콜로세움 (표준 난전)</span>
-              <span class="map-gimmick">오픈 5층 고도전 &middot; 중앙 3F 유니크 전기총(ARC) 쟁탈전</span>
+              <span class="map-name-kr">4vs4 대형 팀 진지 점령전 (10분 땅따먹기)</span>
+              <span class="map-gimmick">4400&times;3400 6층 확장맵 &middot; 7거점 10초 점령 &amp; 요새 구축(이탈 시 0초 리셋) &middot; 적 ◆마커 + 팀킬 ON(아군 무보복)</span>
             </button>
             <button type="button" class="map-option map2-card" data-map="trinity">
               <div class="map-opt-top">
-                <span class="map-badge map2-badge">MAP 02 &middot; NEW</span>
+                <span class="map-badge map2-badge">MAP 02 &middot; FFA</span>
                 <span class="map-name-en">TRINITY CROSSROADS</span>
               </div>
-              <span class="map-name-kr">삼거리 공방전 (창 vs 방패 상성 기믹)</span>
-              <span class="map-gimmick">중앙 천장개방 탈출구 &middot; ◀좌측 붉은 터널 [결전무기 HYPER-CANON] vs 우측 황금 터널 [30초 무적 코어]▶</span>
+              <span class="map-name-kr">삼거리 공방전 (창 vs 방패 개인전)</span>
+              <span class="map-gimmick">중앙 천장개방 탈출구 &middot; ◀좌측 [결전무기 HYPER-CANON] vs 우측 [30초 무적 코어]▶</span>
+            </button>
+            <button type="button" class="map-option" data-map="coliseum">
+              <div class="map-opt-top">
+                <span class="map-badge">MAP 03 &middot; FFA</span>
+                <span class="map-name-en">COLISEUM SPIRE</span>
+              </div>
+              <span class="map-name-kr">5층 수직 콜로세움 (표준 개인전)</span>
+              <span class="map-gimmick">오픈 5층 고도전 &middot; 중앙 3F 유니크 전기총(ARC) 1정 쟁탈전</span>
             </button>
           </div>
         </div>
@@ -265,10 +296,10 @@
 
         <div class="briefing-columns">
           <div class="info-block">
-            <h2>CORE MECHANIC // 삼거리 창 vs 방패 &amp; 고공 기동</h2>
+            <h2>CONQUEST RULES // 10초 진지 구축 &amp; 10분 영토 결전</h2>
             <ul>
-              <li><strong>삼거리 상성 (MAP 02):</strong> 우측 터널의 <strong>30초 무적 코어</strong>는 모든 일반 무기의 데미지를 <code>0</code>으로 무효화합니다. 이를 격파하려면 좌측 붉은 터널의 1정 한정 결전 무기 <strong>HYPER-CANON</strong>으로 보호막을 관통·파쇄(<code>SHIELD BREAKER!</code>)하세요!</li>
-              <li><strong>근중거리 자동조준 &amp; 천장 개방 탈출:</strong> 중앙 스폰 통로는 천장이 뚫려 있어 <code>HI-JUMP(E/Q)</code>와 <strong>부스터(Shift/BOOST)</strong>로 단숨에 상층부로 탈출할 수 있습니다.</li>
+              <li><strong>배틀필드식 10초 점령 &amp; 요새화:</strong> 아군이 거점 구역(<code>A~G</code>) 안에 1명이라도 <strong>10.0초</strong> 머물면 영토를 빼앗고 좌우 <strong>전술 방벽 + 체력/아머 보급 진지</strong>가 구축됩니다. 점령 완료 전 구역을 비우면 <strong>즉시 0.0초부터 다시 시작</strong>됩니다!</li>
+              <li><strong>10분 최종 영토 승부 &amp; 팀킬 규칙:</strong> 모든 땅을 점령해도 조기 종료되지 않으며, <strong>10:00 타이머 종료 시 더 많은 땅을 차지한 팀이 최종 승리</strong>합니다. 적은 머리 위 <code>◆ ENEMY</code> 마커로 식별되며 <strong>아군 오사(팀킬)가 가능</strong>하지만 아군 봇은 절대 보복하지 않습니다.</li>
             </ul>
           </div>
 
@@ -279,8 +310,8 @@
               <li><span class="w-tag w2">02 SCATTER</span> 근접 8발 폭딜 샷건 + 링아웃 강넉백</li>
               <li><span class="w-tag w3">03 TRI-ROCKET</span> 3연발 마이크로 미사일 + 로켓 점프</li>
               <li><span class="w-tag w4">04 ARC CANNON ★1정</span> 맵 내 1정 유니크 전격포 (사망 시 드롭)</li>
-              <li><span class="w-tag w5">05 NOVA CORE</span> 최상층 스폰 적 자동 추적 초광역 폭발탄</li>
-              <li><span class="w-tag w6">06 HYPER-CANON ★결전</span> MAP 02 좌측 1정 한정 · <strong>30초 무적 관통/파쇄 BFG!</strong></li>
+              <li><span class="w-tag w5">05 NOVA CORE</span> 적군 전용 자동 추적 초광역 폭발탄</li>
+              <li><span class="w-tag w6">06 HYPER-CANON ★결전</span> 1정 한정 · <strong>30초 무적 관통/파쇄 BFG!</strong></li>
             </ul>
             <div class="controls-summary">
               <div><strong>PC:</strong> <code>A/D</code> 이동 · <code>W/Space</code> 점프 · <code>E/Q</code> 고공도약 · <code>Shift/우클릭</code> 역분사 부스터 · <code>1~6/휠</code> 무기 · <code>F</code> 전체화면</div>

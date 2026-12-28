@@ -329,6 +329,44 @@ export class SoundEngine {
     });
   }
 
+  // Rising tactical sonar tick every second while player captures a Conquest Sector (0s -> 10s)
+  playCaptureTick(ratio = 0.5) {
+    if (!this._canPlay(1)) return;
+    const t = this.ctx.currentTime;
+    if (this.lastCapTickTime && t - this.lastCapTickTime < 0.85) return;
+    this.lastCapTickTime = t;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    const freq = 520 + Math.max(0, Math.min(1, ratio)) * 560;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.14, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.09);
+  }
+
+  // Battlefield-style Outpost Fortified horn/chord (heroic cyan chord for BLUE capture, tense warning chord for RED)
+  playSectorCapture(isBlueTeam = true) {
+    if (!this._canPlay(1)) return;
+    const t = this.ctx.currentTime;
+    const notes = isBlueTeam ? [392, 493.88, 587.33, 783.99] : [311.13, 277.18, 220];
+    notes.forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = isBlueTeam ? 'triangle' : 'sawtooth';
+      const start = t + idx * 0.065;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(isBlueTeam ? 0.2 : 0.16, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.3);
+    });
+  }
+
   _burstNoise(duration, cutoffFreq, filterType = 'lowpass', volume = 0.25) {
     if (!this.noiseBuffer || !this.ctx || !Number.isFinite(volume) || volume <= 0.002) return;
     const t = this.ctx.currentTime;

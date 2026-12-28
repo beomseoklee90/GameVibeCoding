@@ -2,6 +2,7 @@
 
 import {
   ARENA,
+  CONQUEST_CONFIG,
   PHYSICS,
   COMBAT,
   AIM_ASSIST,
@@ -11,16 +12,26 @@ import {
   PLATFORMS,
   PICKUP_PADS,
   SPAWN_POINTS,
+  SECTOR_DEFS,
   DIFFICULTY_PRESETS,
   DEFAULT_DIFFICULTY,
   getActiveMapId,
 } from './config.js';
 
 export class Fighter {
-  constructor({ id, name, isPlayer = false, color = '#00e5ff', visor = '#ffffff', skill = 0.8 }) {
+  constructor({
+    id,
+    name,
+    isPlayer = false,
+    team = null,
+    color = '#00e5ff',
+    visor = '#ffffff',
+    skill = 0.8,
+  }) {
     this.id = id;
     this.name = name;
     this.isPlayer = isPlayer;
+    this.team = team; // 'blue' | 'red' | null (FFA)
     this.color = color;
     this.visor = visor;
     this.skill = skill;
@@ -41,12 +52,12 @@ export class Fighter {
     this.alive = true;
     this.respawnTimer = 0;
 
-    // 30-Second Golden Aegis Invincibility Buff (Map 2 Right Tunnel Core)
+    // 30-Second Golden Aegis Invincibility Buff
     this.invincibleTimer = 0;
     this.invincibleMax = COMBAT.INVINCIBLE_DURATION_SEC;
     this.immuneTextCooldown = 0;
 
-    // Weapon inventory: slot 0 (Pulse MG) always unlocked; supports all 6 weapons (0..5 including HYPER-CANON)
+    // Weapon inventory (0..5 including HYPER-CANON)
     this.unlocked = WEAPONS.map((_, idx) => idx === 0);
     this.ammo = WEAPONS.map((w) => (w.infinite ? 999 : 0));
     this.weaponId = 0;
@@ -67,16 +78,18 @@ export class Fighter {
     this.fallDangerRatio = 0;
     this.predictedImpactY = null;
 
-    // Hit Flash & Attribution for Knockback Ring-out / Fall Kills
+    // Hit Flash & Attribution for Knockback Ring-out Kills
     this.hitFlashTimer = 0;
     this.lastAttackerId = null;
     this.lastAttackWeapon = null;
     this.lastHitTimer = 0;
 
-    // Match Stats
+    // Match & Conquest Stats
     this.frags = 0;
     this.deaths = 0;
     this.ringOutKills = 0;
+    this.captures = 0;
+    this.teamKills = 0;
     this.streak = 0;
 
     // Bot AI Memory
@@ -84,6 +97,7 @@ export class Fighter {
       thinkTimer: 0,
       targetEnemyId: null,
       goalPickupIndex: -1,
+      goalSectorId: null,
       strafeDir: 1,
       strafeTimer: 0,
       triggerResting: false,
@@ -94,26 +108,53 @@ export class Fighter {
     };
   }
 
-  spawn(fighters = []) {
-    // Pick farthest spawn point from living enemies
-    let bestPt = SPAWN_POINTS[Math.floor(Math.random() * SPAWN_POINTS.length)];
-    let bestMinDist = -1;
+  isTeammate(other) {
+    return Boolean(this.team && other && this.team === other.team && this.id !== other.id);
+  }
 
-    for (const pt of SPAWN_POINTS) {
-      let minDist = Infinity;
-      for (const f of fighters) {
-        if (f.id !== this.id && f.alive) {
-          const d = Math.hypot(f.x - pt.x, f.y - pt.y);
-          if (d < minDist) minDist = d;
+  isEnemy(other) {
+    return Boolean(other && this.id !== other.id && (!this.team || this.team !== other.team));
+  }
+
+  spawn(fighters = [], sectors = []) {
+    // Build candidate spawn points: team base spawns + any uncontested Fortified Sectors owned by our team!
+    let candidates = SPAWN_POINTS;
+    if (this.team) {
+      const teamBasePts = SPAWN_POINTS.filter((pt) => !pt.team || pt.team === this.team);
+      const ownedSectorPts = [];
+      for (let i = 0; i < sectors.length; i++) {
+        const s = sectors[i];
+        const enemyInside = this.team === 'blue' ? s.redCount > 0 : s.blueCount > 0;
+        if (s.owner === this.team && !enemyInside && !s.contested) {
+          ownedSectorPts.push({ x: s.x, y: s.y - 72, team: this.team, isOutpost: true });
         }
       }
-      if (minDist > bestMinDist) {
-        bestMinDist = minDist;
+      candidates = [...teamBasePts, ...ownedSectorPts];
+      if (candidates.length === 0) candidates = SPAWN_POINTS;
+    }
+
+    // Pick candidate with safe distance from living enemies (with slight randomness among safe outposts)
+    let bestPt = candidates[Math.floor(Math.random() * candidates.length)];
+    let bestScore = -Infinity;
+
+    for (const pt of candidates) {
+      let minEnemyDist = Infinity;
+      for (const f of fighters) {
+        if (f.alive && this.isEnemy(f)) {
+          const d = Math.hypot(f.x - pt.x, f.y - pt.y);
+          if (d < minEnemyDist) minEnemyDist = d;
+        }
+      }
+      const clampedSafe = Math.min(1200, minEnemyDist);
+      const forwardBonus = pt.isOutpost ? 260 + Math.random() * 240 : Math.random() * 180;
+      const score = clampedSafe + forwardBonus;
+      if (score > bestScore) {
+        bestScore = score;
         bestPt = pt;
       }
     }
 
-    this.x = bestPt.x + (Math.random() - 0.5) * 36;
+    this.x = bestPt.x + (Math.random() - 0.5) * 48;
     this.y = bestPt.y;
     this.vx = 0;
     this.vy = 0;
@@ -179,7 +220,6 @@ export class Fighter {
     return Boolean(this.alive && this.invincibleTimer > 0);
   }
 
-  // Raycast straight down to find landing Y
   computeGroundImpactY() {
     const footY = this.y + this.h * 0.5;
     let closestY = null;
@@ -194,6 +234,190 @@ export class Fighter {
       }
     }
     return closestY;
+  }
+}
+
+// ============================================================================
+// BATTLEFIELD-STYLE TEAM CONQUEST SECTORS (10.0s Stay-to-Capture, Leave = 0.0s Reset!)
+// ============================================================================
+export function createSectors() {
+  return SECTOR_DEFS.map((def) => ({
+    ...def,
+    owner: def.initialOwner || null, // 'blue' | 'red' | null
+    capturingTeam: null,             // 'blue' | 'red' | null
+    progress: 0,                     // 0.0 .. 10.0 seconds
+    contested: false,
+    blueCount: 0,
+    redCount: 0,
+    blueHoldSec: 0,                  // Cumulative hold time tie-breaker stat
+    redHoldSec: 0,
+    fortifyAnim: def.initialOwner ? 1 : 0,
+    healTickTimer: 0,
+  }));
+}
+
+export function isFighterInSector(fighter, sector) {
+  if (!fighter || !fighter.alive || !sector) return false;
+  const footY = fighter.y + fighter.h * 0.5;
+  return (
+    Math.abs(fighter.x - sector.x) <= sector.halfW &&
+    footY <= sector.y + 22 &&
+    fighter.y >= sector.y - sector.height
+  );
+}
+
+export function updateSectors(sectors, fighters, dt, world) {
+  if (!sectors || sectors.length === 0) return;
+  const { vfx, audio, player, onArcEvent } = world;
+  const capTarget = CONQUEST_CONFIG.CAPTURE_TIME_SEC;
+
+  for (let i = 0; i < sectors.length; i++) {
+    const s = sectors[i];
+    if (s.owner === 'blue') s.blueHoldSec += dt;
+    else if (s.owner === 'red') s.redHoldSec += dt;
+
+    if (s.fortifyAnim > 0 && s.fortifyAnim < 1) {
+      s.fortifyAnim = Math.min(1, s.fortifyAnim + dt * 2.5);
+    }
+
+    const blueInside = [];
+    const redInside = [];
+    let playerInThisSector = false;
+
+    for (let j = 0; j < fighters.length; j++) {
+      const f = fighters[j];
+      if (!f.alive || !f.team) continue;
+      if (isFighterInSector(f, s)) {
+        if (f.team === 'blue') blueInside.push(f);
+        else if (f.team === 'red') redInside.push(f);
+        if (f.isPlayer) playerInThisSector = true;
+      }
+    }
+
+    s.blueCount = blueInside.length;
+    s.redCount = redInside.length;
+
+    // MANDATORY RULE: If the team currently capturing vacates the territory (0 people left), reset progress back to 0.0s!
+    if (s.capturingTeam === 'blue' && s.blueCount === 0) {
+      s.progress = 0;
+      s.capturingTeam = null;
+    } else if (s.capturingTeam === 'red' && s.redCount === 0) {
+      s.progress = 0;
+      s.capturingTeam = null;
+    }
+
+    if (s.blueCount > 0 && s.redCount > 0) {
+      // Both teams inside the outpost -> CONTESTED firefight! Clear enemies out to finish capture!
+      s.contested = true;
+    } else if (s.blueCount > 0 && s.redCount === 0) {
+      s.contested = false;
+      if (s.owner !== 'blue') {
+        if (s.capturingTeam !== 'blue') {
+          s.capturingTeam = 'blue';
+          s.progress = 0;
+        }
+        s.progress = Math.min(capTarget, s.progress + dt);
+        if (playerInThisSector && audio && audio.playCaptureTick) {
+          audio.playCaptureTick(s.progress / capTarget);
+        }
+        if (s.progress >= capTarget) {
+          const prevOwner = s.owner;
+          s.owner = 'blue';
+          s.progress = 0;
+          s.capturingTeam = null;
+          s.fortifyAnim = 0.05;
+          blueInside.forEach((bf) => {
+            bf.captures = (bf.captures || 0) + 1;
+          });
+          if (vfx) {
+            vfx.shockwaves.push({
+              x: s.x,
+              y: s.y - 30,
+              r: 16,
+              maxR: s.halfW * 0.95,
+              color: '#00e5ff',
+              lineWidth: 9,
+              life: 0.36,
+              maxLife: 0.36,
+            });
+            vfx.spawnHitSparks(s.x, s.y - 40, -Math.PI * 0.5, '#00e5ff', 24);
+          }
+          if (audio && audio.playSectorCapture) audio.playSectorCapture(true);
+          if (onArcEvent) {
+            onArcEvent('sector_captured', blueInside[0], s.x, s.y, {
+              sector: s,
+              team: 'blue',
+              prevOwner,
+              playerInvolved: playerInThisSector,
+            });
+          }
+        }
+      } else {
+        // Fortified Allied Outpost -> Supply & Heal Garrisoned Blue Troops!
+        s.progress = 0;
+        s.capturingTeam = null;
+        for (let k = 0; k < blueInside.length; k++) {
+          const bf = blueInside[k];
+          bf.hp = Math.min(COMBAT.MAX_HP, bf.hp + CONQUEST_CONFIG.GARRISON_HEAL_HP_PER_SEC * dt);
+          bf.armor = Math.min(COMBAT.MAX_ARMOR, bf.armor + CONQUEST_CONFIG.GARRISON_HEAL_ARMOR_PER_SEC * dt);
+        }
+      }
+    } else if (s.redCount > 0 && s.blueCount === 0) {
+      s.contested = false;
+      if (s.owner !== 'red') {
+        if (s.capturingTeam !== 'red') {
+          s.capturingTeam = 'red';
+          s.progress = 0;
+        }
+        s.progress = Math.min(capTarget, s.progress + dt);
+        if (s.progress >= capTarget) {
+          const prevOwner = s.owner;
+          s.owner = 'red';
+          s.progress = 0;
+          s.capturingTeam = null;
+          s.fortifyAnim = 0.05;
+          redInside.forEach((rf) => {
+            rf.captures = (rf.captures || 0) + 1;
+          });
+          if (vfx) {
+            vfx.shockwaves.push({
+              x: s.x,
+              y: s.y - 30,
+              r: 16,
+              maxR: s.halfW * 0.95,
+              color: '#ff2a54',
+              lineWidth: 9,
+              life: 0.36,
+              maxLife: 0.36,
+            });
+            vfx.spawnHitSparks(s.x, s.y - 40, -Math.PI * 0.5, '#ff2a54', 24);
+          }
+          if (audio && audio.playSectorCapture) audio.playSectorCapture(false);
+          if (onArcEvent) {
+            onArcEvent('sector_captured', redInside[0], s.x, s.y, {
+              sector: s,
+              team: 'red',
+              prevOwner,
+              playerInvolved: false,
+            });
+          }
+        }
+      } else {
+        // Fortified Red Outpost -> Supply & Heal Garrisoned Red Troops!
+        s.progress = 0;
+        s.capturingTeam = null;
+        for (let k = 0; k < redInside.length; k++) {
+          const rf = redInside[k];
+          rf.hp = Math.min(COMBAT.MAX_HP, rf.hp + CONQUEST_CONFIG.GARRISON_HEAL_HP_PER_SEC * dt);
+          rf.armor = Math.min(COMBAT.MAX_ARMOR, rf.armor + CONQUEST_CONFIG.GARRISON_HEAL_ARMOR_PER_SEC * dt);
+        }
+      }
+    } else {
+      // Zone completely empty -> reset capture timer to 0.0s!
+      s.contested = false;
+      s.progress = 0;
+      s.capturingTeam = null;
+    }
   }
 }
 
@@ -666,7 +890,7 @@ function applyPlayerAimAssist(player, rawAimAngle, usingTouchAim, fighters) {
   // Pass 1: Nearest unobstructed enemy within directional cone (or 360° ultra-close 190px self-defense bubble on touch!)
   for (let i = 0; i < fighters.length; i++) {
     const enemy = fighters[i];
-    if (!enemy.alive || enemy.id === player.id) continue;
+    if (!enemy.alive || !player.isEnemy(enemy)) continue;
 
     const ex = enemy.x;
     const ey = enemy.y - 6;
@@ -711,7 +935,7 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
     fighter.lockOnTargetId = null;
     fighter.respawnTimer -= dt;
     if (fighter.respawnTimer <= 0) {
-      fighter.spawn(fighters);
+      fighter.spawn(fighters, world.sectors || []);
       vfx.spawnHitSparks(fighter.x, fighter.y, -Math.PI * 0.5, fighter.color, 16);
     }
     return;
@@ -1142,6 +1366,7 @@ function fireArcLightning(shooter, mx, my, shotAngle, wSpec, world) {
 
 export function updateProjectiles(projectiles, fighters, dt, world) {
   const { vfx, player } = world;
+  const sectors = world.sectors || [];
 
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
@@ -1154,13 +1379,15 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
       continue;
     }
 
-    // Homing Nova tracking nearest living enemy!
+    const owner = fighters.find((f) => f.id === p.ownerId) || null;
+
+    // Homing Nova tracking nearest living ENEMY (does not auto-steer onto friendly teammates, though explosion still deals Friendly Fire!)
     if (p.type === 'nova') {
       let nearest = null;
       let nearestDist = 1150;
       for (let j = 0; j < fighters.length; j++) {
         const f = fighters[j];
-        if (!f.alive || f.id === p.ownerId) continue;
+        if (!f.alive || (owner ? !owner.isEnemy(f) : f.id === p.ownerId)) continue;
         const d = Math.hypot(f.x - p.x, f.y - p.y);
         if (d < nearestDist) {
           nearestDist = d;
@@ -1184,7 +1411,7 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
         p.zapTimer = 0.11;
         for (let j = 0; j < fighters.length; j++) {
           const f = fighters[j];
-          if (!f.alive || f.id === p.ownerId) continue;
+          if (!f.alive || (owner ? !owner.isEnemy(f) : f.id === p.ownerId)) continue;
           const d = Math.hypot(f.x - p.x, f.y - p.y);
           if (d < 205 && hasClearLineOfSight(p.x, p.y, f.x, f.y - 6)) {
             vfx.spawnLightningArc(p.x, p.y, f.x, f.y - 6, '#ff1e56');
@@ -1229,6 +1456,29 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
       continue;
     }
 
+    // Fortified Outpost Tactical Energy Barricade Cover (blocks hostile bullets/shotgun pellets while letting owning team shoot out!)
+    if ((p.type === 'bullet' || p.type === 'shotgun') && owner && owner.team && sectors.length > 0) {
+      let blockedByBarricade = false;
+      for (let sIdx = 0; sIdx < sectors.length; sIdx++) {
+        const s = sectors[sIdx];
+        if (!s.owner || s.owner === owner.team) continue;
+        if (p.y >= s.y - 64 && p.y <= s.y + 4) {
+          const leftWallX = s.x - s.halfW + 16;
+          const rightWallX = s.x + s.halfW - 16;
+          if (Math.abs(p.x - leftWallX) <= 12 || Math.abs(p.x - rightWallX) <= 12) {
+            const shieldColor = s.owner === 'blue' ? '#00e5ff' : '#ff2a54';
+            vfx.spawnHitSparks(p.x, p.y, p.angle + Math.PI, shieldColor, 6);
+            blockedByBarricade = true;
+            break;
+          }
+        }
+      }
+      if (blockedByBarricade) {
+        projectiles.splice(i, 1);
+        continue;
+      }
+    }
+
     // Platform Collision
     let hitPlat = false;
     for (let j = 0; j < PLATFORMS.length; j++) {
@@ -1251,36 +1501,36 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
       continue;
     }
 
-    // Fighter Direct Hit Check (HYPER sphere has wider lethal core radius!)
+    // Fighter Direct Hit Check (Hits BOTH Enemies AND Same-Team Allies -> Friendly Fire Enabled!)
     const hitPadX = p.type === 'hyper' ? 18 : 0;
     const hitPadY = p.type === 'hyper' ? 14 : 0;
-    let hitEnemy = null;
+    let hitTarget = null;
     for (let j = 0; j < fighters.length; j++) {
       const f = fighters[j];
       if (!f.alive || f.id === p.ownerId) continue;
       if (Math.abs(p.x - f.x) <= f.w * 0.62 + hitPadX && Math.abs(p.y - f.y) <= f.h * 0.58 + hitPadY) {
-        hitEnemy = f;
+        hitTarget = f;
         break;
       }
     }
 
-    if (hitEnemy) {
+    if (hitTarget) {
       if (p.splashRadius > 0) {
         world.triggerHitStop(p.hitStop);
-        explodeProjectile(p, fighters, world, hitEnemy);
+        explodeProjectile(p, fighters, world, hitTarget);
       } else {
         const dirX = Math.cos(p.angle);
         const dirY = Math.sin(p.angle);
-        if (!hitEnemy.isInvincible() || p.piercesInvincible) {
-          hitEnemy.vx += dirX * p.knockback;
-          hitEnemy.vy += dirY * p.knockback * 0.55 - 65;
+        if (!hitTarget.isInvincible() || p.piercesInvincible) {
+          hitTarget.vx += dirX * p.knockback;
+          hitTarget.vy += dirY * p.knockback * 0.55 - 65;
         }
         vfx.spawnHitSparks(p.x, p.y, p.angle + Math.PI, p.color, p.type === 'shotgun' ? 7 : 5);
 
-        if (p.hitStop > 0 && (p.ownerId === player.id || hitEnemy.isPlayer)) {
+        if (p.hitStop > 0 && (p.ownerId === player.id || hitTarget.isPlayer)) {
           world.triggerHitStop(p.hitStop);
         }
-        applyDamage(hitEnemy, p.damage, p.ownerId, WEAPONS[p.weaponId].code, world, {
+        applyDamage(hitTarget, p.damage, p.ownerId, WEAPONS[p.weaponId].code, world, {
           piercesInvincible: Boolean(p.piercesInvincible),
         });
       }
@@ -1337,7 +1587,7 @@ function explodeProjectile(p, fighters, world, directHitTarget = null) {
     const rawDmg = Math.round(p.damage * falloff * (isSelf ? selfMult : 1.0));
     if (rawDmg > 0) {
       applyDamage(f, rawDmg, isSelf ? f.lastAttackerId : p.ownerId, WEAPONS[p.weaponId].code, world, {
-        // Don't break own shield from self-splash; pierce enemy shields!
+        // Don't break own shield from self-splash; pierce shields on all other targets!
         piercesInvincible: Boolean(p.piercesInvincible && !isSelf),
       });
     }
@@ -1347,6 +1597,11 @@ function explodeProjectile(p, fighters, world, directHitTarget = null) {
 export function applyDamage(victim, amount, attackerId, weaponLabel, world, options = {}) {
   if (!victim.alive || amount <= 0) return 0;
 
+  const attacker =
+    attackerId !== null && attackerId !== undefined && world.fighters
+      ? world.fighters.find((f) => f.id === attackerId) || null
+      : null;
+  const isFriendlyFire = Boolean(attacker && attacker.isTeammate(victim));
   const piercesInvincible = Boolean(options.piercesInvincible || weaponLabel === 'HYPER');
 
   // ==========================================================================
@@ -1395,13 +1650,11 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world, opti
       world.vfx.spawnFloatingText(victim.x, victim.y - 58, '💥 SHIELD BREAKER!', '#ff1e56', 22);
     }
     if (world.onArcEvent) {
-      const attacker = world.fighters ? world.fighters.find((f) => f.id === attackerId) || null : null;
       world.onArcEvent('shield_breaker', attacker, victim.x, victim.y, victim);
     }
   }
 
   // Scale incoming bot damage against the human player according to selected difficulty
-  // (HYPER-CANON critical counter retains full lethal punch!)
   const diffCfg = world.difficulty || DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
   let finalAmount = amount;
   if (
@@ -1415,7 +1668,8 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world, opti
   }
 
   victim.hitFlashTimer = 0.095;
-  if (attackerId !== null && attackerId !== undefined && attackerId !== victim.id) {
+  // IMPORTANT: Never store a Friendly-Fire attacker in lastAttackerId so allies NEVER hold a grudge or attribute revenge!
+  if (attackerId !== null && attackerId !== undefined && attackerId !== victim.id && !isFriendlyFire) {
     victim.lastAttackerId = attackerId;
     victim.lastAttackWeapon = weaponLabel;
     victim.lastHitTimer = 4.5;
@@ -1431,18 +1685,32 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world, opti
   victim.hp -= hpDmg;
 
   if (world.player && attackerId === world.player.id && !victim.isPlayer) {
-    world.audio.playHitConfirm(victim.hp <= 0);
-    world.vfx.spawnFloatingText(
-      victim.x + (Math.random() - 0.5) * 18,
-      victim.y - 34,
-      piercesInvincible ? `CRIT -${finalAmount}!` : `-${finalAmount}`,
-      piercesInvincible || victim.hp <= 0 ? '#ff1e56' : '#ffd43b',
-      piercesInvincible || victim.hp <= 0 ? 20 : 14
-    );
+    if (world.audio) world.audio.playHitConfirm(victim.hp <= 0);
+    if (world.vfx) {
+      if (isFriendlyFire) {
+        world.vfx.spawnFloatingText(
+          victim.x + (Math.random() - 0.5) * 16,
+          victim.y - 38,
+          victim.hp <= 0 ? `⚠️ TEAMKILL! -${finalAmount}` : `⚠️ ALLY HIT -${finalAmount}`,
+          '#ff9d1c',
+          victim.hp <= 0 ? 18 : 14
+        );
+      } else {
+        world.vfx.spawnFloatingText(
+          victim.x + (Math.random() - 0.5) * 18,
+          victim.y - 34,
+          piercesInvincible ? `CRIT -${finalAmount}!` : `-${finalAmount}`,
+          piercesInvincible || victim.hp <= 0 ? '#ff1e56' : '#ffd43b',
+          piercesInvincible || victim.hp <= 0 ? 20 : 14
+        );
+      }
+    }
   }
 
   if (victim.hp <= 0) {
-    world.vfx.spawnExplosion(victim.x, victim.y, piercesInvincible ? 165 : 115, victim.color, piercesInvincible);
+    if (world.vfx) {
+      world.vfx.spawnExplosion(victim.x, victim.y, piercesInvincible ? 165 : 115, victim.color, piercesInvincible);
+    }
     killFighter(victim, attackerId, weaponLabel, world);
   }
 
@@ -1480,24 +1748,31 @@ export function killFighter(victim, killerId, methodLabel, world) {
   }
 
   let killer = null;
-  if (killerId !== null && killerId !== undefined && killerId !== victim.id) {
+  if (killerId !== null && killerId !== undefined && killerId !== victim.id && world.fighters) {
     killer = world.fighters.find((f) => f.id === killerId) || null;
   }
 
+  const isTeamKill = Boolean(killer && killer.isTeammate(victim));
   const isRingOut = Boolean(methodLabel && methodLabel.includes('RING'));
   if (killer) {
-    killer.frags++;
-    killer.streak++;
-    if (isRingOut) {
-      killer.ringOutKills++;
+    if (isTeamKill) {
+      killer.teamKills = (killer.teamKills || 0) + 1;
+    } else {
+      killer.frags++;
+      killer.streak++;
+      if (isRingOut) {
+        killer.ringOutKills++;
+      }
     }
   } else {
     victim.frags = Math.max(0, victim.frags - 1);
   }
 
-  world.onKill(killer, victim, methodLabel);
+  if (world.onKill) {
+    world.onKill(killer, victim, methodLabel, isTeamKill);
+  }
 
-  // Drop unique weapons on death (Ring-Out rescues HYPER-CANON to Left Tunnel Pedestal, ARC to Top-Center!)
+  // Drop unique weapons on death (Ring-Out rescues HYPER-CANON to Shrine Pedestal, ARC to Top-Center!)
   if (wasCarryingHyper) {
     spawnDroppedUniqueWeapon(HYPER_RELIC.WEAPON_ID, victim, isRingOut, hyperRemainingAmmo, world);
   }
@@ -1534,8 +1809,10 @@ function resolveTunnelWaypoint(botX, botY, goalX, goalY) {
 }
 
 // ============================================================================
-// Quake 3 Style Free-For-All (FFA) Bot AI
-// + Map 2 Spear-vs-Shield Counter AI (Max Priority Left HYPER-CANON rush when any rival is Invincible!)
+// Quake 3 FFA + 4v4 Battlefield Conquest Squad AI
+// - STRICT NON-RETALIATION: Bots NEVER target same-team allies even after taking Friendly Fire or Teamkill!
+// - Conquest Objective AI: Bots advance toward unowned/threatened outposts and HOLD inside the zone for the full 10.0s capture!
+// - Spear-vs-Shield Counter AI: Max Priority HYPER-CANON rush when an enemy holds 30s Invincibility!
 // ============================================================================
 export function computeBotControl(
   bot,
@@ -1543,7 +1820,8 @@ export function computeBotControl(
   pickups,
   dt,
   difficulty = DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY],
-  droppedWeapons = []
+  droppedWeapons = [],
+  sectors = []
 ) {
   const diffCfg = difficulty || DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
   const ctrl = {
@@ -1573,19 +1851,17 @@ export function computeBotControl(
     bot.ai.triggerResting = Math.random() < (diffCfg.burstRestChance || 0);
   }
 
-  // Detect if ANY rival fighter currently holds the 30s Invincibility Buff!
+  // Detect if ANY ENEMY fighter currently holds the 30s Invincibility Buff! (Ignore allied invincibility!)
   let rivalInvincibleEnemy = null;
   for (let i = 0; i < fighters.length; i++) {
     const other = fighters[i];
-    if (other.alive && other.id !== bot.id && other.isInvincible()) {
+    if (other.alive && bot.isEnemy(other) && other.isInvincible()) {
       rivalInvincibleEnemy = other;
       break;
     }
   }
 
-  // 1. Select Combat Target:
-  // - If bot holds HYPER-CANON, prioritize hunting the Invincible rival to trigger SHIELD BREAKER!
-  // - If bot only has normal weapons, avoid wasting shots on an Invincible rival when mortal targets exist!
+  // 1. Select Combat Target (STRICTLY ENEMIES ONLY — ZERO TEAMMATE RETALIATION!)
   let bestEnemy = null;
   let bestEnemyDist = Infinity;
   let bestEnemyScore = Infinity;
@@ -1593,7 +1869,7 @@ export function computeBotControl(
 
   for (let i = 0; i < fighters.length; i++) {
     const other = fighters[i];
-    if (!other.alive || other.id === bot.id) continue;
+    if (!other.alive || !bot.isEnemy(other)) continue;
     const d = Math.hypot(other.x - bot.x, other.y - bot.y);
 
     let bountyWeight = d;
@@ -1612,7 +1888,61 @@ export function computeBotControl(
     }
   }
 
-  // 2. Evaluate Pickup Utility + MAX-PRIORITY HYPER-CANON COUNTER RUSH when a rival is Invincible!
+  // 1b. Conquest Outpost Objective Selection & 10-Second Capture Hold Check
+  let activeCaptureSector = null;
+  let goalSector = null;
+  if (bot.team && sectors && sectors.length > 0) {
+    // Check if bot is ALREADY inside a sector that needs capturing or defending!
+    for (let i = 0; i < sectors.length; i++) {
+      const s = sectors[i];
+      const enemyThreateningOwned =
+        s.owner === bot.team && (s.contested || (s.capturingTeam && s.capturingTeam !== bot.team));
+      if ((s.owner !== bot.team || enemyThreateningOwned) && isFighterInSector(bot, s)) {
+        activeCaptureSector = s;
+        break;
+      }
+    }
+
+    if (!activeCaptureSector) {
+      let bestSecScore = Infinity;
+      // Spread squad across sectors deterministically using bot.id offset so all 4 teammates don't stack on 1 outpost!
+      for (let i = 0; i < sectors.length; i++) {
+        const s = sectors[i];
+        const enemyCapturingOwned =
+          s.owner === bot.team && (s.contested || (s.capturingTeam && s.capturingTeam !== bot.team));
+        if (s.owner === bot.team && !enemyCapturingOwned) continue;
+
+        const d = Math.hypot(s.x - bot.x, (s.y - 24) - bot.y);
+        let priorityBonus = 0;
+        if (s.capturingTeam === bot.team && s.progress > 0) {
+          // Help finish an in-progress allied capture!
+          priorityBonus += 420 + s.progress * 60;
+        }
+        if (enemyCapturingOwned) {
+          // Rush to defend our outpost before the enemy completes 10s!
+          priorityBonus += 620;
+        } else if (s.owner === null) {
+          // Unclaimed neutral territory
+          priorityBonus += 340;
+        } else {
+          // Enemy fortified territory
+          priorityBonus += 220;
+        }
+        // Per-bot lane preference so squad fans out naturally across floors
+        if ((i + bot.id) % 3 === 0) {
+          priorityBonus += 260;
+        }
+
+        const score = d - priorityBonus;
+        if (score < bestSecScore) {
+          bestSecScore = score;
+          goalSector = s;
+        }
+      }
+    }
+  }
+
+  // 2. Evaluate Pickup Utility + MAX-PRIORITY HYPER-CANON COUNTER RUSH when an enemy is Invincible!
   let desiredPickup = null;
   let chasingContestedRelic = false;
   let chasingUltimateCounter = false;
@@ -1621,8 +1951,11 @@ export function computeBotControl(
   const onlyBasicGun = bot.weaponId === 0 && Math.random() < (diffCfg.highJumpGreed || 0.7);
   const urgentHyperCounter = Boolean(rivalInvincibleEnemy && !bot.hasHyper());
 
-  // 2a. Check Dropped Unique Weapons (HYPER-CANON first when rival is invincible, then ARC/HYPER within 1400px)
-  if (droppedWeapons && droppedWeapons.length > 0) {
+  // When actively capturing a sector (e.g. 4.0s / 10.0s), DO NOT abandon the zone for minor pickups and reset progress to 0s!
+  const lockedInCaptureZone = Boolean(activeCaptureSector && !criticalHealth && !urgentHyperCounter);
+
+  // 2a. Check Dropped Unique Weapons
+  if (!lockedInCaptureZone && droppedWeapons && droppedWeapons.length > 0) {
     let bestDrop = null;
     let bestDropScore = Infinity;
     for (let i = 0; i < droppedWeapons.length; i++) {
@@ -1657,8 +1990,9 @@ export function computeBotControl(
     }
   }
 
-  // 2b. Check Arena Spawn Pads (HYPER-CANON Shrine gets MAXIMUM utility when any rival has 30s Invincibility!)
+  // 2b. Check Arena Spawn Pads
   if (
+    !lockedInCaptureZone &&
     !chasingUltimateCounter &&
     (!chasingContestedRelic || urgentHyperCounter) &&
     (urgentHyperCounter || needsHealth || onlyBasicGun || bestEnemyDist > 760 || !bot.hasArc() || !bot.hasHyper())
@@ -1689,6 +2023,9 @@ export function computeBotControl(
       }
 
       const d = Math.hypot(p.x - bot.x, p.y - bot.y);
+      // In Conquest mode, keep bots focused on nearby weapons/relics rather than crossing 3500px away from objectives unless countering invincibility
+      if (bot.team && !urgentHyperCounter && d > 1350 && !needsHealth) continue;
+
       let tierBonus = 0;
       if (isHyperPad) {
         tierBonus = urgentHyperCounter
@@ -1709,17 +2046,38 @@ export function computeBotControl(
         if (isHyperPad && urgentHyperCounter) {
           chasingUltimateCounter = true;
           chasingContestedRelic = true;
-        } else if (isHighValueRelic && d < 1650) {
+        } else if (isHighValueRelic && d < 1250) {
           chasingContestedRelic = true;
         }
       }
     }
   }
 
-  // 3. Movement & Smart Map 2 Tunnel Navigation
-  if (
+  // 3. Movement: Conquest 10s Zone Hold -> Priority Pickup -> Conquest Sector Advance -> Combat Strafe
+  if (lockedInCaptureZone && activeCaptureSector) {
+    // Stay strictly inside [x - halfW + 46, x + halfW - 46] so the 10-second capture gauge NEVER resets to 0s!
+    const safeHalf = Math.max(40, activeCaptureSector.halfW - 48);
+    const offsetFromCenter = bot.x - activeCaptureSector.x;
+    if (offsetFromCenter < -safeHalf) {
+      ctrl.moveX = 1;
+    } else if (offsetFromCenter > safeHalf) {
+      ctrl.moveX = -1;
+    } else if (bestEnemy && bestEnemyDist < 680) {
+      // Combat strafe inside the outpost barricades!
+      ctrl.moveX = bot.ai.strafeDir * 0.75;
+      if (bot.onGround && Math.random() < 0.03) {
+        ctrl.jumpPressed = true;
+      }
+    } else {
+      ctrl.moveX = Math.abs(offsetFromCenter) > 28 ? -Math.sign(offsetFromCenter) * 0.5 : 0;
+    }
+  } else if (
     desiredPickup &&
-    (chasingUltimateCounter || chasingContestedRelic || needsHealth || onlyBasicGun || bestEnemyDist > 680)
+    (chasingUltimateCounter ||
+      chasingContestedRelic ||
+      needsHealth ||
+      (onlyBasicGun && Math.hypot(desiredPickup.x - bot.x, desiredPickup.y - bot.y) < 750) ||
+      (!goalSector && bestEnemyDist > 680))
   ) {
     const wp = resolveTunnelWaypoint(bot.x, bot.y, desiredPickup.x, desiredPickup.y);
     const dx = wp.x - bot.x;
@@ -1732,7 +2090,7 @@ export function computeBotControl(
       ? 0.36
       : chasingContestedRelic
       ? 0.28
-      : 0.08 * (diffCfg.highJumpGreed || 0.7);
+      : 0.09 * (diffCfg.highJumpGreed || 0.7);
 
     if (
       !inCappedTunnel &&
@@ -1748,7 +2106,6 @@ export function computeBotControl(
       ctrl.dropDown = true;
     }
 
-    // Horizontal Booster Sprint down the Left Crimson Tunnel when rushing HYPER-CANON!
     if (
       (chasingUltimateCounter || chasingContestedRelic) &&
       Math.abs(dx) > 175 &&
@@ -1756,6 +2113,34 @@ export function computeBotControl(
       bot.boostDashCooldown <= 0 &&
       bot.fuel > (chasingUltimateCounter ? 35 : 55) &&
       Math.random() < (chasingUltimateCounter ? 0.16 : 0.06)
+    ) {
+      ctrl.boostPressed = true;
+    }
+  } else if (goalSector && (!bestEnemy || bestEnemyDist > 360)) {
+    // Advance toward target Conquest Outpost to capture territory!
+    const dx = goalSector.x - bot.x;
+    const dy = goalSector.y - 26 - bot.y;
+    ctrl.moveX = Math.abs(dx) > 22 ? Math.sign(dx) : 0;
+
+    if (
+      dy < -170 &&
+      bot.highJumpCooldown <= 0 &&
+      bot.fuel >= PHYSICS.HIGH_JUMP_FUEL_COST &&
+      Math.random() < 0.18
+    ) {
+      ctrl.highJumpPressed = true;
+    } else if (dy < -52 && bot.onGround) {
+      ctrl.jumpPressed = true;
+    } else if (dy > 115 && bot.onGround) {
+      ctrl.dropDown = true;
+    }
+
+    if (
+      Math.abs(dx) > 260 &&
+      Math.abs(dy) < 150 &&
+      bot.boostDashCooldown <= 0 &&
+      bot.fuel > 52 &&
+      Math.random() < 0.06
     ) {
       ctrl.boostPressed = true;
     }
@@ -1807,8 +2192,9 @@ export function computeBotControl(
     }
   }
 
-  // Edge Ring-Out Avoidance on Floor 1 outer pits (Map 2 tunnels extend safely to x=180..2620!)
-  const safeLedgeX = getActiveMapId() === 'trinity' ? 198 : 270;
+  // Edge Ring-Out Avoidance on Floor 1 outer pits
+  const activeMap = getActiveMapId();
+  const safeLedgeX = activeMap === 'trinity' ? 198 : activeMap === 'conquest' ? 210 : 270;
   if (bot.x < safeLedgeX) {
     ctrl.moveX = 1;
     if (!bot.onGround && bot.boostDashCooldown <= 0 && bot.fuel >= PHYSICS.BOOST_DASH_COST) {
@@ -1828,7 +2214,7 @@ export function computeBotControl(
     }
   }
 
-  // 5. Humanized Bot Aiming (0.25~0.4s delayed position tracking + ±10° dispersion)
+  // 5. Humanized Bot Aiming (0.25~0.4s delayed position tracking + ±10° dispersion, targeting ENEMIES ONLY!)
   const maxSight = diffCfg.sightRange || 900;
   if (bestEnemy && bestEnemyDist < maxSight) {
     const wSpec = WEAPONS[bot.weaponId];

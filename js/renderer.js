@@ -9,7 +9,7 @@
 //      and razor-sharp Neon Cyan / White Edge Rim-Light on top walkable surfaces!
 // 3. Optimized Fake-Glow ('lighter' radial gradients) for projectiles, visor, nova, and item spawn pads + subtle edge vignette.
 
-import { ARENA, PHYSICS, COMBAT, HYPER_RELIC, WEAPONS, PLATFORMS, getActiveMapId } from './config.js';
+import { ARENA, PHYSICS, COMBAT, CONQUEST_CONFIG, HYPER_RELIC, WEAPONS, PLATFORMS, getActiveMapId } from './config.js';
 import { drawGladiatorCharacter, drawDetailedWeapon, drawFakeGlow, hexToRgba } from './sprites.js';
 
 export class ArenaRenderer {
@@ -237,7 +237,17 @@ export class ArenaRenderer {
 
   render(state, viewportW, viewportH) {
     const ctx = this.ctx;
-    const { camera, fighters, pickups, droppedWeapons = [], projectiles, vfx, player, time } = state;
+    const {
+      camera,
+      fighters,
+      pickups,
+      droppedWeapons = [],
+      sectors = [],
+      projectiles,
+      vfx,
+      player,
+      time,
+    } = state;
 
     // 1. 4-Layer Deep Cyberpunk / VR Dome Parallax Background (Screen + Parallax Space)
     this._drawMultiLayerParallax(ctx, camera, viewportW, viewportH, time);
@@ -250,6 +260,11 @@ export class ArenaRenderer {
 
     // 3. Pre-Baked Riveted Steel & Truss Platforms + Animated Hover-Thruster Plumes
     this._drawPlatforms(ctx, time);
+
+    // 3b. Battlefield-Style Conquest Territories, Fortified Energy Barricades & 10s Capture Gauges!
+    if (sectors && sectors.length > 0) {
+      this._drawConquestSectors(ctx, sectors, player, time);
+    }
 
     // 4. Fake-Glow Holographic Pedestal Pickups (15s radial respawn + 1-of-1 Unique ARC lock badge)
     this._drawPickups(ctx, pickups, time);
@@ -265,7 +280,7 @@ export class ArenaRenderer {
       }
     }
 
-    // 6. Futuristic Gladiator Exo-Suits + ARC Carrier Electric Bounty Aura/Crown + Auto-Aim Lock-On Reticle
+    // 6. Futuristic Gladiator Exo-Suits + Enemy Overhead Marker + ARC/HYPER Aura + Auto-Aim Lock-On Reticle
     const lockedEnemyId = player && player.alive ? player.lockOnTargetId : null;
     for (let i = 0; i < fighters.length; i++) {
       const f = fighters[i];
@@ -284,7 +299,18 @@ export class ArenaRenderer {
 
     // 9. Cinematic Vignette, High-Speed Edge Wind Streaks & Off-Screen Contested Radar Pointer
     this._drawPostAtmosphere(ctx, viewportW, viewportH, player, time);
-    this._drawOffscreenArcTracker(ctx, camera, viewportW, viewportH, fighters, droppedWeapons, pickups, player, time);
+    this._drawOffscreenArcTracker(
+      ctx,
+      camera,
+      viewportW,
+      viewportH,
+      fighters,
+      droppedWeapons,
+      pickups,
+      sectors,
+      player,
+      time
+    );
   }
 
   _drawMultiLayerParallax(ctx, camera, w, h, time) {
@@ -375,7 +401,7 @@ export class ArenaRenderer {
     ctx.save();
     const l2X = w * 0.5 - (camera.x - ARENA.WIDTH * 0.5) * 0.42;
     const l2Y = h * 0.5 - (camera.y - ARENA.HEIGHT * 0.5) * 0.36;
-    ctx.translate(l2X - ARENA.WIDTH * 0.5, l2Y - ARENA.HEIGHT * 0.5);
+    ctx.translate(l2X - 1400, l2Y - 1300);
 
     for (let i = 0; i < this.holoBillboards.length; i++) {
       const bb = this.holoBillboards[i];
@@ -435,8 +461,13 @@ export class ArenaRenderer {
   }
 
   _drawArenaWorldProps(ctx, time) {
+    const activeMap = getActiveMapId();
+    const isConquest = activeMap === 'conquest';
+
     // 1. Vertical Industrial Columns with Cross-Bracing Girders
-    const pillarXs = [360, 1050, 1750, 2440];
+    const pillarXs = isConquest
+      ? [440, 1260, 2200, 3140, 3960]
+      : [360, 1050, 1750, 2440];
     ctx.fillStyle = 'rgba(9, 16, 30, 0.48)';
     ctx.strokeStyle = 'rgba(148, 187, 233, 0.05)';
     ctx.lineWidth = 2;
@@ -456,11 +487,17 @@ export class ArenaRenderer {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const sway = Math.sin(time * 0.7) * 90;
-    const beams = [
-      { topX: 260, botX: 1120 + sway, wTop: 180, wBot: 520, color: '0, 229, 255', alpha: 0.055 },
-      { topX: 1180, botX: 1880 - sway * 0.6, wTop: 160, wBot: 460, color: '0, 210, 255', alpha: 0.042 },
-      { topX: 2540, botX: 1640 - sway, wTop: 180, wBot: 520, color: '255, 165, 40', alpha: 0.048 },
-    ];
+    const beams = isConquest
+      ? [
+          { topX: 480, botX: 1350 + sway, wTop: 210, wBot: 640, color: '0, 229, 255', alpha: 0.055 },
+          { topX: 2200, botX: 2200 - sway * 0.6, wTop: 200, wBot: 580, color: '255, 212, 59', alpha: 0.038 },
+          { topX: 3920, botX: 3050 - sway, wTop: 210, wBot: 640, color: '255, 42, 84', alpha: 0.052 },
+        ]
+      : [
+          { topX: 260, botX: 1120 + sway, wTop: 180, wBot: 520, color: '0, 229, 255', alpha: 0.055 },
+          { topX: 1180, botX: 1880 - sway * 0.6, wTop: 160, wBot: 460, color: '0, 210, 255', alpha: 0.042 },
+          { topX: 2540, botX: 1640 - sway, wTop: 180, wBot: 520, color: '255, 165, 40', alpha: 0.048 },
+        ];
 
     for (const b of beams) {
       const grad = ctx.createLinearGradient(b.topX, 60, b.botX, ARENA.FLOOR_Y);
@@ -490,22 +527,31 @@ export class ArenaRenderer {
       for (let ny = 180; ny < ARENA.FLOOR_Y; ny += 240) {
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(wallX - 9, ny - 14, 18, 28);
-        ctx.fillStyle = '#00e5ff';
+        ctx.fillStyle = isConquest && wallX > ARENA.WIDTH * 0.5 ? '#ff2a54' : '#00e5ff';
         ctx.fillRect(wallX - 3, ny - 8, 6, 16);
       }
     }
 
     // 4. Map-Specific Sector Signboards & Map 2 Trinity Crossroads Neon Tunnel Lighting!
-    if (getActiveMapId() === 'trinity') {
+    if (activeMap === 'trinity') {
       this._drawTrinityCrossroadsZones(ctx, time);
     } else {
-      const tiers = [
-        { y: 2335, code: '01', title: 'COLISEUM MAIN DECK', tag: 'RING-OUT ABYSS ON OUTER FLANKS' },
-        { y: 1905, code: '02', title: 'TACTICAL GALLERIES', tag: 'ALTITUDE +460M' },
-        { y: 1425, code: '03', title: 'AERIAL COMBAT HUB', tag: 'ALTITUDE +940M // ROCKET & HEALTH ZONE' },
-        { y: 965, code: '04', title: 'SKYLINE SPIRES', tag: 'ALTITUDE +1400M // MEGA PICKUP ZONE' },
-        { y: 485, code: '05', title: 'APEX NOVA CROWN', tag: 'ALTITUDE +1880M // ULTIMATE NOVA WEAPON' },
-      ];
+      const tiers = isConquest
+        ? [
+            { y: 3085, code: '1F', title: 'FRONTLINE TRENCHES // SECTORS A · B · C', tag: 'BLUE WEST HQ  ◀─── 10.0s STAY TO CAPTURE ───▶  RED EAST HQ' },
+            { y: 2565, code: '2F', title: 'TACTICAL OVERWATCH GALLERIES', tag: 'ALTITUDE +540M // HYPER-CANON WEST & AEGIS CORE EAST' },
+            { y: 2055, code: '3F', title: 'CENTRAL CITADEL // SECTOR D (DELTA)', tag: 'ALTITUDE +1050M // UNIQUE ARC LIGHTNING SHRINE' },
+            { y: 1555, code: '4F', title: 'AERIAL OUTPOSTS // SECTORS E & F', tag: 'ALTITUDE +1550M // HIGHLAND GARRISON BASTIONS' },
+            { y: 1055, code: '5F', title: 'STRATOSPHERE ASSAULT BRIDGES', tag: 'ALTITUDE +2050M // UPPER APPROACH DECKS' },
+            { y: 505, code: '6F', title: 'SKY COMMAND // SECTOR G (GOLF)', tag: 'ALTITUDE +2600M // SUPREME ORBITAL CITADEL' },
+          ]
+        : [
+            { y: 2335, code: '01', title: 'COLISEUM MAIN DECK', tag: 'RING-OUT ABYSS ON OUTER FLANKS' },
+            { y: 1905, code: '02', title: 'TACTICAL GALLERIES', tag: 'ALTITUDE +460M' },
+            { y: 1425, code: '03', title: 'AERIAL COMBAT HUB', tag: 'ALTITUDE +940M // ROCKET & HEALTH ZONE' },
+            { y: 965, code: '04', title: 'SKYLINE SPIRES', tag: 'ALTITUDE +1400M // MEGA PICKUP ZONE' },
+            { y: 485, code: '05', title: 'APEX NOVA CROWN', tag: 'ALTITUDE +1880M // ULTIMATE NOVA WEAPON' },
+          ];
 
       ctx.save();
       for (const t of tiers) {
@@ -542,10 +588,201 @@ export class ArenaRenderer {
     ctx.font = '700 12px "Chakra Petch", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = `rgba(255, 72, 108, ${0.58 + 0.3 * Math.sin(time * 8)})`;
-    const pitLabelX = getActiveMapId() === 'trinity' ? 110 : 140;
+    const pitLabelX = activeMap === 'trinity' ? 110 : 120;
     ctx.fillText('▼ RING-OUT ▼', pitLabelX, ARENA.FLOOR_Y + 18);
     ctx.fillText('▼ RING-OUT ▼', ARENA.WIDTH - pitLabelX, ARENA.FLOOR_Y + 18);
     ctx.restore();
+  }
+
+  // Battlefield-Style Conquest Territory Outpost & Fortification Renderer:
+  // - Territory floor zone strip, holographic beacon pylon & team banner flag
+  // - When captured (owner !== null), builds Fortified Tactical Energy Barricades on both flanks + Garrison Heal Aura!
+  // - Live 10.0s Capture Progress Bar (shows exact seconds `6.4s / 10.0s` or `CONTESTED!` or `VACATED -> 0.0s`)
+  _drawConquestSectors(ctx, sectors, player, time) {
+    const capMax = CONQUEST_CONFIG.CAPTURE_TIME_SEC || 10.0;
+
+    for (let i = 0; i < sectors.length; i++) {
+      const s = sectors[i];
+      const ownerColor =
+        s.owner === 'blue' ? '#00e5ff' : s.owner === 'red' ? '#ff2a54' : '#94a3b8';
+      const ownerRgb =
+        s.owner === 'blue' ? '0, 229, 255' : s.owner === 'red' ? '255, 42, 84' : '148, 163, 184';
+      const activeTeam = s.capturingTeam || s.owner;
+      const activeColor =
+        activeTeam === 'blue' ? '#00e5ff' : activeTeam === 'red' ? '#ff2a54' : '#cbd5e1';
+      const pulse = 0.74 + 0.26 * Math.sin(time * 5.2 + i * 1.1);
+      const justCapturedGlow = s.justCapturedTimer > 0 ? s.justCapturedTimer / 1.8 : 0;
+
+      const leftX = s.x - s.halfW;
+      const rightX = s.x + s.halfW;
+      const width = s.halfW * 2;
+      const floorY = s.y;
+
+      ctx.save();
+
+      // 1. Territory Zone Atmospheric Curtain & Floor Boundary Strip
+      const zoneH = 148;
+      const zoneGrad = ctx.createLinearGradient(s.x, floorY - zoneH, s.x, floorY);
+      zoneGrad.addColorStop(0, `rgba(${ownerRgb}, 0)`);
+      zoneGrad.addColorStop(
+        0.65,
+        `rgba(${ownerRgb}, ${(s.owner ? 0.075 : 0.035) * pulse + justCapturedGlow * 0.18})`
+      );
+      zoneGrad.addColorStop(
+        1,
+        `rgba(${ownerRgb}, ${(s.owner ? 0.22 : 0.1) * pulse + justCapturedGlow * 0.3})`
+      );
+      ctx.fillStyle = zoneGrad;
+      ctx.fillRect(leftX, floorY - zoneH, width, zoneH);
+
+      // Glowing territory floor threshold bar & boundary corner posts
+      ctx.fillStyle = ownerColor;
+      ctx.fillRect(leftX, floorY - 3.5, width, 3.5);
+      for (const bx of [leftX, rightX]) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(bx - 5, floorY - 22, 10, 22);
+        ctx.fillStyle = s.contested ? '#ffd43b' : activeColor;
+        ctx.fillRect(bx - 2, floorY - 20, 4, 16);
+      }
+
+      // 2. FORTIFIED OUTPOST CONSTRUCTION (Built automatically once a team owns the sector!)
+      if (s.owner !== null) {
+        for (const side of [-1, 1]) {
+          const wallX = s.x + side * (s.halfW - 16);
+          const wallH = 62;
+
+          // Armored steel emitter base
+          ctx.fillStyle = '#182438';
+          ctx.strokeStyle = '#070b14';
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(wallX - 9, floorY - 16, 18, 16);
+          ctx.strokeRect(wallX - 9, floorY - 16, 18, 16);
+
+          // Translucent Neon Tactical Energy Barricade Shield (blocks enemy bullets!)
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const shieldGrad = ctx.createLinearGradient(wallX - 7, floorY - wallH, wallX + 7, floorY - 14);
+          shieldGrad.addColorStop(0, `rgba(${ownerRgb}, ${0.52 * pulse})`);
+          shieldGrad.addColorStop(0.5, `rgba(${ownerRgb}, ${0.26 * pulse})`);
+          shieldGrad.addColorStop(1, `rgba(${ownerRgb}, ${0.44 * pulse})`);
+          ctx.fillStyle = shieldGrad;
+          ctx.beginPath();
+          ctx.moveTo(wallX - 6, floorY - 14);
+          ctx.lineTo(wallX - 6, floorY - wallH + 8);
+          ctx.lineTo(wallX, floorY - wallH);
+          ctx.lineTo(wallX + 6, floorY - wallH + 8);
+          ctx.lineTo(wallX + 6, floorY - 14);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = ownerColor;
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Subtle Garrison Supply Aura (+HP / +ARMOR Crosses rising slowly inside owned base)
+        ctx.save();
+        ctx.font = '700 10px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = `rgba(${ownerRgb}, ${0.42 * pulse})`;
+        ctx.fillText(
+          s.owner === 'blue' ? '🛡️ BLUE FORTIFIED // +HP +ARMOR' : '🛡️ RED FORTIFIED // +HP +ARMOR',
+          s.x,
+          floorY - 8
+        );
+        ctx.restore();
+      }
+
+      // 3. Central Outpost Command Pylon & Holographic Team Flag Banner
+      const pylonH = 112;
+      // Heavy pedestal base
+      ctx.fillStyle = '#162235';
+      ctx.strokeStyle = '#050912';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(s.x - 26, floorY);
+      ctx.lineTo(s.x - 18, floorY - 14);
+      ctx.lineTo(s.x + 18, floorY - 14);
+      ctx.lineTo(s.x + 26, floorY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Pylon mast
+      ctx.fillStyle = '#1e2f48';
+      ctx.fillRect(s.x - 4, floorY - pylonH, 8, pylonH - 14);
+      ctx.fillStyle = ownerColor;
+      ctx.fillRect(s.x - 1.5, floorY - pylonH + 4, 3, pylonH - 20);
+
+      // Holographic Flag Pennant (rises with capture progress or waves proudly when owned!)
+      const flagProgress =
+        s.capturingTeam && s.progress > 0 ? Math.min(1, s.progress / capMax) : s.owner ? 1.0 : 0.28;
+      const flagY = floorY - 26 - flagProgress * (pylonH - 36);
+      const flagColor = s.capturingTeam ? activeColor : ownerColor;
+      const wave = Math.sin(time * 7 + i) * 4;
+
+      drawFakeGlow(ctx, s.x + 18, flagY + 12, 44, flagColor, 0.28 * pulse);
+
+      ctx.fillStyle = hexToRgba(flagColor, 0.34);
+      ctx.strokeStyle = flagColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(s.x + 4, flagY);
+      ctx.lineTo(s.x + 54, flagY + 6 + wave);
+      ctx.lineTo(s.x + 44, flagY + 24 + wave * 0.6);
+      ctx.lineTo(s.x + 4, flagY + 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '700 13px "Russo One", "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(s.id, s.x + 25, flagY + 18 + wave * 0.3);
+
+      // 4. Overhead Sector Signboard + Live 10.0s Capture Progress Bar!
+      const hudY = floorY - pylonH - 34;
+      const boxW = 166;
+      const boxH = s.progress > 0 || s.contested ? 40 : 26;
+
+      ctx.fillStyle = 'rgba(5, 10, 22, 0.9)';
+      ctx.strokeStyle = s.contested ? '#ffd43b' : s.progress > 0 ? activeColor : ownerColor;
+      ctx.lineWidth = s.progress > 0 || s.contested ? 2.0 : 1.4;
+      ctx.fillRect(s.x - boxW * 0.5, hudY, boxW, boxH);
+      ctx.strokeRect(s.x - boxW * 0.5, hudY, boxW, boxH);
+
+      // Sector Title (`[B] BRAVO // BLUE` etc.)
+      const ownerLabel = s.owner === 'blue' ? 'BLUE' : s.owner === 'red' ? 'RED' : 'NEUTRAL';
+      ctx.font = '700 11px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = ownerColor;
+      ctx.fillText(`[${s.id}] ${s.name} · ${ownerLabel}`, s.x, hudY + 15);
+
+      // Active 10.0s Capture Gauge or Contested Alert
+      if (s.contested) {
+        ctx.font = '700 10.5px "Chakra Petch", sans-serif';
+        ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? '#ffd43b' : '#ff9d1c';
+        ctx.fillText('⚔️ CONTESTED! CLEAR ENEMY', s.x, hudY + 32);
+      } else if (s.capturingTeam && s.progress > 0) {
+        const ratio = Math.max(0, Math.min(1, s.progress / capMax));
+        const barW = boxW - 18;
+        const barX = s.x - barW * 0.5;
+        const barY = hudY + 22;
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+        ctx.fillRect(barX, barY, barW, 11);
+        ctx.fillStyle = activeColor;
+        ctx.fillRect(barX + 1, barY + 1, (barW - 2) * ratio, 9);
+
+        ctx.font = '700 9.5px "Chakra Petch", sans-serif';
+        ctx.fillStyle = '#ffffff';
+        const teamTag = s.capturingTeam === 'blue' ? 'BLUE' : 'RED';
+        ctx.fillText(`${teamTag} ${s.progress.toFixed(1)}s / ${capMax.toFixed(0)}s`, s.x, barY + 8.8);
+      }
+
+      ctx.restore();
+    }
   }
 
   // Map 2 (Trinity Crossroads // 삼거리 공방전) Symmetric 3-Way Architectural Neon Lighting:
@@ -1003,6 +1240,9 @@ export class ArenaRenderer {
     const isArcCarrier = typeof f.hasArc === 'function' && f.hasArc();
     const isHyperCarrier = typeof f.hasHyper === 'function' && f.hasHyper();
     const isInvincible = typeof f.isInvincible === 'function' && f.isInvincible();
+    const isTeamMode = Boolean(f.team);
+    const isEnemyToPlayer = Boolean(isTeamMode && player && player.isEnemy(f));
+    const isAllyToPlayer = Boolean(isTeamMode && !f.isPlayer && player && player.isTeammate(f));
 
     if (isLockedOn && player && player.alive) {
       ctx.save();
@@ -1047,6 +1287,54 @@ export class ArenaRenderer {
       this._drawArcCarrierCrown(ctx, time);
     }
 
+    // =========================================================================
+    // OVERHEAD ENEMY TARGET MARKER (`◆ ENEMY` Red Tactical Diamond + Chevron)
+    // Clearly floats above every RED Enemy Gladiator in Team Conquest Mode!
+    // =========================================================================
+    if (isEnemyToPlayer) {
+      const bob = Math.sin(time * 7.5 + f.id * 1.3) * 2.8;
+      const markerY = (isHyperCarrier || isArcCarrier ? -46 : isInvincible ? -44 : -27) + bob;
+
+      drawFakeGlow(ctx, 0, markerY - 4, 24, '#ff2a54', 0.48);
+
+      // Glowing Red Tactical Diamond + Downward Pointer Chevron
+      ctx.fillStyle = '#ff2a54';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, markerY - 14);
+      ctx.lineTo(8, markerY - 6);
+      ctx.lineTo(0, markerY + 2);
+      ctx.lineTo(-8, markerY - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner bright core dot
+      ctx.fillStyle = '#ffd43b';
+      ctx.beginPath();
+      ctx.arc(0, markerY - 6, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Compact `ENEMY` badge text right above the diamond
+      ctx.font = '700 9.5px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#050811';
+      ctx.fillText('ENEMY', 1, markerY - 17);
+      ctx.fillStyle = '#ff6b8b';
+      ctx.fillText('ENEMY', 0, markerY - 18);
+    } else if (isAllyToPlayer && !isHyperCarrier && !isArcCarrier && !isInvincible) {
+      // Compact Cyan Squad Chevron above Friendly Allies (reminding player who is same team!)
+      const markerY = -24;
+      ctx.fillStyle = '#00e5ff';
+      ctx.beginPath();
+      ctx.moveTo(0, markerY);
+      ctx.lineTo(5.5, markerY - 6);
+      ctx.lineTo(-5.5, markerY - 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     // Overhead Remaining Invincibility Countdown Gauge Bar + Timer above Nameplate!
     if (isInvincible) {
       const ratio = Math.max(0, Math.min(1, f.invincibleTimer / (f.invincibleMax || 30)));
@@ -1072,7 +1360,13 @@ export class ArenaRenderer {
     ctx.font = '700 10.5px "Chakra Petch", sans-serif';
     ctx.textAlign = 'center';
     const baseName = f.isPlayer ? 'YOU' : f.name;
-    let labelText = f.isPlayer ? '★ YOU' : f.name;
+    let labelText = f.isPlayer
+      ? '★ YOU'
+      : isEnemyToPlayer
+      ? `◆ ${baseName}`
+      : isAllyToPlayer
+      ? `▲ ${baseName}`
+      : f.name;
     if (isHyperCarrier) {
       labelText = f.isPlayer ? '☄️ YOU [HYPER]' : `☄️ ${baseName}`;
     } else if (isArcCarrier) {
@@ -1085,6 +1379,10 @@ export class ArenaRenderer {
       ? '#ffd43b'
       : isHyperCarrier
       ? '#ff4d79'
+      : isEnemyToPlayer
+      ? '#ff5c7c'
+      : isAllyToPlayer
+      ? '#38bdf8'
       : isArcCarrier
       ? '#00e5ff'
       : f.isPlayer
@@ -1099,6 +1397,10 @@ export class ArenaRenderer {
     ctx.fillStyle = 'rgba(6, 10, 18, 0.88)';
     ctx.strokeStyle = isInvincible
       ? '#ffd43b'
+      : isEnemyToPlayer
+      ? 'rgba(255, 42, 84, 0.85)'
+      : isAllyToPlayer
+      ? 'rgba(0, 229, 255, 0.7)'
       : isHyperCarrier
       ? '#ff1e56'
       : isArcCarrier
@@ -1106,14 +1408,22 @@ export class ArenaRenderer {
       : isLockedOn
       ? 'rgba(255, 212, 59, 0.7)'
       : 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = isInvincible || isHyperCarrier || isArcCarrier ? 1.6 : 1;
+    ctx.lineWidth = isInvincible || isHyperCarrier || isArcCarrier || isEnemyToPlayer ? 1.6 : 1;
     ctx.fillRect(-bw * 0.5, -7, bw, 8.5);
     ctx.strokeRect(-bw * 0.5, -7, bw, 8.5);
 
     const hpRatio = Math.max(0, Math.min(1, f.hp / COMBAT.MAX_HP));
     const armorRatio = Math.max(0, Math.min(1, f.armor / COMBAT.MAX_ARMOR));
 
-    ctx.fillStyle = isInvincible ? '#ffd43b' : hpRatio > 0.35 ? '#16f48b' : '#ff2a54';
+    ctx.fillStyle = isInvincible
+      ? '#ffd43b'
+      : isEnemyToPlayer
+      ? '#ff2a54'
+      : isAllyToPlayer
+      ? '#22d3ee'
+      : hpRatio > 0.35
+      ? '#16f48b'
+      : '#ff2a54';
     ctx.fillRect(-bw * 0.5 + 1, -6, (bw - 2) * hpRatio, 3.8);
 
     ctx.fillStyle = '#00e5ff';
@@ -1523,7 +1833,18 @@ export class ArenaRenderer {
     }
   }
 
-  _drawOffscreenArcTracker(ctx, camera, w, h, fighters, droppedWeapons, pickups, player, time) {
+  _drawOffscreenArcTracker(
+    ctx,
+    camera,
+    w,
+    h,
+    fighters,
+    droppedWeapons,
+    pickups,
+    sectors,
+    player,
+    time
+  ) {
     if (!player) return;
 
     let targetX = null;
@@ -1532,12 +1853,27 @@ export class ArenaRenderer {
     let badgeColor = '#00e5ff';
 
     const enemyInvincible = fighters.find(
-      (f) => !f.isPlayer && typeof f.isInvincible === 'function' && f.isInvincible()
+      (f) => player.isEnemy(f) && typeof f.isInvincible === 'function' && f.isInvincible()
     );
     const playerHasHyper = typeof player.hasHyper === 'function' && player.hasHyper();
 
+    // Priority 0 (Conquest Mode): Alert if an allied sector is under enemy capture!
+    if (sectors && sectors.length > 0 && player.team) {
+      const threatened = sectors.find(
+        (s) =>
+          s.owner === player.team &&
+          (s.contested || (s.capturingTeam && s.capturingTeam !== player.team && s.progress > 0.5))
+      );
+      if (threatened) {
+        targetX = threatened.x;
+        targetY = threatened.y - 60;
+        tag = `⚠️ DEF [${threatened.id}]`;
+        badgeColor = '#ff2a54';
+      }
+    }
+
     // Priority 1: If an enemy is Invincible and player doesn't have HYPER-CANON, guide player to HYPER-CANON counter!
-    if (enemyInvincible && !playerHasHyper) {
+    if (targetX === null && enemyInvincible && !playerHasHyper) {
       const droppedHyper = (droppedWeapons || []).find((d) => d.weaponId === HYPER_RELIC.WEAPON_ID);
       const hyperPad = (pickups || []).find((p) => p.kind === 'weapon' && p.weaponId === HYPER_RELIC.WEAPON_ID && p.active);
       if (droppedHyper) {
@@ -1566,11 +1902,32 @@ export class ArenaRenderer {
       }
     }
 
-    // Priority 3: Enemy Carrier of HYPER-CANON, Invincibility, or ARC
+    // Priority 3 (Conquest Mode): Nearest unowned territory to capture!
+    if (targetX === null && sectors && sectors.length > 0 && player.team) {
+      let bestSec = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < sectors.length; i++) {
+        const s = sectors[i];
+        if (s.owner === player.team) continue;
+        const d = Math.hypot(s.x - player.x, s.y - player.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestSec = s;
+        }
+      }
+      if (bestSec) {
+        targetX = bestSec.x;
+        targetY = bestSec.y - 60;
+        tag = `🚩 SEC [${bestSec.id}]`;
+        badgeColor = bestSec.owner === 'red' ? '#ff9d1c' : '#00e5ff';
+      }
+    }
+
+    // Priority 4: Enemy Carrier of HYPER-CANON, Invincibility, or ARC
     if (targetX === null) {
       for (let i = 0; i < fighters.length; i++) {
         const f = fighters[i];
-        if (f.isPlayer || !f.alive) continue;
+        if (!player.isEnemy(f) || !f.alive) continue;
         if (typeof f.hasHyper === 'function' && f.hasHyper()) {
           targetX = f.x;
           targetY = f.y;

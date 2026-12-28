@@ -49,15 +49,16 @@ export class DynamicCamera {
     const refDiagonal = Math.hypot(safeW, safeH);
     const screenScale = Math.max(0.62, Math.min(1.08, refDiagonal / 1380));
 
-    // Calculate altitude factor (higher up = wider view of floor and lower enemies)
+    // Calculate altitude factor (scales dynamically for both 2600px FFA and 3400px Grand Conquest maps!)
     const altitudeFromFloor = Math.max(0, ARENA.FLOOR_Y - py);
-    const altitudeRatio = Math.min(1, altitudeFromFloor / 1750);
+    const maxAltitudeSpan = Math.max(1750, ARENA.FLOOR_Y - 620);
+    const altitudeRatio = Math.min(1, altitudeFromFloor / maxAltitudeSpan);
 
     // Calculate velocity factor (high jump / terminal fall speed = zoom out rapidly to spot landing pad!)
     const verticalSpeed = Math.abs(pvy);
     const speedRatio = Math.min(1, Math.max(0, (verticalSpeed - 380) / (PHYSICS.LETHAL_FALL_SPEED - 200)));
 
-    const zoomOutFactor = Math.max(altitudeRatio * 0.34, speedRatio * 0.42);
+    const zoomOutFactor = Math.max(altitudeRatio * 0.36, speedRatio * 0.42);
     this.targetZoom = Math.max(0.32, screenScale * (1.0 - zoomOutFactor));
 
     // Zoom out faster when falling fast so player always sees the red ground warning marker
