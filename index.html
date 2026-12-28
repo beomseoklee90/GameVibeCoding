@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
   <!-- Google Consent Mode v2 + Google tag (gtag.js) -->
   <script>
@@ -31,7 +31,7 @@
   </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="description" content="Shooting Gun Vibe — 하이퍼 수직 4vs4 거점 점령전 & 아케이드 2D 아레나 슈터" />
+  <meta id="meta-description" name="description" content="Shooting Gun Vibe — Hyper-vertical 4v4 Territory Conquest & Arcade 2D Arena Shooter" />
   <meta name="theme-color" content="#070b14" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -40,7 +40,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070b14'/%3E%3Cpath d='M16 4l11 11h-6v13h-10V15H5z' fill='%23ff9d1c'/%3E%3Ccircle cx='16' cy='15' r='3.2' fill='%2300e5ff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Noto+Sans+KR:wght@500;700;900&family=Russo+One&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Noto+Sans+JP:wght@500;700;900&family=Noto+Sans+KR:wght@500;700;900&family=Russo+One&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
@@ -61,7 +61,7 @@
         <div class="vitals-bars">
           <div class="vital-row">
             <div class="vital-meta">
-              <span class="vital-tag hp-tag">VITALITY</span>
+              <span id="i18n-hud-vitality" class="vital-tag hp-tag">VITALITY</span>
               <span id="hud-hp-val" class="vital-val">200</span>
             </div>
             <div class="segmented-track hp-track">
@@ -71,7 +71,7 @@
 
           <div class="vital-row">
             <div class="vital-meta">
-              <span class="vital-tag armor-tag">AEGIS SHIELD</span>
+              <span id="i18n-hud-shield" class="vital-tag armor-tag">AEGIS SHIELD</span>
               <span id="hud-armor-val" class="vital-val">100</span>
             </div>
             <div class="segmented-track armor-track">
@@ -81,7 +81,7 @@
 
           <div class="vital-row">
             <div class="vital-meta">
-              <span class="vital-tag fuel-tag">RETRO-THRUST</span>
+              <span id="i18n-hud-thrust" class="vital-tag fuel-tag">RETRO-THRUST</span>
               <span id="hud-fuel-val" class="vital-val">100%</span>
             </div>
             <div class="segmented-track fuel-track">
@@ -95,23 +95,23 @@
       <div class="hud-center-status">
         <div class="tournament-crown">
           <div class="crown-side">
-            <span id="hud-left-label" class="crown-sub">BLUE TEAM</span>
-            <span id="hud-player-rank" class="crown-stat">1 SEC</span>
+            <span id="hud-left-label" class="crown-sub">BLUE TERRITORY</span>
+            <span id="hud-player-rank" class="crown-stat">1 / 7</span>
           </div>
           <div class="crown-core">
             <span id="hud-arena-mode" class="arena-mode">MAP 01 // FRONTLINE CONQUEST</span>
             <span id="hud-timer" class="arena-clock">10:00</span>
           </div>
           <div class="crown-side">
-            <span class="crown-sub">ALTITUDE</span>
+            <span id="i18n-hud-altitude" class="crown-sub">ALTITUDE</span>
             <span id="hud-altitude" class="crown-stat">1F</span>
           </div>
         </div>
 
-        <!-- Battlefield-Style 7-Sector Territory Tug-of-War Status Bar (Active in MAP 01 Conquest!) -->
+        <!-- 7-Sector Territory Tug-of-War Status Bar (Active in MAP 01 Conquest!) -->
         <div id="conquest-hud-bar" class="conquest-hud-bar" role="region" aria-label="Territory Ownership">
           <div class="cq-team-score cq-blue">
-            <span class="cq-team-tag">BLUE</span>
+            <span id="i18n-cq-blue-tag" class="cq-team-tag">BLUE</span>
             <strong id="cq-blue-count">1</strong>
           </div>
           <div id="cq-sector-pills" class="cq-sector-pills">
@@ -119,11 +119,11 @@
           </div>
           <div class="cq-team-score cq-red">
             <strong id="cq-red-count">1</strong>
-            <span class="cq-team-tag">RED</span>
+            <span id="i18n-cq-red-tag" class="cq-team-tag">RED</span>
           </div>
         </div>
 
-        <!-- Player Active 10.0s Territory Capture Prompt (Shown when standing inside a sector!) -->
+        <!-- Player Active 10.0s Territory Capture Prompt -->
         <div id="conquest-capture-prompt" class="conquest-capture-prompt hidden" role="status">
           <span id="cq-cap-text" class="cq-cap-text">🚩 CAPTURING [B] BRAVO // 4.2s / 10.0s</span>
           <div class="cq-cap-track">
@@ -149,7 +149,7 @@
 
         <div id="fall-alert-banner" class="fall-alert hidden">
           <span class="alert-icon">&#9888;</span>
-          <span>TERMINAL VELOCITY!</span>
+          <span id="i18n-terminal-vel">TERMINAL VELOCITY!</span>
         </div>
       </div>
 
@@ -159,26 +159,32 @@
           <!-- Populated dynamically with custom SVG weapon silhouettes -->
         </div>
 
-        <div id="active-weapon-readout" class="active-weapon-readout" role="status" aria-live="polite">
-          <div id="aw-icon" class="aw-icon" aria-hidden="true"></div>
-          <div class="aw-info">
-            <div class="aw-top-line">
-              <span id="aw-slot-badge" class="aw-slot-badge">KEY 1</span>
-              <strong id="aw-name" class="aw-name">펄스 기관총</strong>
+        <div class="weapon-readout-row">
+          <button id="btn-hud-lang" class="sys-btn lang-hud-btn" type="button" title="Switch Language (ENG / KOR / JA)">
+            <span id="hud-lang-flag" class="flag-holder" aria-hidden="true"></span>
+            <span id="hud-lang-code">ENG</span>
+          </button>
+          <div id="active-weapon-readout" class="active-weapon-readout" role="status" aria-live="polite">
+            <div id="aw-icon" class="aw-icon" aria-hidden="true"></div>
+            <div class="aw-info">
+              <div class="aw-top-line">
+                <span id="aw-slot-badge" class="aw-slot-badge">KEY 1</span>
+                <strong id="aw-name" class="aw-name">Pulse Rifle</strong>
+              </div>
+              <span id="aw-code" class="aw-code">PULSE</span>
             </div>
-            <span id="aw-code" class="aw-code">PULSE</span>
-          </div>
-          <div class="aw-ammo-box">
-            <span class="aw-ammo-lbl">AMMO</span>
-            <strong id="aw-ammo" class="aw-ammo">∞ INF</strong>
+            <div class="aw-ammo-box">
+              <span id="i18n-aw-ammo-lbl" class="aw-ammo-lbl">AMMO</span>
+              <strong id="aw-ammo" class="aw-ammo">∞ INF</strong>
+            </div>
           </div>
         </div>
 
         <div class="hud-actions">
-          <button id="btn-map-switch" class="sys-btn map-hud-btn" type="button" title="아레나 맵 전환 (클릭 시 전환)">
-            MAP 01: 팀 진지 점령전
+          <button id="btn-map-switch" class="sys-btn map-hud-btn" type="button" title="Switch Arena Map">
+            MODE: 4v4 CONQUEST
           </button>
-          <button id="btn-difficulty" class="sys-btn diff-hud-btn" type="button" title="봇 AI 난이도 전환">
+          <button id="btn-difficulty" class="sys-btn diff-hud-btn" type="button" title="Switch AI Difficulty">
             AI: NORMAL
           </button>
           <button id="btn-fullscreen" class="sys-btn fullscreen-btn" type="button" title="Toggle Fullscreen (F)">
@@ -188,10 +194,10 @@
             <svg id="icon-fs-exit" class="hidden" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
               <path d="M8 3v5H3M12 3v5h5M8 17v-5H3M12 17v-5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <span id="label-fullscreen">전체화면 [F]</span>
+            <span id="label-fullscreen">FULLSCREEN [F]</span>
           </button>
           <button id="btn-mute" class="sys-btn" type="button" title="Toggle Audio">SFX: ON</button>
-          <button id="btn-help" class="sys-btn" type="button" title="Pause & Guide (ESC)">MENU</button>
+          <button id="btn-help" class="sys-btn" type="button" title="Pause &amp; Guide (ESC)">MENU</button>
         </div>
       </div>
     </header>
@@ -199,19 +205,19 @@
     <!-- Left Mini Leaderboard (with K / D display) -->
     <aside id="scoreboard-mini" class="scoreboard-mini" aria-label="Leaderboard"></aside>
 
-    <!-- Mobile Portrait Orientation Prompt (subtle floating toast when portrait on small screen) -->
+    <!-- Mobile Portrait Orientation Prompt -->
     <div id="landscape-toast" class="landscape-toast hidden">
-      <span>가로 모드 &amp; 전체화면에서 최고의 조작감을 제공합니다</span>
-      <button id="btn-toast-fullscreen" type="button">전체화면 전환</button>
+      <span id="i18n-toast-landscape">Best experienced in Landscape &amp; Fullscreen mode</span>
+      <button id="btn-toast-fullscreen" type="button">Fullscreen</button>
     </div>
 
-    <!-- Mobile Touch Controls Overlay (Ergonomic Commercial Twin-Stick + Tactile Triggers) -->
+    <!-- Mobile Touch Controls Overlay -->
     <section id="touch-controls" class="touch-layer" aria-label="Touch Controls">
       <!-- Left Virtual Analog Stick -->
       <div id="stick-move-zone" class="stick-zone left-zone">
         <div id="stick-move-base" class="stick-base">
           <div class="stick-ring-ticks"></div>
-          <span class="stick-hint">MOVE / JUMP</span>
+          <span id="i18n-touch-move" class="stick-hint">MOVE / JUMP</span>
           <div id="stick-move-knob" class="stick-knob">
             <div class="knob-core"></div>
           </div>
@@ -223,7 +229,7 @@
         <div id="stick-aim-zone" class="stick-zone right-zone">
           <div id="stick-aim-base" class="stick-base aim-base">
             <div class="stick-ring-ticks aim-ticks"></div>
-            <span class="stick-hint">360&deg; AIM &amp; FIRE</span>
+            <span id="i18n-touch-aim" class="stick-hint">360&deg; AIM &amp; FIRE</span>
             <div id="stick-aim-knob" class="stick-knob aim-knob">
               <div class="knob-core aim-core"></div>
             </div>
@@ -234,16 +240,16 @@
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path d="M12 3l6 9h-4v9h-4v-9H6z" fill="currentColor" />
           </svg>
-          <span class="btn-main">BOOST</span>
-          <span class="btn-sub">역분사</span>
+          <span id="i18n-touch-boost-main" class="btn-main">BOOST</span>
+          <span id="i18n-touch-boost-sub" class="btn-sub">RETRO</span>
         </button>
 
         <button id="btn-touch-highjump" class="action-btn highjump-btn" type="button" aria-label="High Jump">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <path d="M12 2l7 7-2.1 2.1L13.5 7.7V16h-3V7.7L7.1 11.1 5 9zm-5 17h10v3H7z" fill="currentColor" />
           </svg>
-          <span class="btn-main">HI-JUMP</span>
-          <span class="btn-sub">고공도약</span>
+          <span id="i18n-touch-hj-main" class="btn-main">HI-JUMP</span>
+          <span id="i18n-touch-hj-sub" class="btn-sub">LEAP</span>
         </button>
 
         <button id="btn-touch-weapon" class="action-btn weapon-btn" type="button" aria-label="Swap Weapon">
@@ -256,33 +262,55 @@
     <!-- Commercial Title / Briefing / Pause Overlay -->
     <section id="overlay-screen" class="overlay-screen">
       <div class="briefing-frame">
+        <!-- Pre-Match Language Switcher Bar (ENG Default / KOR / JA with Custom Royalty-Free SVG Flags) -->
+        <div class="lang-switcher-bar" role="region" aria-label="Language Selection">
+          <span id="i18n-lang-label" class="lang-bar-label">LANGUAGE</span>
+          <div id="lang-buttons" class="lang-btn-group" role="radiogroup" aria-label="Select Language">
+            <button type="button" class="lang-btn active" data-lang="en" role="radio" aria-checked="true">
+              <span class="flag-holder" data-flag="en" aria-hidden="true"></span>
+              <span class="lang-btn-code">ENG</span>
+              <span class="lang-btn-native">English</span>
+            </button>
+            <button type="button" class="lang-btn" data-lang="ko" role="radio" aria-checked="false">
+              <span class="flag-holder" data-flag="ko" aria-hidden="true"></span>
+              <span class="lang-btn-code">KOR</span>
+              <span class="lang-btn-native">한국어</span>
+            </button>
+            <button type="button" class="lang-btn" data-lang="ja" role="radio" aria-checked="false">
+              <span class="flag-holder" data-flag="ja" aria-hidden="true"></span>
+              <span class="lang-btn-code">JA</span>
+              <span class="lang-btn-native">日本語</span>
+            </button>
+          </div>
+        </div>
+
         <div class="briefing-hero">
           <div class="hero-copy">
-            <div class="edition-line">TACTICAL VERTICAL ARENA SHOOTER // EDITION 3.0 CONQUEST</div>
+            <div id="i18n-hero-edition" class="edition-line">TACTICAL VERTICAL ARENA SHOOTER // EDITION 3.0 CONQUEST</div>
             <h1>SHOOTING GUN<span>VIBE</span></h1>
-            <p class="subtitle">초고속 타격감 &times; 4vs4 대형 수직 진지 점령전(땅따먹기) &amp; 하이퍼 아레나 슈터</p>
+            <p id="i18n-hero-subtitle" class="subtitle">Explosive Arcade Gunplay &times; 4v4 Vertical Outpost Conquest &amp; Hyper Arena Shooter</p>
           </div>
           <div class="hero-badge-card">
             <div class="badge-metric">
-              <span class="m-num">7 BASES</span>
-              <span class="m-lbl">10s CAPTURE</span>
+              <span id="i18n-m1-num" class="m-num">7 BASES</span>
+              <span id="i18n-m1-lbl" class="m-lbl">10s CAPTURE</span>
             </div>
             <div class="badge-metric">
-              <span class="m-num">10:00</span>
-              <span class="m-lbl">TIME LIMIT</span>
+              <span id="i18n-m2-num" class="m-num">10:00</span>
+              <span id="i18n-m2-lbl" class="m-lbl">TIME LIMIT</span>
             </div>
             <div class="badge-metric">
-              <span class="m-num">4 vs 4</span>
-              <span class="m-lbl">BLUE vs RED</span>
+              <span id="i18n-m3-num" class="m-num">4 vs 4</span>
+              <span id="i18n-m3-lbl" class="m-lbl">BLUE vs RED</span>
             </div>
           </div>
         </div>
 
-        <!-- Arena Map & Mode Selector (Map 01: 4v4 Team Conquest, Map 02: Trinity Crossroads, Map 03: Coliseum Spire) -->
-        <div class="map-select-panel" role="radiogroup" aria-label="아레나 맵 및 모드 선택">
+        <!-- Arena Map & Mode Selector -->
+        <div class="map-select-panel" role="radiogroup" aria-label="Arena Mode and Map Select">
           <div class="diff-panel-header">
-            <span class="diff-title map-panel-title">ARENA MODE &amp; MAP SELECT // 전투 모드 선택</span>
-            <span id="map-desc-text" class="diff-desc">4vs4 팀 땅따먹기 (4400x3400 초대형 6층 전장) · 7개 진지 10초 체류 점령(이탈 시 0초 초기화) · 10분 종료 시 다수 영토 보유 팀 승리!</span>
+            <span id="i18n-map-panel-title" class="diff-title map-panel-title">ARENA MODE &amp; MAP SELECT</span>
+            <span id="map-desc-text" class="diff-desc">4400&times;3400 Grand Arena &middot; Hold 7 Outposts for 10s &middot; Stealth Reeds &amp; Neon Spike Traps &middot; Most Sectors at 10:00 Wins!</span>
           </div>
           <div id="map-buttons" class="map-btn-grid three-cols">
             <button type="button" class="map-option map-conquest-card active" data-map="conquest">
@@ -290,104 +318,104 @@
                 <span class="map-badge conquest-badge">MAP 01 &middot; MAIN</span>
                 <span class="map-name-en">FRONTLINE CONQUEST</span>
               </div>
-              <span class="map-name-kr">4vs4 대형 팀 진지 점령전 (10분 땅따먹기)</span>
-              <span class="map-gimmick">4400&times;3400 6층 확장맵 &middot; 7거점 10초 점령 &amp; 요새 구축(이탈 시 0초 리셋) &middot; 적 ◆마커 + 팀킬 ON(아군 무보복)</span>
+              <span id="i18n-map1-sub" class="map-name-kr">4v4 Team Territory Conquest (10m Outpost War)</span>
+              <span id="i18n-map1-gim" class="map-gimmick">4400&times;3400 6-Tier Arena &middot; Hold 7 Outposts for 10s to Fortify (Leave = 0s Reset) &middot; Enemy ◆ Marker + Friendly Fire ON</span>
             </button>
             <button type="button" class="map-option map2-card" data-map="trinity">
               <div class="map-opt-top">
                 <span class="map-badge map2-badge">MAP 02 &middot; FFA</span>
                 <span class="map-name-en">TRINITY CROSSROADS</span>
               </div>
-              <span class="map-name-kr">삼거리 공방전 (창 vs 방패 개인전)</span>
-              <span class="map-gimmick">중앙 천장개방 탈출구 &middot; ◀좌측 [결전무기 HYPER-CANON] vs 우측 [30초 무적 코어]▶</span>
+              <span id="i18n-map2-sub" class="map-name-kr">Trinity Crossroads (Spear vs Shield FFA)</span>
+              <span id="i18n-map2-gim" class="map-gimmick">Open-Ceiling Center Escape &middot; ◀ Left [Ultimate HYPER-CANON] vs Right [30s Invincible Core] ▶</span>
             </button>
             <button type="button" class="map-option" data-map="coliseum">
               <div class="map-opt-top">
                 <span class="map-badge">MAP 03 &middot; FFA</span>
                 <span class="map-name-en">COLISEUM SPIRE</span>
               </div>
-              <span class="map-name-kr">5층 수직 콜로세움 (표준 개인전)</span>
-              <span class="map-gimmick">오픈 5층 고도전 &middot; 중앙 3F 유니크 전기총(ARC) 1정 쟁탈전</span>
+              <span id="i18n-map3-sub" class="map-name-kr">5-Tier Vertical Coliseum (Classic FFA)</span>
+              <span id="i18n-map3-gim" class="map-gimmick">Open 5-Tier High-Altitude Combat &middot; Center 3F Unique 1-of-1 ARC Cannon Scramble</span>
             </button>
           </div>
         </div>
 
         <!-- 4-Tier AI Difficulty Selector -->
-        <div class="difficulty-panel" role="radiogroup" aria-label="AI 난이도 선택">
+        <div class="difficulty-panel" role="radiogroup" aria-label="AI Difficulty Select">
           <div class="diff-panel-header">
-            <span class="diff-title">AI BOT DIFFICULTY // 봇 난이도 설정</span>
-            <span id="diff-desc-text" class="diff-desc">쾌적한 표준 밸런스 · 적당한 조준 오차와 사격 간격 · 공격력 78% (추천 기본 난이도)</span>
+            <span id="i18n-diff-panel-title" class="diff-title">AI BOT DIFFICULTY</span>
+            <span id="diff-desc-text" class="diff-desc">Bot Aim Lag 0.33s &middot; Spread &plusmn;10.5&deg; &middot; Bot DMG 78% (Balanced 4v4 tactical combat &middot; Recommended)</span>
           </div>
           <div id="difficulty-buttons" class="diff-btn-grid">
             <button type="button" class="diff-option" data-diff="easy">
               <span class="diff-tier-en">EASY</span>
-              <span class="diff-tier-kr">입문 · 학살모드</span>
+              <span id="i18n-diff-easy-sub" class="diff-tier-kr">Rookie &middot; Arcade</span>
             </button>
             <button type="button" class="diff-option active" data-diff="normal">
               <span class="diff-tier-en">NORMAL</span>
-              <span class="diff-tier-kr">표준 · 추천</span>
+              <span id="i18n-diff-normal-sub" class="diff-tier-kr">Standard &middot; Best</span>
             </button>
             <button type="button" class="diff-option" data-diff="hard">
               <span class="diff-tier-en">HARD</span>
-              <span class="diff-tier-kr">숙련 · 아레나</span>
+              <span id="i18n-diff-hard-sub" class="diff-tier-kr">Veteran &middot; Arena</span>
             </button>
             <button type="button" class="diff-option" data-diff="nightmare">
               <span class="diff-tier-en">NIGHTMARE</span>
-              <span class="diff-tier-kr">악몽 · 프로봇</span>
+              <span id="i18n-diff-nightmare-sub" class="diff-tier-kr">Pro Bot &middot; Brutal</span>
             </button>
           </div>
         </div>
 
         <div class="briefing-columns">
           <div class="info-block">
-            <h2>TACTICAL GIMMICKS // 진지 구축 · 은신 커튼 · 네온 가시</h2>
+            <h2 id="i18n-gimmick-heading">TACTICAL GIMMICKS // OUTPOSTS &middot; STEALTH REEDS &middot; NEON SPIKES</h2>
             <ul>
-              <li><strong>전술 거점 10초 점령 &amp; 10분 영토 승부:</strong> 거점(<code>A~G</code>)에 <strong>10.0초</strong> 머물면 방벽·보급 진지가 구축되며, 비우면 즉시 <strong>0.0초 초기화</strong>됩니다. 10분 종료 시 최다 영토 보유 팀이 승리합니다.</li>
-              <li><strong>은신 구역 (디지털 갈대밭) &amp; 네온 가시 함정:</strong> <code>STEALTH FIELD</code> 진입 시 반투명 은신되어 적 AI 시야에서 완전히 사라집니다(사격/피격 시 <strong>1.5초 발각</strong>, AI는 최후 위치에 견제 사격·수색). 벽면/천장 <strong>네온 가시</strong> 접촉 시 고정 데미지(18) + 반발 넉백(0.4초 무적) 및 넉백 처치 시 <code>⚡ SPIKED!</code> 킬이 인정됩니다!</li>
+              <li id="i18n-gimmick-b1"><strong>10s Outpost Capture &amp; 10-Min Territory Victory:</strong> Stay inside any Sector (<code>A~G</code>) for <strong>10.0s</strong> to fortify barriers &amp; supply pads; vacating early resets progress to <strong>0.0s</strong>. The team holding more Sectors when the 10:00 clock expires wins!</li>
+              <li id="i18n-gimmick-b2"><strong>Stealth Field (Digital Reeds) &amp; Neon Spikes:</strong> Entering a <code>STEALTH FIELD</code> cloaks you semi-transparently and hides you completely from enemy AI (firing or taking damage reveals you for <strong>1.5s</strong>; AI fires 1~2 check shots at your last seen spot). Wall/ceiling <strong>Neon Spikes</strong> deal 18 fixed damage + bounce knockback (0.4s i-frame) and award <code>⚡ SPIKED!</code> knockback kills!</li>
             </ul>
           </div>
 
           <div class="info-block">
-            <h2>ARSENAL // 아레나 웨폰 &amp; 조작</h2>
+            <h2 id="i18n-arsenal-heading">ARSENAL // WEAPONS &amp; CONTROLS</h2>
             <ul class="weapon-list-brief">
-              <li><span class="w-tag w1">01 PULSE RIFLE</span> 고속 연사 중기관총 + 황동 탄피 배출</li>
-              <li><span class="w-tag w2">02 SCATTER</span> 근접 8발 폭딜 샷건 + 링아웃 강넉백</li>
-              <li><span class="w-tag w3">03 TRI-ROCKET</span> 3연발 마이크로 미사일 + 로켓 점프</li>
-              <li><span class="w-tag w4">04 ARC CANNON ★1정</span> 맵 내 1정 유니크 전격포 (사망 시 드롭)</li>
-              <li><span class="w-tag w5">05 NOVA CORE</span> 적군 전용 자동 추적 초광역 폭발탄</li>
-              <li><span class="w-tag w6">06 HYPER-CANON ★결전</span> 1정 한정 · <strong>30초 무적 관통 실드 브레이커!</strong></li>
+              <li id="i18n-w1-brief"><span class="w-tag w1">01 PULSE RIFLE</span> Rapid-fire heavy MG + brass shell ejection</li>
+              <li id="i18n-w2-brief"><span class="w-tag w2">02 SCATTER</span> 8-pellet close burst shotgun + ring-out knockback</li>
+              <li id="i18n-w3-brief"><span class="w-tag w3">03 TRI-ROCKET</span> 3-round micro-missile burst + rocket jump</li>
+              <li id="i18n-w4-brief"><span class="w-tag w4">04 ARC CANNON ★1x</span> 1-of-1 unique lightning gun (drops on death)</li>
+              <li id="i18n-w5-brief"><span class="w-tag w5">05 NOVA CORE</span> Auto-homing enemy seeker + wide blast</li>
+              <li id="i18n-w6-brief"><span class="w-tag w6">06 HYPER-CANON ★ULT</span> 1-of-1 ultimate &middot; <strong>Pierces &amp; shatters 30s Invincible Shield!</strong></li>
             </ul>
             <div class="controls-summary">
-              <div><strong>PC:</strong> <code>A/D</code> 이동 · <code>W/Space</code> 점프 · <code>E/Q</code> 고공도약 · <code>Shift/우클릭</code> 역분사 부스터 · <code>1~6/휠</code> 무기 · <code>F</code> 전체화면</div>
-              <div><strong>MOBILE:</strong> 좌측 아날로그 이동/점프 · 우측 360&deg; 조준/자동사격 + 역분사 / 고공도약 / 무기교체 트리거</div>
+              <div id="i18n-ctrl-pc"><strong>PC:</strong> <code>A/D</code> Move &middot; <code>W/Space</code> Jump &middot; <code>E/Q</code> Hi-Jump &middot; <code>Shift/R-Click</code> Retro-Boost &middot; <code>1~6/Wheel</code> Weapon &middot; <code>F</code> Fullscreen</div>
+              <div id="i18n-ctrl-mobile"><strong>MOBILE:</strong> Left Stick Move/Jump &middot; Right 360&deg; Aim/Auto-Fire + Boost / Hi-Jump / Weapon Swap Triggers</div>
             </div>
           </div>
         </div>
 
         <div class="briefing-footer">
           <button id="btn-restart-match" class="cta-secondary hidden" type="button">
-            매치 초기화 (RESET)
+            RESET MATCH
           </button>
           <button id="btn-start-fullscreen" class="cta-fullscreen" type="button">
             <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
               <path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <span>전체화면으로 출격 (FULLSCREEN)</span>
+            <span id="i18n-btn-start-fs">LAUNCH FULLSCREEN</span>
           </button>
           <button id="btn-start-match" class="cta-launch" type="button">
-            일반 출격 (START MATCH)
+            START MATCH
           </button>
         </div>
 
         <!-- Commercial Legal, Privacy & Cookie Settings Footer -->
-        <footer class="legal-footer-bar" aria-label="저작권 및 개인정보·쿠키 안내">
-          <span class="copyright-line">&copy; 2026 <strong>beomseoklee90</strong>. All Rights Reserved. (100% Procedural Canvas &amp; Synth Audio)</span>
-          <nav class="legal-links" aria-label="정책 바로가기">
-            <button type="button" class="legal-link-btn" data-legal-open="privacy">개인정보처리방침</button>
+        <footer class="legal-footer-bar" aria-label="Copyright and Privacy Links">
+          <span id="i18n-copyright-full" class="copyright-line">&copy; 2026 <strong>beomseoklee90</strong>. All Rights Reserved. (100% Procedural Canvas &amp; Synth Audio)</span>
+          <nav class="legal-links" aria-label="Legal Links">
+            <button id="i18n-link-privacy-1" type="button" class="legal-link-btn" data-legal-open="privacy">Privacy Policy</button>
             <span class="legal-sep" aria-hidden="true">&middot;</span>
-            <button type="button" class="legal-link-btn" data-legal-open="cookies">쿠키 정책 및 설정</button>
+            <button id="i18n-link-cookies-1" type="button" class="legal-link-btn" data-legal-open="cookies">Cookie Policy &amp; Settings</button>
             <span class="legal-sep" aria-hidden="true">&middot;</span>
-            <button type="button" class="legal-link-btn" data-legal-open="copyright">저작권 &amp; 라이선스</button>
+            <button id="i18n-link-copyright-1" type="button" class="legal-link-btn" data-legal-open="copyright">Copyright &amp; Licenses</button>
           </nav>
         </footer>
       </div>
@@ -396,22 +424,22 @@
     <!-- Match End Championship Podium Modal -->
     <section id="victory-screen" class="overlay-screen hidden">
       <div class="briefing-frame result-frame">
-        <div class="edition-line">TOURNAMENT FINAL STANDINGS</div>
+        <div id="i18n-vic-edition" class="edition-line">TOURNAMENT FINAL STANDINGS</div>
         <h2 id="victory-title" class="victory-headline">ARENA CHAMPION!</h2>
         <p id="victory-sub" class="subtitle"></p>
         <div id="final-standings" class="final-standings"></div>
         <div class="briefing-footer">
-          <button id="btn-victory-fullscreen" class="cta-secondary" type="button">전체화면 전환 [F]</button>
-          <button id="btn-play-again" class="cta-launch" type="button">다음 라운드 출격 (REMATCH)</button>
+          <button id="btn-victory-fullscreen" class="cta-secondary" type="button">FULLSCREEN [F]</button>
+          <button id="btn-play-again" class="cta-launch" type="button">PLAY AGAIN (REMATCH)</button>
         </div>
         <div class="legal-footer-bar compact">
-          <span class="copyright-line">&copy; 2026 beomseoklee90. All Rights Reserved.</span>
+          <span id="i18n-copyright-short" class="copyright-line">&copy; 2026 beomseoklee90. All Rights Reserved.</span>
           <div class="legal-links">
-            <button type="button" class="legal-link-btn" data-legal-open="privacy">개인정보처리방침</button>
+            <button id="i18n-link-privacy-2" type="button" class="legal-link-btn" data-legal-open="privacy">Privacy Policy</button>
             <span class="legal-sep" aria-hidden="true">&middot;</span>
-            <button type="button" class="legal-link-btn" data-legal-open="cookies">쿠키 설정</button>
+            <button id="i18n-link-cookies-2" type="button" class="legal-link-btn" data-legal-open="cookies">Cookie Settings</button>
             <span class="legal-sep" aria-hidden="true">&middot;</span>
-            <button type="button" class="legal-link-btn" data-legal-open="copyright">저작권 안내</button>
+            <button id="i18n-link-copyright-2" type="button" class="legal-link-btn" data-legal-open="copyright">Copyright</button>
           </div>
         </div>
       </div>
@@ -422,111 +450,83 @@
       <div class="briefing-frame legal-frame">
         <div class="legal-modal-header">
           <div>
-            <div class="edition-line">LEGAL &amp; PRIVACY COMPLIANCE // 서비스 정책 및 권리 고지</div>
-            <h2 id="legal-modal-title" class="legal-headline">개인정보처리방침 · 쿠키 정책 · 저작권 안내</h2>
+            <div id="i18n-legal-edition" class="edition-line">LEGAL &amp; PRIVACY COMPLIANCE</div>
+            <h2 id="legal-modal-title" class="legal-headline">Privacy Policy &middot; Cookie Preferences &middot; Copyright</h2>
           </div>
-          <button id="btn-close-legal" class="legal-close-btn" type="button" aria-label="정책 창 닫기">&times;</button>
+          <button id="btn-close-legal" class="legal-close-btn" type="button" aria-label="Close">&times;</button>
         </div>
 
-        <div class="legal-tabs" role="tablist" aria-label="정책 문서 탭">
-          <button type="button" class="legal-tab active" role="tab" aria-selected="true" data-legal-tab="privacy">개인정보처리방침</button>
-          <button type="button" class="legal-tab" role="tab" aria-selected="false" data-legal-tab="cookies">쿠키 정책 &amp; 동의 설정</button>
-          <button type="button" class="legal-tab" role="tab" aria-selected="false" data-legal-tab="copyright">저작권 &amp; 오픈폰트 고지</button>
+        <div class="legal-tabs" role="tablist" aria-label="Legal Document Tabs">
+          <button id="i18n-tab-privacy" type="button" class="legal-tab active" role="tab" aria-selected="true" data-legal-tab="privacy">Privacy Policy</button>
+          <button id="i18n-tab-cookies" type="button" class="legal-tab" role="tab" aria-selected="false" data-legal-tab="cookies">Cookie Policy &amp; Settings</button>
+          <button id="i18n-tab-copyright" type="button" class="legal-tab" role="tab" aria-selected="false" data-legal-tab="copyright">Copyright &amp; Open Fonts</button>
         </div>
 
         <div class="legal-body">
           <!-- Tab 1: Privacy Policy -->
-          <article id="legal-panel-privacy" class="legal-panel active" role="tabpanel">
-            <h3>1. 개인정보의 처리 목적 및 수집 항목</h3>
-            <p><strong>Shooting Gun Vibe</strong>(이하 &ldquo;본 게임&rdquo;)는 별도의 회원가입이나 로그인 절차 없이 즉시 플레이할 수 있는 웹 아케이드 게임으로, 이름·이메일·전화번호 등 <strong>개인을 직접 식별할 수 있는 민감 개인정보를 직접 입력받거나 서버에 저장하지 않습니다.</strong></p>
-            <ul>
-              <li><strong>자동 수집 항목(통계·품질 개선):</strong> 서비스 이용 과정에서 접속 브라우저/OS 종류, 화면 해상도, 접속 국가/언어, 방문 일시, 페이지 이용 기록 및 쿠키 식별자(익명화 IP 기반)가 Google Analytics 4(GA4)를 통해 자동 생성·수집될 수 있습니다.</li>
-              <li><strong>브라우저 로컬 저장소(LocalStorage):</strong> 이용자의 쿠키 동의 설정값(<code>hyperdrop_cookie_consent_v1</code>)만 이용자 기기 브라우저 내부에 저장되며 외부 서버로 전송되지 않습니다.</li>
-            </ul>
-
-            <h3>2. 제3자 서비스(분석 및 향후 광고 게재) 안내</h3>
-            <ul>
-              <li><strong>방문 통계 분석 (Google Analytics 4):</strong> 본 게임은 접속 통계 및 게임 플레이 환경 최적화를 위해 Google LLC가 제공하는 웹 분석 서비스인 Google Analytics(측정 ID: <code>G-SZ5TS4QT1S</code>, IP 익명화 적용)를 사용합니다.</li>
-              <li><strong>향후 맞춤형/비맞춤형 광고 서비스(Google AdSense 등):</strong> 본 게임은 무료 서비스 운영을 위해 추후 Google AdSense 등 제3자 광고 플랫폼을 도입할 수 있습니다. 광고 도입 시 Google 및 제휴 광고 사업자는 쿠키(예: DoubleClick/AdSense 쿠키)를 사용하여 이용자의 이전 방문 기록에 기반한 광고를 게재할 수 있으며, 이용자는 본 게임 내 <strong>[쿠키 정책 &amp; 동의 설정]</strong> 또는 <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">Google 광고 설정</a>에서 언제든지 맞춤형 광고 쿠키를 거부할 수 있습니다.</li>
-            </ul>
-
-            <h3>3. 보유 기간 및 이용자 권리·문의처</h3>
-            <p>이용자는 언제든지 브라우저 쿠키를 삭제하거나 본 게임 하단의 <strong>[쿠키 설정]</strong>에서 분석·광고 쿠키 수집 동의를 철회할 수 있습니다. Google의 데이터 처리 방식은 <a href="https://policies.google.com/technologies/partner-sites?hl=ko" target="_blank" rel="noopener noreferrer">Google 파트너 사이트 데이터 사용 정책</a>에서 확인하실 수 있습니다.</p>
-            <p class="legal-meta">시행일 및 최종 업데이트: 2026년 12월 28일 &middot; 운영 및 권리자: <strong>beomseoklee90</strong> (<a href="https://github.com/beomseoklee90/GameVibeCoding" target="_blank" rel="noopener noreferrer">GitHub 공식 저장소</a>)</p>
-          </article>
+          <article id="legal-panel-privacy" class="legal-panel active" role="tabpanel"></article>
 
           <!-- Tab 2: Cookie Policy & Live Consent Controls -->
           <article id="legal-panel-cookies" class="legal-panel hidden" role="tabpanel">
-            <h3>쿠키(Cookie) 및 로컬 스토리지 사용 안내</h3>
-            <p>쿠키는 웹사이트 접속 시 브라우저에 저장되는 작은 텍스트 파일입니다. 본 게임은 Google Consent Mode v2 표준을 준수하여 아래 선택에 따라 분석 및 향후 광고 쿠키의 저장 여부를 즉시 반영합니다.</p>
+            <h3 id="i18n-cookie-heading">Cookie &amp; LocalStorage Preferences</h3>
+            <p id="i18n-cookie-desc">Cookies are small text files stored by your browser. We implement Google Consent Mode v2 so your choices below immediately control analytics and future advertising storage.</p>
 
             <div class="cookie-pref-list">
               <div class="cookie-pref-card">
                 <div class="cookie-pref-info">
-                  <div class="cookie-pref-title">필수 기능 저장소 (Strictly Necessary) <span class="cookie-pill required">항상 활성</span></div>
-                  <p>쿠키 동의 상태 저장, 사운드/난이도/맵 UI 동작 등 게임의 기본 실행에 반드시 필요한 브라우저 로컬 저장소입니다.</p>
+                  <div class="cookie-pref-title">
+                    <span id="i18n-cookie-nec-title">Strictly Necessary Storage</span>
+                    <span id="i18n-cookie-always" class="cookie-pill required">ALWAYS ON</span>
+                  </div>
+                  <p id="i18n-cookie-nec-desc">Required for core gameplay preferences (language, map, difficulty, audio state, and saving your cookie consent choice).</p>
                 </div>
               </div>
 
               <label class="cookie-pref-card interactive" for="chk-cookie-analytics">
                 <div class="cookie-pref-info">
-                  <div class="cookie-pref-title">성능 및 통계 분석 쿠키 (Google Analytics 4)</div>
-                  <p>익명화된 방문자 수, 기기 비율(모바일/PC), 체류 시간 등을 집계하여 게임 밸런스와 프레임 최적화에 활용합니다 (<code>_ga</code> 등).</p>
+                  <div id="i18n-cookie-ana-title" class="cookie-pref-title">Performance &amp; Analytics Cookies (Google Analytics 4)</div>
+                  <p id="i18n-cookie-ana-desc">Helps us measure anonymous visitor counts, mobile vs. desktop usage, and session duration to improve 60fps stability (<code>_ga</code>).</p>
                 </div>
                 <input id="chk-cookie-analytics" class="cookie-toggle-input" type="checkbox" checked />
               </label>
 
               <label class="cookie-pref-card interactive" for="chk-cookie-ads">
                 <div class="cookie-pref-info">
-                  <div class="cookie-pref-title">광고 및 맞춤형 마케팅 쿠키 (향후 광고 도입 대비)</div>
-                  <p>현재 게임 내 광고는 비활성 상태이며, 추후 Google AdSense 등 광고 게재 시 관련성 높은 광고 제공 및 빈도 제한에 사용되는 쿠키 권한(<code>ad_storage</code>, <code>ad_personalization</code>)을 미리 설정합니다.</p>
+                  <div id="i18n-cookie-ads-title" class="cookie-pref-title">Advertising &amp; Personalization Cookies (For Future Ads)</div>
+                  <p id="i18n-cookie-ads-desc">Ads are currently disabled. Pre-configures consent permissions (<code>ad_storage</code>, <code>ad_personalization</code>) for future Google AdSense integration.</p>
                 </div>
                 <input id="chk-cookie-ads" class="cookie-toggle-input" type="checkbox" />
               </label>
             </div>
 
             <div class="cookie-pref-actions">
-              <button id="btn-cookie-reject-optional" class="cta-secondary" type="button">필수 쿠키만 허용</button>
-              <button id="btn-cookie-save-prefs" class="cta-fullscreen" type="button">선택 설정 저장</button>
-              <button id="btn-cookie-accept-all-modal" class="cta-launch" type="button">모두 동의 및 저장</button>
+              <button id="btn-cookie-reject-optional" class="cta-secondary" type="button">Essential Only</button>
+              <button id="btn-cookie-save-prefs" class="cta-fullscreen" type="button">Save Preferences</button>
+              <button id="btn-cookie-accept-all-modal" class="cta-launch" type="button">Accept All &amp; Save</button>
             </div>
             <p id="cookie-save-status" class="cookie-save-status" aria-live="polite"></p>
           </article>
 
           <!-- Tab 3: Copyright & Open Font License -->
-          <article id="legal-panel-copyright" class="legal-panel hidden" role="tabpanel">
-            <h3>1. 게임 소프트웨어 및 시청각 창작물 저작권</h3>
-            <p><strong>&copy; 2026 beomseoklee90. All Rights Reserved.</strong></p>
-            <p>본 게임(<strong>Shooting Gun Vibe</strong>)의 소스 코드, 게임 규칙 설계(수직 역분사 기동, 10초 거점 요새화, 디지털 갈대밭 은신 커튼 및 네온 스파이크 시스템 등), UI 레이아웃, 프로시저럴 Canvas 2D 그래픽 렌더러 및 Web Audio API 신시사이저 사운드 코드는 저작권법의 보호를 받는 독자 창작물입니다.</p>
-            <ul>
-              <li>개인적인 플레이, 스트리밍 방송·영상 콘텐츠 제작 및 링크 공유는 자유롭게 허용됩니다.</li>
-              <li>권리자의 사전 허가 없는 소스 코드·그래픽·사운드 로직의 무단 복제, 리스킨 재배포 및 상업적 도용을 금지합니다.</li>
-            </ul>
-
-            <h3>2. 제3자 에셋 미사용 및 오픈폰트 라이선스(OFL-1.1) 고지</h3>
-            <ul>
-              <li><strong>그래픽 &amp; 오디오:</strong> 외부 상용/무료 이미지 및 음원 샘플을 일절 사용하지 않고, 100% 자체 수학·프로시저럴 코드로 실시간 생성합니다.</li>
-              <li><strong>타이포그래피 (Google Fonts &mdash; SIL Open Font License 1.1):</strong> 화면 표시에 사용된 <code>Chakra Petch</code>, <code>Noto Sans KR</code>, <code>Russo One</code> 글꼴은 <a href="https://openfontlicense.org" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a>에 따라 상업적·비상업적 웹 임베딩이 정식 허용된 오픈소스 글꼴입니다.</li>
-            </ul>
-          </article>
+          <article id="legal-panel-copyright" class="legal-panel hidden" role="tabpanel"></article>
         </div>
 
         <div class="briefing-footer legal-modal-footer">
-          <button id="btn-close-legal-bottom" class="cta-launch" type="button">확인 및 닫기 (CLOSE)</button>
+          <button id="btn-close-legal-bottom" class="cta-launch" type="button">CLOSE</button>
         </div>
       </div>
     </section>
 
     <!-- Bottom Non-Intrusive Cookie Consent Banner -->
-    <aside id="cookie-consent-banner" class="cookie-banner hidden" role="region" aria-label="쿠키 사용 동의 안내">
+    <aside id="cookie-consent-banner" class="cookie-banner hidden" role="region" aria-label="Cookie Consent">
       <div class="cookie-banner-text">
-        <span class="cookie-badge">COOKIE &amp; PRIVACY</span>
-        <p>본 게임은 쾌적한 플레이 환경 개선을 위한 익명 방문 통계(Google Analytics) 및 향후 서비스 운영(광고 게재 등)을 위해 쿠키를 사용합니다. 원하시는 쿠키 범위를 선택하실 수 있습니다.</p>
+        <span id="i18n-cookie-badge" class="cookie-badge">COOKIE &amp; PRIVACY</span>
+        <p id="i18n-cookie-banner-msg">We use cookies for anonymous gameplay analytics (Google Analytics) to improve performance and prepare for future service support (such as ads). Choose your preference below.</p>
       </div>
       <div class="cookie-banner-actions">
-        <button id="btn-cookie-customize" class="cookie-btn-ghost" type="button">상세 설정 · 정책</button>
-        <button id="btn-cookie-essential" class="cookie-btn-outline" type="button">필수만 허용</button>
-        <button id="btn-cookie-accept" class="cookie-btn-primary" type="button">모두 동의</button>
+        <button id="btn-cookie-customize" class="cookie-btn-ghost" type="button">Settings &amp; Policy</button>
+        <button id="btn-cookie-essential" class="cookie-btn-outline" type="button">Essential Only</button>
+        <button id="btn-cookie-accept" class="cookie-btn-primary" type="button">Accept All</button>
       </div>
     </aside>
   </main>

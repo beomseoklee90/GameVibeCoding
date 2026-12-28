@@ -35,13 +35,25 @@ import {
 import { InputController } from './input.js';
 import { ArenaRenderer } from './renderer.js';
 import { WEAPON_HUD_SVGS } from './sprites.js';
+import {
+  FLAG_SVGS,
+  SUPPORTED_LANGS,
+  loadSavedLang,
+  getLang,
+  setLang,
+  getDict,
+  getCombatStrings,
+} from './i18n.js';
 
 const DIFF_ORDER = ['easy', 'normal', 'hard', 'nightmare'];
+const LANG_SHORT_CODES = { en: 'ENG', ko: 'KOR', ja: 'JA' };
 
 class HyperDropGame {
   constructor() {
     this.appShell = document.getElementById('app-shell');
     this.canvas = document.getElementById('game-canvas');
+
+    this.lang = loadSavedLang();
 
     const initialMap = this._loadSavedMap();
     this.mapKey = MAPS[initialMap] ? initialMap : DEFAULT_MAP_ID;
@@ -69,6 +81,7 @@ class HyperDropGame {
     this.announcerTimer = 0;
     this._lastInvMask = '';
     this._lastMinuteWarned = -1;
+    this._lastFfaWinner = null;
 
     this.fighters = [];
     this.player = null;
@@ -79,10 +92,10 @@ class HyperDropGame {
 
     this._cacheHudElements();
     this._buildWeaponRackUI();
+    this._initLanguageSwitcher();
     this._bindMenuAndFullscreen();
     this._initLegalAndCookieConsent();
-    this._syncMapUI();
-    this._syncDifficultyUI();
+    this.applyLanguage(this.lang);
     this._resizeCanvas();
 
     window.addEventListener('resize', () => this._resizeCanvas());
@@ -183,7 +196,219 @@ class HyperDropGame {
       btnCookieCustomize: document.getElementById('btn-cookie-customize'),
       btnCookieEssential: document.getElementById('btn-cookie-essential'),
       btnCookieAccept: document.getElementById('btn-cookie-accept'),
+      langButtonsWrap: document.getElementById('lang-buttons'),
+      btnHudLang: document.getElementById('btn-hud-lang'),
+      hudLangFlag: document.getElementById('hud-lang-flag'),
+      hudLangCode: document.getElementById('hud-lang-code'),
     };
+  }
+
+  _initLanguageSwitcher() {
+    // Inject custom royalty-free SVG flags into all [data-flag] holders on the start screen
+    document.querySelectorAll('[data-flag]').forEach((holder) => {
+      const code = holder.dataset.flag;
+      if (FLAG_SVGS[code]) {
+        holder.innerHTML = FLAG_SVGS[code];
+      }
+    });
+
+    if (this.dom.langButtonsWrap) {
+      this.dom.langButtonsWrap.querySelectorAll('.lang-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.audio.unlock();
+          this.applyLanguage(btn.dataset.lang || 'en');
+        });
+      });
+    }
+
+    if (this.dom.btnHudLang) {
+      this.dom.btnHudLang.addEventListener('click', () => {
+        this.audio.unlock();
+        this.cycleLanguage();
+      });
+    }
+  }
+
+  cycleLanguage() {
+    const idx = SUPPORTED_LANGS.indexOf(getLang());
+    const next = SUPPORTED_LANGS[(idx + 1) % SUPPORTED_LANGS.length];
+    this.applyLanguage(next);
+  }
+
+  applyLanguage(langCode) {
+    const d = setLang(langCode);
+    this.lang = getLang();
+
+    document.documentElement.lang = d.htmlLang;
+    document.title = d.pageTitle;
+    const metaDesc = document.getElementById('meta-description');
+    if (metaDesc) metaDesc.setAttribute('content', d.metaDesc);
+
+    // Update Start Screen Flag Buttons & HUD Flag Button
+    if (this.dom.langButtonsWrap) {
+      this.dom.langButtonsWrap.querySelectorAll('.lang-btn').forEach((btn) => {
+        const active = btn.dataset.lang === this.lang;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      });
+    }
+    if (this.dom.hudLangFlag) {
+      this.dom.hudLangFlag.innerHTML = FLAG_SVGS[this.lang] || FLAG_SVGS.en;
+    }
+    if (this.dom.hudLangCode) {
+      this.dom.hudLangCode.textContent = LANG_SHORT_CODES[this.lang] || 'ENG';
+    }
+
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val !== undefined) el.textContent = val;
+    };
+    const setHtml = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val !== undefined) el.innerHTML = val;
+    };
+
+    // Start Screen & Briefing Labels
+    setTxt('i18n-lang-label', d.langLabel);
+    setTxt('i18n-hero-edition', d.heroEdition);
+    setTxt('i18n-hero-subtitle', d.heroSubtitle);
+    setTxt('i18n-m1-num', d.metric1Num);
+    setTxt('i18n-m1-lbl', d.metric1Lbl);
+    setTxt('i18n-m2-num', d.metric2Num);
+    setTxt('i18n-m2-lbl', d.metric2Lbl);
+    setTxt('i18n-m3-num', d.metric3Num);
+    setTxt('i18n-m3-lbl', d.metric3Lbl);
+    setTxt('i18n-map-panel-title', d.mapPanelTitle);
+    setTxt('i18n-diff-panel-title', d.diffPanelTitle);
+
+    // Map Cards
+    setTxt('i18n-map1-sub', d.maps.conquest.subTitle);
+    setTxt('i18n-map1-gim', d.maps.conquest.gimmick);
+    setTxt('i18n-map2-sub', d.maps.trinity.subTitle);
+    setTxt('i18n-map2-gim', d.maps.trinity.gimmick);
+    setTxt('i18n-map3-sub', d.maps.coliseum.subTitle);
+    setTxt('i18n-map3-gim', d.maps.coliseum.gimmick);
+
+    // Difficulty Cards
+    setTxt('i18n-diff-easy-sub', d.difficulties.easy.sub);
+    setTxt('i18n-diff-normal-sub', d.difficulties.normal.sub);
+    setTxt('i18n-diff-hard-sub', d.difficulties.hard.sub);
+    setTxt('i18n-diff-nightmare-sub', d.difficulties.nightmare.sub);
+
+    // Tactical Gimmicks & Arsenal Briefing
+    setTxt('i18n-gimmick-heading', d.gimmickHeading);
+    setHtml('i18n-gimmick-b1', d.gimmickBullet1);
+    setHtml('i18n-gimmick-b2', d.gimmickBullet2);
+    setTxt('i18n-arsenal-heading', d.arsenalHeading);
+    setHtml('i18n-w1-brief', d.w1Brief);
+    setHtml('i18n-w2-brief', d.w2Brief);
+    setHtml('i18n-w3-brief', d.w3Brief);
+    setHtml('i18n-w4-brief', d.w4Brief);
+    setHtml('i18n-w5-brief', d.w5Brief);
+    setHtml('i18n-w6-brief', d.w6Brief);
+    setHtml('i18n-ctrl-pc', d.controlsPc);
+    setHtml('i18n-ctrl-mobile', d.controlsMobile);
+
+    // Start / Resume / Reset CTAs
+    if (this.dom.btnRestart) this.dom.btnRestart.textContent = d.btnRestart;
+    if (this.dom.btnStart) {
+      this.dom.btnStart.textContent = this.running ? d.btnResume : d.btnStart;
+    }
+    setTxt('i18n-btn-start-fs', this.running ? d.btnResumeFs : d.btnStartFs);
+
+    // HUD & Touch Overlay Labels
+    setTxt('i18n-hud-vitality', d.hudVitality);
+    setTxt('i18n-hud-shield', d.hudShield);
+    setTxt('i18n-hud-thrust', d.hudThrust);
+    setTxt('i18n-hud-altitude', d.hudAltitude);
+    setTxt('i18n-cq-blue-tag', d.hudBlue);
+    setTxt('i18n-cq-red-tag', d.hudRed);
+    setTxt('i18n-terminal-vel', d.hudTerminalVel);
+    setTxt('i18n-aw-ammo-lbl', d.hudAmmo);
+    if (this.dom.btnHelp) this.dom.btnHelp.textContent = d.hudMenu;
+    if (this.dom.btnMute) {
+      this.dom.btnMute.textContent = this.audio.muted ? d.hudSfxOff : d.hudSfxOn;
+    }
+
+    setTxt('i18n-toast-landscape', d.toastLandscape);
+    if (this.dom.btnToastFullscreen) this.dom.btnToastFullscreen.textContent = d.toastFullscreenBtn;
+    setTxt('i18n-touch-move', d.touchMoveHint);
+    setTxt('i18n-touch-aim', d.touchAimHint);
+    setTxt('i18n-touch-boost-main', d.touchBoostMain);
+    setTxt('i18n-touch-boost-sub', d.touchBoostSub);
+    setTxt('i18n-touch-hj-main', d.touchHighJumpMain);
+    setTxt('i18n-touch-hj-sub', d.touchHighJumpSub);
+
+    // Victory Modal Static Chrome
+    setTxt('i18n-vic-edition', d.vicEdition);
+    if (this.dom.btnPlayAgain) this.dom.btnPlayAgain.textContent = d.btnPlayAgain;
+
+    // Footers, Cookie Banner & Legal Modal
+    setHtml('i18n-copyright-full', d.copyrightFull);
+    setTxt('i18n-copyright-short', d.copyrightShort);
+    setTxt('i18n-link-privacy-1', d.linkPrivacy);
+    setTxt('i18n-link-cookies-1', d.linkCookies);
+    setTxt('i18n-link-copyright-1', d.linkCopyright);
+    setTxt('i18n-link-privacy-2', d.linkPrivacy);
+    setTxt('i18n-link-cookies-2', d.linkCookiesShort);
+    setTxt('i18n-link-copyright-2', d.linkCopyrightShort);
+
+    setTxt('i18n-cookie-badge', d.cookieBadge);
+    setTxt('i18n-cookie-banner-msg', d.cookieBannerMsg);
+    if (this.dom.btnCookieCustomize) this.dom.btnCookieCustomize.textContent = d.cookieBtnCustomize;
+    if (this.dom.btnCookieEssential) this.dom.btnCookieEssential.textContent = d.cookieBtnEssential;
+    if (this.dom.btnCookieAccept) this.dom.btnCookieAccept.textContent = d.cookieBtnAccept;
+
+    setTxt('i18n-legal-edition', d.legalEdition);
+    setTxt('legal-modal-title', d.legalModalTitle);
+    setTxt('i18n-tab-privacy', d.legalTabPrivacy);
+    setTxt('i18n-tab-cookies', d.legalTabCookies);
+    setTxt('i18n-tab-copyright', d.legalTabCopyright);
+    if (this.dom.btnCloseLegalBottom) this.dom.btnCloseLegalBottom.textContent = d.legalCloseBtn;
+
+    setHtml('legal-panel-privacy', d.legalPrivacyHtml);
+    setHtml('legal-panel-copyright', d.legalCopyrightHtml);
+    setHtml('i18n-cookie-heading', d.cookieSectionHeading);
+    setTxt('i18n-cookie-desc', d.cookieSectionDesc);
+    setTxt('i18n-cookie-nec-title', d.cookieNecTitle);
+    setTxt('i18n-cookie-always', d.cookieAlwaysActive);
+    setTxt('i18n-cookie-nec-desc', d.cookieNecDesc);
+    setHtml('i18n-cookie-ana-title', d.cookieAnaTitle);
+    setHtml('i18n-cookie-ana-desc', d.cookieAnaDesc);
+    setHtml('i18n-cookie-ads-title', d.cookieAdsTitle);
+    setHtml('i18n-cookie-ads-desc', d.cookieAdsDesc);
+    if (this.dom.btnCookieRejectOptional) this.dom.btnCookieRejectOptional.textContent = d.btnCookieRejectOpt;
+    if (this.dom.btnCookieSavePrefs) this.dom.btnCookieSavePrefs.textContent = d.btnCookieSavePrefs;
+    if (this.dom.btnCookieAcceptAllModal) this.dom.btnCookieAcceptAllModal.textContent = d.btnCookieAcceptModal;
+    if (this.dom.cookieSaveStatus) this.dom.cookieSaveStatus.textContent = '';
+
+    // Refresh Weapon Slot Tooltips, Active Weapon Readout, Fullscreen labels, Map/Difficulty & Scoreboard
+    this._lastRenderedWeaponId = -1;
+    if (this.weaponSlotEls) {
+      WEAPONS.forEach((w, idx) => {
+        const slotEl = this.weaponSlotEls[idx];
+        if (slotEl) {
+          const localizedName = (d.weapons && d.weapons[idx]) || w.name;
+          slotEl.title = `[${w.key}] ${localizedName} (${w.code})`;
+        }
+      });
+    }
+
+    this._syncFullscreenUI();
+    this._syncMapUI();
+    this._syncDifficultyUI();
+    if (this.fighters && this.fighters.length > 0) {
+      this._syncHUD();
+      this._syncScoreboard();
+      if (this.matchEnded) {
+        if (isConquestMode()) {
+          this.matchEnded = false;
+          this._finishConquestMatch();
+        } else if (this._lastFfaWinner) {
+          this._finishMatch(this._lastFfaWinner);
+        }
+      }
+    }
   }
 
   _loadSavedMap() {
@@ -191,7 +416,6 @@ class HyperDropGame {
       const params = new URLSearchParams(window.location.search);
       const qMap = params.get('map');
       if (qMap && MAPS[qMap]) return qMap;
-      // Use hyperdrop_map_v3 so existing sessions open straight into the new Team Conquest mode!
       return localStorage.getItem('hyperdrop_map_v3') || DEFAULT_MAP_ID;
     } catch {
       return DEFAULT_MAP_ID;
@@ -211,7 +435,9 @@ class HyperDropGame {
     this._syncMapUI();
     this.resetMatch();
     if (announceChange) {
-      this._announce(`MAP ${spec.num} // ${spec.krTitle}`, spec.badgeColor);
+      const d = getDict();
+      const mapStrings = (d.maps && d.maps[this.mapKey]) || null;
+      this._announce(`MAP ${spec.num} // ${mapStrings ? mapStrings.subTitle : spec.title}`, spec.badgeColor);
     }
   }
 
@@ -223,6 +449,8 @@ class HyperDropGame {
 
   _syncMapUI() {
     const spec = getActiveMap();
+    const d = getDict();
+    const mapStrings = (d.maps && d.maps[this.mapKey]) || null;
     const isConquest = isConquestMode();
     const isMap2 = this.mapKey === 'trinity';
     const hasHyperWeapon = isConquest || isMap2;
@@ -231,7 +459,7 @@ class HyperDropGame {
       this.dom.arenaMode.textContent = `MAP ${spec.num} // ${spec.title}`;
     }
     if (this.dom.leftCrownLabel) {
-      this.dom.leftCrownLabel.textContent = isConquest ? 'BLUE TERRITORY' : 'RANKING';
+      this.dom.leftCrownLabel.textContent = isConquest ? d.hudBlueTerritory : d.hudRanking;
     }
     if (this.dom.conquestBar) {
       this.dom.conquestBar.classList.toggle('hidden', !isConquest);
@@ -240,19 +468,18 @@ class HyperDropGame {
       this.dom.cqCapturePrompt.classList.add('hidden');
     }
     if (this.dom.btnMapSwitch) {
-      this.dom.btnMapSwitch.textContent = spec.shortLabel;
+      this.dom.btnMapSwitch.textContent = mapStrings ? mapStrings.shortLabel : spec.shortLabel;
       this.dom.btnMapSwitch.classList.toggle('is-conquest', isConquest);
       this.dom.btnMapSwitch.classList.toggle('is-map2', isMap2);
     }
     if (this.dom.mapDescText) {
-      this.dom.mapDescText.textContent = spec.desc;
+      this.dom.mapDescText.textContent = mapStrings ? mapStrings.desc : spec.desc;
     }
     if (this.dom.mapButtonsWrap) {
       this.dom.mapButtonsWrap.querySelectorAll('.map-option').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.map === this.mapKey);
       });
     }
-    // Show 6th weapon slot (HYPER-CANON) on Conquest & Trinity Crossroads; hide on classic Coliseum
     if (this.weaponSlotEls) {
       WEAPONS.forEach((w, idx) => {
         if (w.map2Exclusive && this.weaponSlotEls[idx]) {
@@ -281,7 +508,12 @@ class HyperDropGame {
     }
     this._syncDifficultyUI();
     if (announceChange) {
-      this._announce(`AI DIFFICULTY // ${this.difficulty.krLabel}`, this.difficulty.badgeColor);
+      const d = getDict();
+      const diffStrings = (d.difficulties && d.difficulties[this.difficultyKey]) || null;
+      this._announce(
+        `AI DIFFICULTY // ${diffStrings ? diffStrings.announce : this.difficulty.label}`,
+        this.difficulty.badgeColor
+      );
     }
   }
 
@@ -293,13 +525,15 @@ class HyperDropGame {
 
   _syncDifficultyUI() {
     const preset = this.difficulty;
+    const d = getDict();
+    const diffStrings = (d.difficulties && d.difficulties[this.difficultyKey]) || null;
     if (this.dom.btnDifficulty) {
       this.dom.btnDifficulty.textContent = `AI: ${preset.label}`;
       this.dom.btnDifficulty.style.color = preset.badgeColor;
       this.dom.btnDifficulty.style.borderColor = preset.badgeColor;
     }
     if (this.dom.diffDescText) {
-      this.dom.diffDescText.textContent = preset.desc;
+      this.dom.diffDescText.textContent = diffStrings ? diffStrings.desc : preset.desc;
     }
     if (this.dom.diffButtonsWrap) {
       const btns = this.dom.diffButtonsWrap.querySelectorAll('.diff-option');
@@ -396,30 +630,33 @@ class HyperDropGame {
 
   _syncFullscreenUI() {
     const active = this.isFullscreenActive();
+    const d = getDict();
     if (!this.dom.btnFullscreen) return;
     this.dom.btnFullscreen.classList.toggle('is-active', active);
     if (this.dom.labelFullscreen) {
-      this.dom.labelFullscreen.textContent = active ? '창모드 [F]' : '전체화면 [F]';
+      this.dom.labelFullscreen.textContent = active ? d.hudFullscreenExit : d.hudFullscreenEnter;
     }
     if (this.dom.iconFsEnter && this.dom.iconFsExit) {
       this.dom.iconFsEnter.classList.toggle('hidden', active);
       this.dom.iconFsExit.classList.toggle('hidden', !active);
     }
     if (this.dom.btnVictoryFullscreen) {
-      this.dom.btnVictoryFullscreen.textContent = active ? '창모드 전환 [F]' : '전체화면 전환 [F]';
+      this.dom.btnVictoryFullscreen.textContent = active ? d.btnVicFsExit : d.btnVicFsEnter;
     }
   }
 
   _startOrResumeMatch() {
+    const d = getDict();
     this.audio.unlock();
     this.paused = false;
     this.running = true;
     this.dom.overlayScreen.classList.add('hidden');
-    this.dom.btnStart.textContent = '전투 복귀 (RESUME)';
-    this.dom.btnStartFullscreen.querySelector('span').textContent = '전체화면으로 복귀 (FULLSCREEN)';
+    this.dom.btnStart.textContent = d.btnResume;
+    const fsSpan = this.dom.btnStartFullscreen.querySelector('span');
+    if (fsSpan) fsSpan.textContent = d.btnResumeFs;
     this.dom.btnRestart.classList.remove('hidden');
     this._resizeCanvas();
-    this._announce('SHOOTING GUN VIBE // ENGAGE!', '#ffd43b');
+    this._announce(d.engageAnnounce, '#ffd43b');
   }
 
   _bindMenuAndFullscreen() {
@@ -433,21 +670,23 @@ class HyperDropGame {
     });
 
     this.dom.btnRestart.addEventListener('click', () => {
+      const d = getDict();
       this.audio.unlock();
       this.resetMatch();
       this.paused = false;
       this.running = true;
       this.dom.overlayScreen.classList.add('hidden');
       this._resizeCanvas();
-      this._announce('ARENA RESET // FIGHT!', '#00e5ff');
+      this._announce(d.resetAnnounce, '#00e5ff');
     });
 
     this.dom.btnPlayAgain.addEventListener('click', () => {
+      const d = getDict();
       this.audio.unlock();
       this.resetMatch();
       this.paused = false;
       this.dom.victoryScreen.classList.add('hidden');
-      this._announce('NEW TOURNAMENT // FIGHT!', '#ffd43b');
+      this._announce(d.rematchAnnounce, '#ffd43b');
     });
 
     this.dom.btnFullscreen.addEventListener('click', () => {
@@ -473,8 +712,9 @@ class HyperDropGame {
     });
 
     this.dom.btnMute.addEventListener('click', () => {
+      const d = getDict();
       const muted = this.audio.toggleMute();
-      this.dom.btnMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+      this.dom.btnMute.textContent = muted ? d.hudSfxOff : d.hudSfxOn;
     });
 
     if (this.dom.btnMapSwitch) {
@@ -523,8 +763,9 @@ class HyperDropGame {
         return;
       }
       if (e.code === 'KeyM') {
+        const d = getDict();
         const muted = this.audio.toggleMute();
-        this.dom.btnMute.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
+        this.dom.btnMute.textContent = muted ? d.hudSfxOff : d.hudSfxOn;
         return;
       }
       if (e.code === 'Escape') {
@@ -599,34 +840,36 @@ class HyperDropGame {
     }
     if (this.dom.btnCookieEssential) {
       this.dom.btnCookieEssential.addEventListener('click', () => {
-        this._applyCookieConsent({ analytics: false, ads: false }, '필수 쿠키만 허용되었습니다.');
+        const d = getDict();
+        this._applyCookieConsent({ analytics: false, ads: false }, d.cookieStatusEssential);
       });
     }
     if (this.dom.btnCookieAccept) {
       this.dom.btnCookieAccept.addEventListener('click', () => {
-        this._applyCookieConsent({ analytics: true, ads: true }, '분석 및 향후 광고 쿠키에 모두 동의하셨습니다.');
+        const d = getDict();
+        this._applyCookieConsent({ analytics: true, ads: true }, d.cookieStatusAcceptAll);
       });
     }
 
     // Modal Cookie Preference buttons
     if (this.dom.btnCookieRejectOptional) {
       this.dom.btnCookieRejectOptional.addEventListener('click', () => {
-        this._applyCookieConsent({ analytics: false, ads: false }, '✓ 필수 쿠키만 허용되도록 저장되었습니다 (GA4·광고 쿠키 비활성화).');
+        const d = getDict();
+        this._applyCookieConsent({ analytics: false, ads: false }, d.cookieStatusEssential);
       });
     }
     if (this.dom.btnCookieSavePrefs) {
       this.dom.btnCookieSavePrefs.addEventListener('click', () => {
+        const d = getDict();
         const analytics = this.dom.chkCookieAnalytics ? this.dom.chkCookieAnalytics.checked : false;
         const ads = this.dom.chkCookieAds ? this.dom.chkCookieAds.checked : false;
-        this._applyCookieConsent(
-          { analytics, ads },
-          `✓ 쿠키 설정이 저장되었습니다 (통계 분석: ${analytics ? '허용' : '거부'} / 향후 광고: ${ads ? '허용' : '거부'}).`
-        );
+        this._applyCookieConsent({ analytics, ads }, d.cookieStatusCustom(analytics, ads));
       });
     }
     if (this.dom.btnCookieAcceptAllModal) {
       this.dom.btnCookieAcceptAllModal.addEventListener('click', () => {
-        this._applyCookieConsent({ analytics: true, ads: true }, '✓ 모든 쿠키(통계 분석 및 향후 광고) 허용으로 저장되었습니다.');
+        const d = getDict();
+        this._applyCookieConsent({ analytics: true, ads: true }, d.cookieStatusAcceptAll);
       });
     }
   }
@@ -807,110 +1050,112 @@ class HyperDropGame {
   }
 
   _handleArcEvent(type, actor, x, y, extra = null) {
+    const c = getCombatStrings();
     if (type === 'sector_captured' && extra) {
       const sec = extra.sector || extra;
       const isBlue = sec.owner === 'blue';
-      const teamLabel = isBlue ? 'BLUE TEAM' : 'RED TEAM';
-      const actorTag = extra.playerInvolved ? 'YOU' : actor ? (actor.isPlayer ? 'YOU' : actor.name) : teamLabel;
+      const teamLabel = isBlue ? c.blueTeam : c.redTeam;
+      const actorTag = extra.playerInvolved ? c.you : actor ? (actor.isPlayer ? c.you : actor.name) : teamLabel;
       this._pushFeedItem(
-        `<span>🚩 [${teamLabel} FORTIFIED [${sec.id}] ${sec.name}!] (${actorTag})</span>`,
+        `<span>${c.sectorFeed(teamLabel, sec.id, sec.name, actorTag)}</span>`,
         isBlue ? 'conquest-blue-event' : 'conquest-red-event'
       );
       if (extra.playerInvolved || (actor && actor.isPlayer)) {
-        this._announce(`🚩 SECTOR [${sec.id}] ${sec.name} FORTIFIED!`, '#00e5ff');
+        this._announce(c.sectorPlayerAnn(sec.id, sec.name), '#00e5ff');
       } else if (isBlue) {
-        this._announce(`🚩 BLUE CAPTURED [${sec.id}] ${sec.name}!`, '#00e5ff');
+        this._announce(c.sectorBlueAnn(sec.id, sec.name), '#00e5ff');
       } else {
-        this._announce(`⚠️ RED CAPTURED [${sec.id}] ${sec.name}!`, '#ff2a54');
+        this._announce(c.sectorRedAnn(sec.id, sec.name), '#ff2a54');
       }
     } else if (type === 'shield_breaker') {
       const victim = extra;
-      const atkTag = actor ? (actor.isPlayer ? 'YOU' : actor.name) : 'HYPER';
-      const vicTag = victim ? (victim.isPlayer ? 'YOU' : victim.name) : 'TARGET';
-      this._pushFeedItem(`<span>💥 [SHIELD BREAKER!] ${atkTag} ➔ ${vicTag}</span>`, 'shield-breaker');
-      this._announce('💥 SHIELD BREAKER!! INVINCIBILITY SHATTERED!', '#ff1e56');
+      const atkTag = actor ? (actor.isPlayer ? c.you : actor.name) : 'HYPER';
+      const vicTag = victim ? (victim.isPlayer ? c.you : victim.name) : 'TARGET';
+      this._pushFeedItem(`<span>${c.shieldBreakFeed(atkTag, vicTag)}</span>`, 'shield-breaker');
+      this._announce(c.shieldBreakAnn, '#ff1e56');
     } else if (type === 'invincible_pickup' && actor) {
-      const tag = actor.isPlayer ? 'YOU' : actor.name;
-      this._pushFeedItem(`<span>🛡️ [${tag} CLAIMED 30s INVINCIBLE CORE!]</span>`, 'invincible-event');
+      const tag = actor.isPlayer ? c.you : actor.name;
+      this._pushFeedItem(`<span>${c.invPickFeed(tag)}</span>`, 'invincible-event');
       if (actor.isPlayer) {
-        this._announce('🛡️ 30s INVINCIBLE SHIELD ACTIVE!', '#ffd43b');
+        this._announce(c.invSelfAnn, '#ffd43b');
         this.vfx.spawnFloatingText(actor.x, actor.y - 52, '🛡️ 30s INVINCIBLE!', '#ffd43b', 20);
       } else if (this.player && this.player.isEnemy(actor)) {
-        this._announce(`⚠️ ${actor.name} IS INVINCIBLE! GET ◀ HYPER-CANON!`, '#ffd43b');
+        this._announce(c.invEnemyAnn(actor.name), '#ffd43b');
         this.vfx.spawnFloatingText(actor.x, actor.y - 50, '🛡️ 30s INVINCIBLE!', '#ffd43b', 18);
       } else {
-        this._announce(`🛡️ ALLY ${actor.name} ACTIVATED 30s AEGIS!`, '#00e5ff');
+        this._announce(c.invAllyAnn(actor.name), '#00e5ff');
       }
     } else if (type === 'invincible_spawn') {
-      this._pushFeedItem('<span>🛡️ [30s INVINCIBLE CORE READY!]</span>', 'invincible-event');
+      this._pushFeedItem(`<span>${c.invSpawnFeed}</span>`, 'invincible-event');
     } else if (type === 'hyper_pickup' && actor) {
-      const tag = actor.isPlayer ? 'YOU' : actor.name;
-      this._pushFeedItem(`<span>☄️ [${tag} PICKED UP HYPER-CANON!]</span>`, 'hyper-event');
+      const tag = actor.isPlayer ? c.you : actor.name;
+      this._pushFeedItem(`<span>${c.hyperPickFeed(tag)}</span>`, 'hyper-event');
       if (actor.isPlayer) {
-        this._announce('☄️ [HYPER-CANON EQUIPPED!] SHIELD BREAKER READY!', '#ff1e56');
+        this._announce(c.hyperSelfAnn, '#ff1e56');
         this.vfx.spawnFloatingText(actor.x, actor.y - 50, '☄️ HYPER-CANON!', '#ff1e56', 20);
       } else {
-        this._announce(`☄️ [${actor.name} CLAIMED HYPER-CANON!]`, '#ff1e56');
+        this._announce(c.hyperOtherAnn(actor.name), '#ff1e56');
         this.vfx.spawnFloatingText(actor.x, actor.y - 48, '☄️ HYPER-CANON!', '#ff1e56', 17);
       }
     } else if (type === 'hyper_drop') {
-      this._pushFeedItem('<span>☄️ [HYPER-CANON DROPPED!]</span>', 'hyper-event');
-      this._announce('☄️ [HYPER-CANON DROPPED!] SCRAMBLE!', '#ff1e56');
+      this._pushFeedItem(`<span>${c.hyperDropFeed}</span>`, 'hyper-event');
+      this._announce(c.hyperDropAnn, '#ff1e56');
       this.vfx.spawnFloatingText(x, y - 34, '☄️ HYPER DROPPED!', '#ff1e56', 18);
     } else if (type === 'hyper_return_left') {
-      this._pushFeedItem('<span>☄️ [HYPER-CANON RETURNED TO SHRINE!]</span>', 'hyper-event');
-      this._announce('☄️ [HYPER-CANON RETURNED TO SHRINE!]', '#ff1e56');
+      this._pushFeedItem(`<span>${c.hyperReturn}</span>`, 'hyper-event');
+      this._announce(c.hyperReturn, '#ff1e56');
       this.vfx.spawnFloatingText(x, y - 34, '☄️ HYPER RESPAWNED!', '#ff1e56', 18);
     } else if (type === 'hyper_spawn') {
-      this._pushFeedItem('<span>☄️ [HYPER-CANON READY AT WEST SHRINE!]</span>', 'hyper-event');
+      this._pushFeedItem(`<span>${c.hyperReady}</span>`, 'hyper-event');
     } else if (type === 'hyper_depleted') {
-      this._pushFeedItem('<span>☄️ [HYPER-CANON DEPLETED // RECHARGING]</span>', 'hyper-event');
+      this._pushFeedItem(`<span>${c.hyperDepleted}</span>`, 'hyper-event');
     } else if (type === 'drop') {
-      this._pushFeedItem('<span class="kf-arc">⚡ [ARC DROPPED!]</span>', 'arc-event');
-      this._announce('⚡ [ARC DROPPED!] SCRAMBLE!', '#00e5ff');
+      this._pushFeedItem(`<span class="kf-arc">${c.arcDropFeed}</span>`, 'arc-event');
+      this._announce(c.arcDropAnn, '#00e5ff');
       this.vfx.spawnFloatingText(x, y - 34, '⚡ ARC DROPPED!', '#00e5ff', 18);
     } else if (type === 'return_center') {
-      this._pushFeedItem('<span class="kf-arc">⚡ [ARC RETURNED TO 3F CENTER!]</span>', 'arc-event');
-      this._announce('⚡ [ARC RETURNED TO 3F CENTER!]', '#00e5ff');
-      this.vfx.spawnFloatingText(x, y - 24, '⚡ ARC RESCUED TO CENTER!', '#00e5ff', 18);
+      this._pushFeedItem(`<span class="kf-arc">${c.arcReturn}</span>`, 'arc-event');
+      this._announce(c.arcReturn, '#00e5ff');
+      this.vfx.spawnFloatingText(x, y - 24, '⚡ ARC RESCUED!', '#00e5ff', 18);
     } else if (type === 'pickup' && actor) {
-      const tag = actor.isPlayer ? 'YOU' : actor.name;
+      const tag = actor.isPlayer ? c.you : actor.name;
       this._pushFeedItem(
-        `<span class="kf-arc">⚡ [${tag} PICKED UP ARC!]</span>`,
+        `<span class="kf-arc">${c.arcPickFeed(tag)}</span>`,
         actor.isPlayer ? 'arc-event arc-player' : 'arc-event'
       );
       if (actor.isPlayer) {
-        this._announce('⚡ [YOU PICKED UP ARC!]', '#ffd43b');
+        this._announce(c.arcSelfAnn, '#ffd43b');
         this.vfx.spawnFloatingText(actor.x, actor.y - 48, '⚡ ARC EQUIPPED!', '#ffd43b', 19);
       } else {
         if (this.announcerTimer <= 0.3) {
-          this._announce(`⚡ [${actor.name} PICKED UP ARC!]`, '#00e5ff');
+          this._announce(c.arcPickFeed(actor.name), '#00e5ff');
         }
         this.vfx.spawnFloatingText(actor.x, actor.y - 46, '⚡ ARC CARRIER!', '#00e5ff', 16);
       }
     } else if (type === 'spawn') {
-      this._pushFeedItem('<span class="kf-arc">⚡ [ARC SPAWNED AT 3F HUB!]</span>', 'arc-event');
+      this._pushFeedItem(`<span class="kf-arc">${c.arcSpawn}</span>`, 'arc-event');
     } else if (type === 'depleted') {
-      this._pushFeedItem('<span class="kf-arc">⚡ [ARC DEPLETED // 3F RECHARGING]</span>', 'arc-event');
+      this._pushFeedItem(`<span class="kf-arc">${c.arcDepleted}</span>`, 'arc-event');
     }
     this._syncScoreboard();
   }
 
   _handleKill(killer, victim, methodLabel, isTeamKill = false) {
+    const c = getCombatStrings();
     const isSpike = methodLabel.includes('SPIKE');
     const isFall =
       methodLabel.includes('FALL') || methodLabel.includes('RING') || methodLabel.includes('LANDING');
     const involvesPlayer = (killer && killer.isPlayer) || (victim && victim.isPlayer);
-    const killerTag = killer ? (killer.isPlayer ? 'YOU' : killer.name) : null;
-    const victimTag = victim.isPlayer ? 'YOU' : victim.name;
+    const killerTag = killer ? (killer.isPlayer ? c.you : killer.name) : null;
+    const victimTag = victim.isPlayer ? c.you : victim.name;
 
     if (isTeamKill) {
-      const tkHtml = `<span>⚠️ ${killerTag || 'ALLY'} [TEAMKILL · ${methodLabel}] ${victimTag}</span>`;
+      const tkHtml = `<span>⚠️ ${killerTag || c.ally} [${c.teamkillLabel} · ${methodLabel}] ${victimTag}</span>`;
       this._pushFeedItem(tkHtml, 'teamkill-event');
       if (killer && killer.isPlayer) {
-        this._announce(`⚠️ TEAMKILL! WATCH FRIENDLY FIRE!`, '#ff9d1c');
+        this._announce(c.tkSelfAnn, '#ff9d1c');
       } else if (victim.isPlayer) {
-        this._announce(`⚠️ FRIENDLY FIRE BY ${killerTag}!`, '#ff9d1c');
+        this._announce(c.tkByAllyAnn(killerTag), '#ff9d1c');
       }
     } else {
       const extraClass = `${isFall || isSpike ? 'fall-death ' : ''}${
@@ -923,24 +1168,23 @@ class HyperDropGame {
       this._pushFeedItem(html, extraClass);
 
       if (killer && killer.isPlayer) {
-        if (isSpike) this._announce('⚡ SPIKED! +1 FRAG', '#ff7b25');
-        else if (killer.streak === 2) this._announce('DOUBLE FRAG!', '#ffd43b');
-        else if (killer.streak === 3) this._announce('MULTI FRAG!!', '#ff9d1c');
-        else if (killer.streak === 5) this._announce('RAMPAGE!!', '#00e5ff');
-        else if (killer.streak >= 7) this._announce('GODLIKE GLADIATOR!!!', '#ff2a54');
-        else if (isFall) this._announce('RING-OUT! +1 FRAG', '#16f48b');
+        if (isSpike) this._announce(c.spikeKillAnn, '#ff7b25');
+        else if (killer.streak === 2) this._announce(c.doubleFrag, '#ffd43b');
+        else if (killer.streak === 3) this._announce(c.multiFrag, '#ff9d1c');
+        else if (killer.streak === 5) this._announce(c.rampage, '#00e5ff');
+        else if (killer.streak >= 7) this._announce(c.godlike, '#ff2a54');
+        else if (isFall) this._announce(c.ringOutFrag, '#16f48b');
       } else if (victim.isPlayer) {
         if (isSpike) {
-          this._announce('⚡ SPIKED! WATCH THE NEON TRAPS!', '#ff7b25');
+          this._announce(c.spikedVictimAnn, '#ff7b25');
         } else if (methodLabel === 'RING OUT') {
-          this._announce('RING OUT! WATCH THE LEDGE!', '#ff2a54');
+          this._announce(c.ringOutVictimAnn, '#ff2a54');
         }
       }
     }
 
     this._syncScoreboard();
 
-    // IMPORTANT: In Team Conquest Mode, match NEVER ends on Frag Limit — ONLY when the 10-minute timer reaches 00:00!
     if (!isConquestMode()) {
       const topFighter = [...this.fighters].sort((a, b) => b.frags - a.frags || a.deaths - b.deaths)[0];
       if (topFighter && topFighter.frags >= ARENA.FRAG_LIMIT && !this.matchEnded) {
@@ -956,6 +1200,7 @@ class HyperDropGame {
     if (this.matchEnded) return;
     this.matchEnded = true;
     this.paused = true;
+    const d = getDict();
 
     const blueSectors = this.sectors.filter((s) => s.owner === 'blue').length;
     const redSectors = this.sectors.filter((s) => s.owner === 'red').length;
@@ -979,24 +1224,29 @@ class HyperDropGame {
       winningTeam = 'red';
     } else if (Math.abs(blueHoldSec - redHoldSec) > 0.5) {
       winningTeam = blueHoldSec > redHoldSec ? 'blue' : 'red';
-      tieBreakNote = ` · 동률 거점 누적 점유시간 우세 (${Math.round(blueHoldSec)}s vs ${Math.round(redHoldSec)}s)`;
+      tieBreakNote = d.vicTieHold(Math.round(blueHoldSec), Math.round(redHoldSec));
     } else if (blueKills !== redKills) {
       winningTeam = blueKills > redKills ? 'blue' : 'red';
-      tieBreakNote = ` · 동률 팀 킬 우세 (${blueKills}K vs ${redKills}K)`;
+      tieBreakNote = d.vicTieKills(blueKills, redKills);
     }
 
     if (winningTeam === 'blue') {
-      this.dom.victoryTitle.textContent = 'VICTORY // BLUE TEAM CONQUEST!';
+      this.dom.victoryTitle.textContent = d.vicConquestWin;
       this.dom.victoryTitle.style.color = '#00e5ff';
     } else if (winningTeam === 'red') {
-      this.dom.victoryTitle.textContent = 'DEFEAT // RED TEAM DOMINATED';
+      this.dom.victoryTitle.textContent = d.vicConquestLose;
       this.dom.victoryTitle.style.color = '#ff4d79';
     } else {
-      this.dom.victoryTitle.textContent = 'DRAW // FRONTLINE STALEMATE';
+      this.dom.victoryTitle.textContent = d.vicConquestDraw;
       this.dom.victoryTitle.style.color = '#ffd43b';
     }
 
-    this.dom.victorySub.textContent = `10:00 제한시간 종료 최종 영토 — BLUE ${blueSectors}거점 vs RED ${redSectors}거점 (중립 ${neutralSectors})${tieBreakNote}`;
+    this.dom.victorySub.textContent = d.vicConquestSub(
+      blueSectors,
+      redSectors,
+      neutralSectors,
+      tieBreakNote
+    );
 
     const sorted = [...this.fighters].sort((a, b) => {
       if (winningTeam !== 'draw' && a.team !== b.team) {
@@ -1009,14 +1259,14 @@ class HyperDropGame {
       .map((f) => {
         const teamBadge =
           f.team === 'blue'
-            ? '<span style="color:#00e5ff">BLUE</span>'
-            : '<span style="color:#ff4d79">RED ◆</span>';
+            ? `<span style="color:#00e5ff">${d.hudBlue}</span>`
+            : `<span style="color:#ff4d79">${d.hudRed} ◆</span>`;
         const isWinTeam = f.team === winningTeam;
         const rowClass = `${isWinTeam ? 'winner ' : ''}${f.isPlayer ? 'is-player-row' : ''}`.trim();
         return `
           <tr class="${rowClass}">
             <td class="col-rank">${teamBadge}</td>
-            <td class="col-name">${f.isPlayer ? '★ YOU (PLAYER)' : f.name}</td>
+            <td class="col-name">${f.isPlayer ? d.youPlayerRow : f.name}</td>
             <td class="col-k">🚩 ${f.captures || 0}</td>
             <td class="col-k">${f.frags}K</td>
             <td class="col-d">${f.deaths}D</td>
@@ -1030,12 +1280,12 @@ class HyperDropGame {
       <table class="standings-table" aria-label="Conquest Final Territory & Squad Statistics">
         <thead>
           <tr>
-            <th>TEAM</th>
-            <th>GLADIATOR</th>
-            <th>CAPTURES</th>
-            <th>KILLS</th>
-            <th>DEATHS</th>
-            <th>TEAMKILLS</th>
+            <th>${d.thTeam}</th>
+            <th>${d.thGladiator}</th>
+            <th>${d.thCaptures}</th>
+            <th>${d.thKills}</th>
+            <th>${d.thDeaths}</th>
+            <th>${d.thTeamkills}</th>
           </tr>
         </thead>
         <tbody>
@@ -1050,15 +1300,18 @@ class HyperDropGame {
   _finishMatch(winner) {
     this.matchEnded = true;
     this.paused = true;
+    this._lastFfaWinner = winner;
+    const d = getDict();
 
     const sorted = [...this.fighters].sort((a, b) => b.frags - a.frags || a.deaths - b.deaths);
     this.dom.victoryTitle.style.color = '';
     this.dom.victoryTitle.textContent = winner.isPlayer
-      ? 'VICTORY // ARENA CHAMPION!'
-      : `${winner.name} CLAIMS THE CROWN`;
-    this.dom.victorySub.textContent = `최종 스코어 — ${ARENA.FRAG_LIMIT} 프랙 토너먼트 종료 (${this._formatClock(
-      this.matchTime
-    )})`;
+      ? d.vicFfaWin
+      : d.vicFfaBotWin(winner.name);
+    this.dom.victorySub.textContent = d.vicFfaSub(
+      ARENA.FRAG_LIMIT,
+      this._formatClock(this.matchTime)
+    );
 
     const rowsHtml = sorted
       .map((f, idx) => {
@@ -1067,7 +1320,7 @@ class HyperDropGame {
         return `
           <tr class="${rowClass}">
             <td class="col-rank">#${idx + 1}</td>
-            <td class="col-name">${f.isPlayer ? '★ YOU (PLAYER)' : f.name}</td>
+            <td class="col-name">${f.isPlayer ? d.youPlayerRow : f.name}</td>
             <td class="col-k">${f.frags}K</td>
             <td class="col-d">${f.deaths}D</td>
             <td class="col-kd">${kdRatio}</td>
@@ -1081,12 +1334,12 @@ class HyperDropGame {
       <table class="standings-table" aria-label="Match Final Statistics">
         <thead>
           <tr>
-            <th>RANK</th>
-            <th>GLADIATOR</th>
-            <th>KILLS</th>
-            <th>DEATHS</th>
-            <th>K/D</th>
-            <th>RING-OUT</th>
+            <th>${d.thRank}</th>
+            <th>${d.thGladiator}</th>
+            <th>${d.thKills}</th>
+            <th>${d.thDeaths}</th>
+            <th>${d.thKd}</th>
+            <th>${d.thRingOut}</th>
           </tr>
         </thead>
         <tbody>
@@ -1122,6 +1375,7 @@ class HyperDropGame {
   }
 
   _renderFighterScoreRow(f, rankLabel) {
+    const d = getDict();
     const invBadge =
       f.isInvincible && f.isInvincible()
         ? '<span class="s-inv-badge" title="30s Invincible Shield">🛡️</span>'
@@ -1141,7 +1395,7 @@ class HyperDropGame {
       : '';
     const teamCls = f.team === 'blue' ? 'team-blue' : f.team === 'red' ? 'team-red' : '';
     const capTag = isConquestMode() && (f.captures || 0) > 0 ? ` <b style="color:#16f48b">🚩${f.captures}</b>` : '';
-    const displayName = f.isPlayer ? '★ YOU' : f.team === 'red' ? `◆ ${f.name}` : f.name;
+    const displayName = f.isPlayer ? `★ ${d.sbYou}` : f.team === 'red' ? `◆ ${f.name}` : f.name;
     return `
       <div class="score-row ${f.isPlayer ? 'is-player' : ''} ${teamCls} ${stateCls}">
         <span class="s-name"><em class="s-rank">${rankLabel}</em> ${displayName}${invBadge}${hyperBadge}${arcBadge}${capTag}</span>
@@ -1151,6 +1405,7 @@ class HyperDropGame {
   }
 
   _syncScoreboard() {
+    const d = getDict();
     if (isConquestMode()) {
       const blueCount = this.sectors.filter((s) => s.owner === 'blue').length;
       const redCount = this.sectors.filter((s) => s.owner === 'red').length;
@@ -1167,17 +1422,17 @@ class HyperDropGame {
 
       const html = `
         <div class="score-header">
-          <span>SQUAD // CONQUEST</span>
+          <span>${d.sbSquadHeader}</span>
           <span>K / D</span>
         </div>
         <div class="score-team-divider blue-div">
-          <span>▲ BLUE ALLIES</span>
-          <span>${blueCount} SECTORS</span>
+          <span>${d.sbBlueAllies}</span>
+          <span>${blueCount} ${d.sbSectorsUnit}</span>
         </div>
         ${blues.map((f, i) => this._renderFighterScoreRow(f, `B${i + 1}`)).join('')}
         <div class="score-team-divider red-div">
-          <span>◆ RED ENEMIES</span>
-          <span>${redCount} SECTORS</span>
+          <span>${d.sbRedEnemies}</span>
+          <span>${redCount} ${d.sbSectorsUnit}</span>
         </div>
         ${reds.map((f, i) => this._renderFighterScoreRow(f, `R${i + 1}`)).join('')}
       `;
@@ -1193,7 +1448,7 @@ class HyperDropGame {
 
     const headerHtml = `
       <div class="score-header">
-        <span>RANK // GLADIATOR</span>
+        <span>${d.sbFfaHeader}</span>
         <span>K / D</span>
       </div>
     `;
@@ -1204,6 +1459,7 @@ class HyperDropGame {
 
   _syncConquestHUD() {
     if (!isConquestMode() || !this.dom.conquestBar) return;
+    const d = getDict();
 
     let blueCount = 0;
     let redCount = 0;
@@ -1225,7 +1481,6 @@ class HyperDropGame {
       this.dom.playerRank.textContent = `${blueCount} / ${this.sectors.length}`;
     }
 
-    // Check if human player is currently inside any sector!
     if (this.dom.cqCapturePrompt && this.player && this.player.alive) {
       const capMax = CONQUEST_CONFIG.CAPTURE_TIME_SEC || 10.0;
       const insideSec = this.sectors.find((s) => isFighterInSector(this.player, s)) || null;
@@ -1235,16 +1490,19 @@ class HyperDropGame {
         this.dom.cqCapturePrompt.classList.toggle('is-contested', Boolean(insideSec.contested));
 
         if (insideSec.contested) {
-          this.dom.cqCapText.textContent = `⚔️ [${insideSec.id}] ${insideSec.name} CONTESTED! CLEAR ENEMIES!`;
+          this.dom.cqCapText.textContent = d.capContested(insideSec.id, insideSec.name);
           this.dom.cqCapFill.style.width = `${(insideSec.progress / capMax) * 100}%`;
         } else if (insideSec.owner === 'blue') {
-          this.dom.cqCapText.textContent = `🛡️ [${insideSec.id}] ${insideSec.name} FORTIFIED (+HP/+ARMOR GARRISON)`;
+          this.dom.cqCapText.textContent = d.capFortified(insideSec.id, insideSec.name);
           this.dom.cqCapFill.style.width = '100%';
         } else {
           const pct = Math.max(0, Math.min(100, (insideSec.progress / capMax) * 100));
-          this.dom.cqCapText.textContent = `🚩 CAPTURING [${insideSec.id}] ${insideSec.name} // ${insideSec.progress.toFixed(
-            1
-          )}s / ${capMax.toFixed(0)}s (STAY INSIDE!)`;
+          this.dom.cqCapText.textContent = d.capProgress(
+            insideSec.id,
+            insideSec.name,
+            insideSec.progress.toFixed(1),
+            capMax.toFixed(0)
+          );
           this.dom.cqCapFill.style.width = `${pct}%`;
         }
       } else {
@@ -1258,6 +1516,7 @@ class HyperDropGame {
   _syncHUD() {
     const p = this.player;
     if (!p) return;
+    const d = getDict();
 
     this.dom.hpVal.textContent = Math.max(0, Math.ceil(p.hp));
     this.dom.hpBar.style.width = `${Math.max(0, (p.hp / COMBAT.MAX_HP) * 100)}%`;
@@ -1283,7 +1542,6 @@ class HyperDropGame {
     }
     this.dom.fallBanner.classList.add('hidden');
 
-    // Sync Top-Center 30s Invincibility Gauge Banner (Player Buff OR Enemy Counter Warning!)
     if (this.dom.invBanner && this.dom.invBannerText && this.dom.invBarFill) {
       const invMask = this.fighters.map((f) => (f.isInvincible() ? '1' : '0')).join('');
       if (invMask !== this._lastInvMask) {
@@ -1294,7 +1552,7 @@ class HyperDropGame {
       if (p.isInvincible()) {
         const pct = Math.max(0, Math.min(100, (p.invincibleTimer / (p.invincibleMax || 30)) * 100));
         this.dom.invBanner.classList.remove('hidden', 'enemy-warning');
-        this.dom.invBannerText.textContent = `🛡️ AEGIS INVINCIBLE // ${p.invincibleTimer.toFixed(1)}s (NORMAL DMG 0)`;
+        this.dom.invBannerText.textContent = d.invSelf(p.invincibleTimer.toFixed(1));
         this.dom.invBarFill.style.width = `${pct}%`;
       } else {
         const enemyInv = this.fighters.find((f) => p.isEnemy(f) && f.isInvincible());
@@ -1306,8 +1564,8 @@ class HyperDropGame {
           this.dom.invBanner.classList.remove('hidden');
           this.dom.invBanner.classList.add('enemy-warning');
           this.dom.invBannerText.textContent = p.hasHyper()
-            ? `☄️ FIRE HYPER-CANON TO SHATTER ${enemyInv.name}'S SHIELD (${enemyInv.invincibleTimer.toFixed(1)}s)!`
-            : `⚠️ ${enemyInv.name} INVINCIBLE (${enemyInv.invincibleTimer.toFixed(1)}s) — GET ◀ HYPER-CANON!`;
+            ? d.invEnemyHyper(enemyInv.name, enemyInv.invincibleTimer.toFixed(1))
+            : d.invEnemyWarn(enemyInv.name, enemyInv.invincibleTimer.toFixed(1));
           this.dom.invBarFill.style.width = `${pct}%`;
         } else {
           this.dom.invBanner.classList.add('hidden');
@@ -1316,6 +1574,7 @@ class HyperDropGame {
     }
 
     const currentWeapon = WEAPONS[p.weaponId];
+    const localizedWeaponName = (d.weapons && d.weapons[p.weaponId]) || currentWeapon.name;
     const currentAmmoVal = currentWeapon.infinite ? '∞' : String(p.ammo[p.weaponId]);
     const isLowAmmo = !currentWeapon.infinite && p.ammo[p.weaponId] <= Math.max(2, Math.ceil((currentWeapon.pickupAmmo || 6) * 0.3));
 
@@ -1331,14 +1590,16 @@ class HyperDropGame {
           this.dom.awSlotBadge.textContent = `KEY ${currentWeapon.key}`;
         }
         if (this.dom.awName) {
-          this.dom.awName.textContent = currentWeapon.name;
+          this.dom.awName.textContent = localizedWeaponName;
         }
         if (this.dom.awCode) {
           this.dom.awCode.textContent = currentWeapon.code;
         }
       }
       if (this.dom.awAmmo) {
-        this.dom.awAmmo.textContent = currentWeapon.infinite ? '∞ INF' : `${currentAmmoVal}발`;
+        this.dom.awAmmo.textContent = currentWeapon.infinite
+          ? d.hudInf
+          : `${currentAmmoVal}${d.hudAmmoUnit}`;
         this.dom.awAmmo.classList.toggle('low-ammo', isLowAmmo);
       }
     }
@@ -1347,7 +1608,9 @@ class HyperDropGame {
       this.dom.touchWeaponLabel.textContent = currentWeapon.code;
     }
     if (this.dom.touchWeaponAmmo) {
-      this.dom.touchWeaponAmmo.textContent = currentWeapon.infinite ? '∞ INF' : `${currentAmmoVal} AMMO`;
+      this.dom.touchWeaponAmmo.textContent = currentWeapon.infinite
+        ? d.hudInf
+        : `${currentAmmoVal} ${d.touchAmmoSuffix}`;
     }
     if (this.dom.touchWeaponBtn) {
       this.dom.touchWeaponBtn.style.borderColor = currentWeapon.color;
@@ -1368,7 +1631,7 @@ class HyperDropGame {
       if (!p.alive) {
         this.dom.announcer.style.color = '#90a4c2';
         this.dom.announcer.style.setProperty('--announcer-accent', '#90a4c2');
-        this.dom.announcer.textContent = `DEPLOYING IN ${p.respawnTimer.toFixed(1)}s...`;
+        this.dom.announcer.textContent = d.deployingIn(p.respawnTimer.toFixed(1));
         this.dom.announcer.classList.remove('is-empty');
       } else {
         this.dom.announcer.textContent = '';
@@ -1377,7 +1640,7 @@ class HyperDropGame {
     } else if (!p.alive && this.announcerTimer <= 0) {
       this.dom.announcer.style.color = '#90a4c2';
       this.dom.announcer.style.setProperty('--announcer-accent', '#90a4c2');
-      this.dom.announcer.textContent = `DEPLOYING IN ${p.respawnTimer.toFixed(1)}s...`;
+      this.dom.announcer.textContent = d.deployingIn(p.respawnTimer.toFixed(1));
       this.dom.announcer.classList.remove('is-empty');
     } else if (this.announcerTimer > 0 && this.announcerTimer < 0.38) {
       this.dom.announcer.style.opacity = String(Math.max(0.15, (this.announcerTimer / 0.38) * 0.78));
@@ -1450,15 +1713,15 @@ class HyperDropGame {
       updateSectors(this.sectors, this.fighters, dt, world);
 
       const remaining = CONQUEST_CONFIG.MATCH_DURATION_SEC - this.matchTime;
+      const d = getDict();
       if (remaining <= 60 && remaining > 59 && this._lastMinuteWarned !== 60) {
         this._lastMinuteWarned = 60;
-        this._announce('⏱️ 60 SECONDS REMAINING! HOLD TERRITORIES!', '#ffd43b');
+        this._announce(d.min60Warn, '#ffd43b');
       } else if (remaining <= 10 && remaining > 9 && this._lastMinuteWarned !== 10) {
         this._lastMinuteWarned = 10;
-        this._announce('⏱️ FINAL 10 SECONDS!!', '#ff2a54');
+        this._announce(d.sec10Warn, '#ff2a54');
       }
 
-      // Match ends STRICTLY when the 10-minute timer reaches 00:00 (NEVER early even if all 7 sectors are owned!)
       if (this.matchTime >= CONQUEST_CONFIG.MATCH_DURATION_SEC && !this.matchEnded) {
         this._syncHUD();
         this._finishConquestMatch();
