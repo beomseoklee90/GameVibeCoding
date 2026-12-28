@@ -3,6 +3,7 @@ name: Deploy 2D Arena Game to GitHub Pages
 on:
   push:
     branches:
+      - main
       - 2DGame
   workflow_dispatch:
 
