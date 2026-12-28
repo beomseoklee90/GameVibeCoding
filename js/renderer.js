@@ -54,9 +54,9 @@ export class ArenaRenderer {
 
   _defineHoloBillboards() {
     return [
-      { x: 520, y: 1840, w: 230, h: 92, color: '#00e5ff', title: 'HYPER//DROP', sub: 'VR LEAGUE S-09' },
+      { x: 520, y: 1840, w: 230, h: 92, color: '#00e5ff', title: 'GUN//VIBE', sub: 'SHOOTING VIBE S-09' },
       { x: 2120, y: 1820, w: 240, h: 94, color: '#ff9d1c', title: 'AEGIS CORP', sub: 'COMBAT EXO-RIGS' },
-      { x: 1360, y: 1220, w: 280, h: 104, color: '#ff2a54', title: 'NOVA CROWN', sub: 'LIVE BROADCAST // FFA' },
+      { x: 1360, y: 1220, w: 280, h: 104, color: '#ff2a54', title: 'SHOOTING VIBE', sub: 'LIVE ARENA // BROADCAST' },
       { x: 640, y: 840, w: 210, h: 84, color: '#00e5ff', title: 'PULSE ARMS', sub: 'ZERO FALL PROTOCOL' },
       { x: 2040, y: 860, w: 220, h: 86, color: '#ffd43b', title: 'APEX TIER 05', sub: 'CHAMPIONSHIP SECTOR' },
     ];

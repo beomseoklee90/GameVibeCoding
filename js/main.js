@@ -419,7 +419,7 @@ class HyperDropGame {
     this.dom.btnStartFullscreen.querySelector('span').textContent = '전체화면으로 복귀 (FULLSCREEN)';
     this.dom.btnRestart.classList.remove('hidden');
     this._resizeCanvas();
-    this._announce('HYPER DROP // ENGAGE!', '#ffd43b');
+    this._announce('SHOOTING GUN VIBE // ENGAGE!', '#ffd43b');
   }
 
   _bindMenuAndFullscreen() {
