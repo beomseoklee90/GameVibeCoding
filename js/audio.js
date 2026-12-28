@@ -367,6 +367,60 @@ export class SoundEngine {
     });
   }
 
+  // Sharp electric buzz/crackle when hitting a Neon Spike Trap!
+  playSpikeZap(vol = 1) {
+    if (!this._canPlay(vol)) return;
+    const t = this.ctx.currentTime;
+
+    // High-voltage sawtooth + square frequency-modulated zap
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc1.type = 'sawtooth';
+    osc2.type = 'square';
+
+    osc1.frequency.setValueAtTime(1420, t);
+    osc1.frequency.exponentialRampToValueAtTime(340, t + 0.065);
+    osc1.frequency.setValueAtTime(1180, t + 0.07);
+    osc1.frequency.exponentialRampToValueAtTime(240, t + 0.14);
+
+    osc2.frequency.setValueAtTime(2240, t);
+    osc2.frequency.exponentialRampToValueAtTime(620, t + 0.13);
+
+    gain.gain.setValueAtTime(0.26 * vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+
+    osc1.connect(gain);
+    osc2.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc1.start(t);
+    osc2.start(t);
+    osc1.stop(t + 0.155);
+    osc2.stop(t + 0.155);
+
+    this._burstNoise(0.11, 3200, 'bandpass', 0.34 * vol);
+  }
+
+  // Subtle digital phase shimmer when entering/exiting Stealth Curtain
+  playStealthCloak(entering = true, vol = 0.7) {
+    if (!this._canPlay(vol)) return;
+    const t = this.ctx.currentTime;
+    if (this.lastCloakTime && t - this.lastCloakTime < 0.25) return;
+    this.lastCloakTime = t;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(entering ? 760 : 420, t);
+    osc.frequency.exponentialRampToValueAtTime(entering ? 380 : 820, t + 0.14);
+    gain.gain.setValueAtTime(0.11 * vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.16);
+  }
+
   _burstNoise(duration, cutoffFreq, filterType = 'lowpass', volume = 0.25) {
     if (!this.noiseBuffer || !this.ctx || !Number.isFinite(volume) || volume <= 0.002) return;
     const t = this.ctx.currentTime;

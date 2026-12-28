@@ -9,7 +9,18 @@
 //      and razor-sharp Neon Cyan / White Edge Rim-Light on top walkable surfaces!
 // 3. Optimized Fake-Glow ('lighter' radial gradients) for projectiles, visor, nova, and item spawn pads + subtle edge vignette.
 
-import { ARENA, PHYSICS, COMBAT, CONQUEST_CONFIG, HYPER_RELIC, WEAPONS, PLATFORMS, getActiveMapId } from './config.js';
+import {
+  ARENA,
+  PHYSICS,
+  COMBAT,
+  CONQUEST_CONFIG,
+  HYPER_RELIC,
+  WEAPONS,
+  PLATFORMS,
+  STEALTH_ZONES,
+  NEON_SPIKES,
+  getActiveMapId,
+} from './config.js';
 import { drawGladiatorCharacter, drawDetailedWeapon, drawFakeGlow, hexToRgba } from './sprites.js';
 
 export class ArenaRenderer {
@@ -261,10 +272,16 @@ export class ArenaRenderer {
     // 3. Pre-Baked Riveted Steel & Truss Platforms + Animated Hover-Thruster Plumes
     this._drawPlatforms(ctx, time);
 
+    // 3a. Wall / Ceiling / Ledge Red-Orange Neon Spike Traps!
+    this._drawNeonSpikes(ctx, time);
+
     // 3b. Battlefield-Style Conquest Territories, Fortified Energy Barricades & 10s Capture Gauges!
     if (sectors && sectors.length > 0) {
       this._drawConquestSectors(ctx, sectors, player, time);
     }
+
+    // 3c. Stealth Curtain / Digital Reeds (Back Layer behind characters)
+    this._drawStealthFieldsBack(ctx, time);
 
     // 4. Fake-Glow Holographic Pedestal Pickups (15s radial respawn + 1-of-1 Unique ARC lock badge)
     this._drawPickups(ctx, pickups, time);
@@ -275,12 +292,12 @@ export class ArenaRenderer {
     // 5. Fast-Drop Aerodynamic Airflow Streaks & Landing Spot Ring
     for (let i = 0; i < fighters.length; i++) {
       const f = fighters[i];
-      if (f.alive && f.fallWarningActive) {
+      if (f.alive && f.fallWarningActive && (!player || f.isVisibleTo(player))) {
         this._drawFallHazardIndicators(ctx, f, time);
       }
     }
 
-    // 6. Futuristic Gladiator Exo-Suits + Enemy Overhead Marker + ARC/HYPER Aura + Auto-Aim Lock-On Reticle
+    // 6. Futuristic Gladiator Exo-Suits + Stealth Semi-Transparency + Enemy Marker + Lock-On Reticle
     const lockedEnemyId = player && player.alive ? player.lockOnTargetId : null;
     for (let i = 0; i < fighters.length; i++) {
       const f = fighters[i];
@@ -288,6 +305,9 @@ export class ArenaRenderer {
         this._drawFighterWithPlate(ctx, f, time, f.id === lockedEnemyId, player);
       }
     }
+
+    // 6b. Stealth Curtain / Digital Reeds (Front Layer swaying in front of characters!)
+    this._drawStealthFieldsFront(ctx, fighters, time);
 
     // 7. Neon Fake-Glow Projectiles (Plasma Bolts, Finned Missiles, Homing Nova Sun)
     this._drawProjectiles(ctx, projectiles, time);
@@ -311,6 +331,213 @@ export class ArenaRenderer {
       player,
       time
     );
+  }
+
+  // Wall / Ceiling / Ledge Red-Orange Neon Energy Spike Traps!
+  _drawNeonSpikes(ctx, time) {
+    if (!NEON_SPIKES || NEON_SPIKES.length === 0) return;
+    const pulse = 0.76 + 0.24 * Math.sin(time * 9.5);
+
+    for (let i = 0; i < NEON_SPIKES.length; i++) {
+      const sp = NEON_SPIKES[i];
+      ctx.save();
+
+      // Soft crimson/orange warning aura
+      drawFakeGlow(
+        ctx,
+        sp.x + sp.w * 0.5,
+        sp.y + sp.h * 0.5,
+        Math.max(sp.w, sp.h) * 0.62,
+        '#ff3b1f',
+        0.26 * pulse
+      );
+
+      const toothStep = 20;
+      if (sp.dir === 'right' || sp.dir === 'left') {
+        const isRight = sp.dir === 'right';
+        const baseX = isRight ? sp.x : sp.x + sp.w;
+        const tipX = isRight ? sp.x + sp.w : sp.x;
+        const railW = 7;
+
+        // Armored hazard mounting rail
+        ctx.fillStyle = '#1a1118';
+        ctx.strokeStyle = '#ff5722';
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(isRight ? sp.x : sp.x + sp.w - railW, sp.y, railW, sp.h);
+        ctx.strokeRect(isRight ? sp.x : sp.x + sp.w - railW, sp.y, railW, sp.h);
+
+        // Serrated Red-Orange Neon Plasma Teeth
+        const count = Math.max(2, Math.floor(sp.h / toothStep));
+        const segH = sp.h / count;
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let k = 0; k < count; k++) {
+          const y0 = sp.y + k * segH;
+          const yMid = y0 + segH * 0.5;
+          const y1 = y0 + segH;
+          const flicker = 0.8 + 0.2 * Math.sin(time * 18 + k * 1.9 + i);
+
+          // Outer crimson-orange plasma blade
+          ctx.fillStyle = `rgba(255, 58, 36, ${0.88 * flicker})`;
+          ctx.beginPath();
+          ctx.moveTo(isRight ? baseX + railW - 1 : baseX - railW + 1, y0 + 1.5);
+          ctx.lineTo(tipX, yMid);
+          ctx.lineTo(isRight ? baseX + railW - 1 : baseX - railW + 1, y1 - 1.5);
+          ctx.closePath();
+          ctx.fill();
+
+          // Inner hot amber-white energy core
+          ctx.fillStyle = `rgba(255, 206, 84, ${0.92 * flicker})`;
+          ctx.beginPath();
+          ctx.moveTo(isRight ? baseX + railW : baseX - railW, y0 + segH * 0.28);
+          ctx.lineTo(isRight ? tipX - 3 : tipX + 3, yMid);
+          ctx.lineTo(isRight ? baseX + railW : baseX - railW, y1 - segH * 0.28);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      } else {
+        // Ceiling / Under-Deck downward spikes (`dir === 'down'`) or upward (`dir === 'up'`)
+        const isDown = sp.dir !== 'up';
+        const baseY = isDown ? sp.y : sp.y + sp.h;
+        const tipY = isDown ? sp.y + sp.h : sp.y;
+        const railH = 7;
+
+        ctx.fillStyle = '#1a1118';
+        ctx.strokeStyle = '#ff5722';
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(sp.x, isDown ? sp.y : sp.y + sp.h - railH, sp.w, railH);
+        ctx.strokeRect(sp.x, isDown ? sp.y : sp.y + sp.h - railH, sp.w, railH);
+
+        const count = Math.max(3, Math.floor(sp.w / toothStep));
+        const segW = sp.w / count;
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let k = 0; k < count; k++) {
+          const x0 = sp.x + k * segW;
+          const xMid = x0 + segW * 0.5;
+          const x1 = x0 + segW;
+          const flicker = 0.8 + 0.2 * Math.sin(time * 18 + k * 1.7 + i);
+
+          ctx.fillStyle = `rgba(255, 58, 36, ${0.88 * flicker})`;
+          ctx.beginPath();
+          ctx.moveTo(x0 + 1.5, isDown ? baseY + railH - 1 : baseY - railH + 1);
+          ctx.lineTo(xMid, tipY);
+          ctx.lineTo(x1 - 1.5, isDown ? baseY + railH - 1 : baseY - railH + 1);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = `rgba(255, 206, 84, ${0.92 * flicker})`;
+          ctx.beginPath();
+          ctx.moveTo(x0 + segW * 0.28, isDown ? baseY + railH : baseY - railH);
+          ctx.lineTo(xMid, isDown ? tipY - 3 : tipY + 3);
+          ctx.lineTo(x1 - segW * 0.28, isDown ? baseY + railH : baseY - railH);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  // Stealth Field / Digital Reeds (Back Layer: emitter strip, optical cloak mist & rear swaying strands)
+  _drawStealthFieldsBack(ctx, time) {
+    if (!STEALTH_ZONES || STEALTH_ZONES.length === 0) return;
+
+    for (let i = 0; i < STEALTH_ZONES.length; i++) {
+      const sz = STEALTH_ZONES[i];
+      const pulse = 0.78 + 0.22 * Math.sin(time * 3.8 + i);
+
+      ctx.save();
+      // Optical Cloak Mist Curtain
+      const mistGrad = ctx.createLinearGradient(sz.x, sz.y - sz.h, sz.x, sz.y);
+      mistGrad.addColorStop(0, 'rgba(0, 229, 255, 0)');
+      mistGrad.addColorStop(0.5, `rgba(22, 244, 139, ${0.07 * pulse})`);
+      mistGrad.addColorStop(1, `rgba(0, 229, 255, ${0.2 * pulse})`);
+      ctx.fillStyle = mistGrad;
+      ctx.fillRect(sz.x, sz.y - sz.h, sz.w, sz.h);
+
+      // Floor Emitter Base Bar
+      ctx.fillStyle = '#0b1e28';
+      ctx.fillRect(sz.x, sz.y - 4, sz.w, 4);
+      ctx.fillStyle = '#16f48b';
+      ctx.fillRect(sz.x + 4, sz.y - 3, sz.w - 8, 2);
+
+      // Subtle holographic header tag
+      ctx.font = '700 9.5px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = `rgba(125, 249, 255, ${0.42 * pulse})`;
+      ctx.fillText('◈ STEALTH FIELD ◈', sz.x + sz.w * 0.5, sz.y - sz.h - 4);
+
+      // Rear Neon Energy Reeds
+      ctx.globalCompositeOperation = 'lighter';
+      const step = 18;
+      for (let rx = sz.x + 10; rx <= sz.x + sz.w - 10; rx += step) {
+        const seed = rx * 0.13 + i * 2.7;
+        const reedH = sz.h * (0.62 + 0.28 * Math.sin(seed * 3.1));
+        const sway = Math.sin(time * 2.9 + seed) * 9;
+        ctx.strokeStyle =
+          Math.floor(rx / step) % 2 === 0
+            ? 'rgba(22, 244, 139, 0.26)'
+            : 'rgba(0, 229, 255, 0.24)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(rx, sz.y - 2);
+        ctx.quadraticCurveTo(rx + sway * 0.45, sz.y - reedH * 0.55, rx + sway, sz.y - reedH);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  // Stealth Field / Digital Reeds (Front Layer: bright neon strands parting & swaying in front of fighters!)
+  _drawStealthFieldsFront(ctx, fighters, time) {
+    if (!STEALTH_ZONES || STEALTH_ZONES.length === 0) return;
+
+    for (let i = 0; i < STEALTH_ZONES.length; i++) {
+      const sz = STEALTH_ZONES[i];
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      const step = 14;
+      for (let rx = sz.x + 6; rx <= sz.x + sz.w - 6; rx += step) {
+        const seed = rx * 0.19 + i * 1.7;
+        const reedH = sz.h * (0.7 + 0.28 * Math.cos(seed * 2.3));
+        let sway = Math.sin(time * 3.6 + seed) * 11;
+
+        // Bend reeds dynamically away from any moving fighter brushing through!
+        for (let fIdx = 0; fIdx < fighters.length; fIdx++) {
+          const f = fighters[fIdx];
+          if (!f.alive || !f.inStealthZone) continue;
+          const dx = rx - f.x;
+          if (Math.abs(dx) < 44 && Math.abs(f.y - (sz.y - 30)) < 75) {
+            const push = (1 - Math.abs(dx) / 44) * (dx >= 0 ? 14 : -14) + f.vx * 0.018;
+            sway += Math.max(-20, Math.min(20, push));
+          }
+        }
+
+        const isEmerald = Math.floor(rx / step) % 2 === 0;
+        ctx.strokeStyle = isEmerald ? 'rgba(22, 244, 139, 0.52)' : 'rgba(0, 229, 255, 0.48)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(rx, sz.y - 2);
+        ctx.quadraticCurveTo(rx + sway * 0.45, sz.y - reedH * 0.52, rx + sway, sz.y - reedH);
+        ctx.stroke();
+
+        // Glowing digital spore tip at top of reed
+        ctx.fillStyle = isEmerald ? 'rgba(167, 243, 208, 0.78)' : 'rgba(165, 243, 252, 0.78)';
+        ctx.beginPath();
+        ctx.arc(rx + sway, sz.y - reedH, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
   }
 
   _drawMultiLayerParallax(ctx, camera, w, h, time) {
@@ -1236,10 +1463,18 @@ export class ArenaRenderer {
   }
 
   _drawFighterWithPlate(ctx, f, time, isLockedOn = false, player = null) {
+    // Completely hide stealthed enemies from the viewer's screen!
+    if (player && typeof f.isVisibleTo === 'function' && !f.isVisibleTo(player)) {
+      return;
+    }
+
     const wSpec = WEAPONS[f.weaponId];
     const isArcCarrier = typeof f.hasArc === 'function' && f.hasArc();
     const isHyperCarrier = typeof f.hasHyper === 'function' && f.hasHyper();
     const isInvincible = typeof f.isInvincible === 'function' && f.isInvincible();
+    const isStealthed = typeof f.isStealthed === 'function' && f.isStealthed();
+    const isRevealedInBush = Boolean(f.inStealthZone && f.stealthRevealTimer > 0);
+    const isSearchingTarget = Boolean(!f.isPlayer && f.ai && f.ai.searchTimer > 0);
     const isTeamMode = Boolean(f.team);
     const isEnemyToPlayer = Boolean(isTeamMode && player && player.isEnemy(f));
     const isAllyToPlayer = Boolean(isTeamMode && !f.isPlayer && player && player.isTeammate(f));
@@ -1259,6 +1494,13 @@ export class ArenaRenderer {
     ctx.save();
     ctx.translate(f.x, f.y);
 
+    // Semi-transparent optical camouflage on own screen when stealthed + brief blink during 0.4s spike i-frames!
+    if (isStealthed) {
+      ctx.globalAlpha = 0.42;
+    } else if (f.spikeInvulnTimer > 0 && Math.floor(time * 24) % 2 === 0) {
+      ctx.globalAlpha = 0.65;
+    }
+
     // 0a. HYPER-CANON Crimson Singularity Aura underfoot!
     if (isHyperCarrier) {
       this._drawHyperCarrierAura(ctx, time);
@@ -1267,6 +1509,18 @@ export class ArenaRenderer {
     }
 
     drawGladiatorCharacter(ctx, f, wSpec, time);
+
+    // Optical Camouflage Hologram Outline when stealthed
+    if (isStealthed) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(22, 244, 139, 0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 21, 30, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 0b. 30-SECOND GOLDEN AEGIS INVINCIBLE SHIELD DOME around character!
     if (isInvincible) {
@@ -1278,6 +1532,7 @@ export class ArenaRenderer {
     }
 
     ctx.save();
+    ctx.globalAlpha = isStealthed ? 0.82 : 1.0;
     ctx.translate(0, -46);
 
     // Overhead Bounty Crown for Unique Weapon Carriers
@@ -1285,6 +1540,30 @@ export class ArenaRenderer {
       this._drawHyperCarrierCrown(ctx, time);
     } else if (isArcCarrier) {
       this._drawArcCarrierCrown(ctx, time);
+    }
+
+    // Stealth / 1.5s Revealed / Bot Last-Known Search Status Pill above character!
+    if (isStealthed || isRevealedInBush || isSearchingTarget) {
+      const statusY = isHyperCarrier || isArcCarrier || isInvincible ? -54 : isEnemyToPlayer ? -48 : -28;
+      ctx.font = '700 9.5px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      if (isStealthed) {
+        ctx.fillStyle = '#050811';
+        ctx.fillText('◈ STEALTH', 1, statusY + 1);
+        ctx.fillStyle = '#16f48b';
+        ctx.fillText('◈ STEALTH', 0, statusY);
+      } else if (isRevealedInBush) {
+        const revTxt = `! REVEALED ${f.stealthRevealTimer.toFixed(1)}s`;
+        ctx.fillStyle = '#050811';
+        ctx.fillText(revTxt, 1, statusY + 1);
+        ctx.fillStyle = '#ff9d1c';
+        ctx.fillText(revTxt, 0, statusY);
+      } else if (isSearchingTarget) {
+        ctx.fillStyle = '#050811';
+        ctx.fillText('? SEARCHING', 1, statusY + 1);
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillText('? SEARCHING', 0, statusY);
+      }
     }
 
     // =========================================================================
@@ -1323,7 +1602,7 @@ export class ArenaRenderer {
       ctx.fillText('ENEMY', 1, markerY - 17);
       ctx.fillStyle = '#ff6b8b';
       ctx.fillText('ENEMY', 0, markerY - 18);
-    } else if (isAllyToPlayer && !isHyperCarrier && !isArcCarrier && !isInvincible) {
+    } else if (isAllyToPlayer && !isHyperCarrier && !isArcCarrier && !isInvincible && !isStealthed) {
       // Compact Cyan Squad Chevron above Friendly Allies (reminding player who is same team!)
       const markerY = -24;
       ctx.fillStyle = '#00e5ff';
@@ -1375,7 +1654,9 @@ export class ArenaRenderer {
 
     ctx.fillStyle = '#050811';
     ctx.fillText(labelText, 1, -10);
-    ctx.fillStyle = isInvincible
+    ctx.fillStyle = isStealthed
+      ? '#16f48b'
+      : isInvincible
       ? '#ffd43b'
       : isHyperCarrier
       ? '#ff4d79'
@@ -1395,7 +1676,9 @@ export class ArenaRenderer {
     const bw = 46;
     ctx.transform(1, 0, -0.25, 1, 0, 0);
     ctx.fillStyle = 'rgba(6, 10, 18, 0.88)';
-    ctx.strokeStyle = isInvincible
+    ctx.strokeStyle = isStealthed
+      ? '#16f48b'
+      : isInvincible
       ? '#ffd43b'
       : isEnemyToPlayer
       ? 'rgba(255, 42, 84, 0.85)'
@@ -1923,11 +2206,13 @@ export class ArenaRenderer {
       }
     }
 
-    // Priority 4: Enemy Carrier of HYPER-CANON, Invincibility, or ARC
+    // Priority 4: Visible Enemy Carrier of HYPER-CANON, Invincibility, or ARC
     if (targetX === null) {
       for (let i = 0; i < fighters.length; i++) {
         const f = fighters[i];
-        if (!player.isEnemy(f) || !f.alive) continue;
+        if (!player.isEnemy(f) || !f.alive || (typeof f.isVisibleTo === 'function' && !f.isVisibleTo(player))) {
+          continue;
+        }
         if (typeof f.hasHyper === 'function' && f.hasHyper()) {
           targetX = f.x;
           targetY = f.y;

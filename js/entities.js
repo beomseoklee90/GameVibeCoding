@@ -6,6 +6,7 @@ import {
   PHYSICS,
   COMBAT,
   AIM_ASSIST,
+  GIMMICK_CONFIG,
   ARC_RELIC,
   HYPER_RELIC,
   WEAPONS,
@@ -13,6 +14,8 @@ import {
   PICKUP_PADS,
   SPAWN_POINTS,
   SECTOR_DEFS,
+  STEALTH_ZONES,
+  NEON_SPIKES,
   DIFFICULTY_PRESETS,
   DEFAULT_DIFFICULTY,
   getActiveMapId,
@@ -57,6 +60,11 @@ export class Fighter {
     this.invincibleMax = COMBAT.INVINCIBLE_DURATION_SEC;
     this.immuneTextCooldown = 0;
 
+    // Stealth Field (은신 구역) & Neon Spike (0.4s 가시 피격 무적) States
+    this.inStealthZone = false;
+    this.stealthRevealTimer = 0; // Firing or taking damage reveals for 1.5s!
+    this.spikeInvulnTimer = 0;   // 0.4s i-frame after touching Neon Spikes!
+
     // Weapon inventory (0..5 including HYPER-CANON)
     this.unlocked = WEAPONS.map((_, idx) => idx === 0);
     this.ammo = WEAPONS.map((w) => (w.infinite ? 999 : 0));
@@ -78,7 +86,7 @@ export class Fighter {
     this.fallDangerRatio = 0;
     this.predictedImpactY = null;
 
-    // Hit Flash & Attribution for Knockback Ring-out Kills
+    // Hit Flash & Attribution for Knockback Ring-out / Spike Kills
     this.hitFlashTimer = 0;
     this.lastAttackerId = null;
     this.lastAttackWeapon = null;
@@ -88,11 +96,12 @@ export class Fighter {
     this.frags = 0;
     this.deaths = 0;
     this.ringOutKills = 0;
+    this.spikeKills = 0;
     this.captures = 0;
     this.teamKills = 0;
     this.streak = 0;
 
-    // Bot AI Memory
+    // Bot AI Memory (including Stealth Last-Known Search & 1~2 Shot Suppression!)
     this.ai = {
       thinkTimer: 0,
       targetEnemyId: null,
@@ -105,6 +114,12 @@ export class Fighter {
       perceivedX: null,
       perceivedY: null,
       fallDecisionMade: false,
+      lastVisibleEnemyId: null,
+      lastKnownX: null,
+      lastKnownY: null,
+      searchTimer: 0,
+      suppressShotsLeft: 0,
+      suppressCooldown: 0,
     };
   }
 
@@ -114,6 +129,22 @@ export class Fighter {
 
   isEnemy(other) {
     return Boolean(other && this.id !== other.id && (!this.team || this.team !== other.team));
+  }
+
+  // Active Stealth: Inside a Stealth Curtain AND neither fired nor took damage in the last 1.5s!
+  isStealthed() {
+    return Boolean(this.alive && this.inStealthZone && this.stealthRevealTimer <= 0);
+  }
+
+  // Enemies cannot see or target a stealthed fighter; self and same-team allies still see them semi-transparently!
+  isVisibleTo(viewer) {
+    if (!this.alive) return false;
+    if (!viewer || viewer.id === this.id || this.isTeammate(viewer)) return true;
+    return !this.isStealthed();
+  }
+
+  revealStealth(duration = GIMMICK_CONFIG.STEALTH_REVEAL_SEC) {
+    this.stealthRevealTimer = Math.max(this.stealthRevealTimer, duration);
   }
 
   spawn(fighters = [], sectors = []) {
@@ -165,6 +196,9 @@ export class Fighter {
     this.alive = true;
     this.invincibleTimer = 0;
     this.immuneTextCooldown = 0;
+    this.inStealthZone = false;
+    this.stealthRevealTimer = 0;
+    this.spikeInvulnTimer = 0;
     this.unlocked = WEAPONS.map((_, idx) => idx === 0);
     this.ammo = WEAPONS.map((w) => (w.infinite ? 999 : 0));
     this.weaponId = 0;
@@ -178,6 +212,9 @@ export class Fighter {
     this.isRetroThrusting = false;
     this.lockOnTargetId = null;
     this.posHistory.length = 0;
+    this.ai.lastVisibleEnemyId = null;
+    this.ai.searchTimer = 0;
+    this.ai.suppressShotsLeft = 0;
   }
 
   cycleWeapon(dir = 1) {
@@ -235,6 +272,23 @@ export class Fighter {
     }
     return closestY;
   }
+}
+
+export function isFighterInStealthZone(fighter) {
+  if (!fighter || !fighter.alive) return false;
+  const footY = fighter.y + fighter.h * 0.5;
+  for (let i = 0; i < STEALTH_ZONES.length; i++) {
+    const sz = STEALTH_ZONES[i];
+    if (
+      fighter.x >= sz.x + 8 &&
+      fighter.x <= sz.x + sz.w - 8 &&
+      footY <= sz.y + 18 &&
+      fighter.y >= sz.y - sz.h
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // ============================================================================
@@ -887,10 +941,10 @@ function applyPlayerAimAssist(player, rawAimAngle, usingTouchAim, fighters) {
   let bestEnemy = null;
   let bestDist = maxRange;
 
-  // Pass 1: Nearest unobstructed enemy within directional cone (or 360° ultra-close 190px self-defense bubble on touch!)
+  // Pass 1: Nearest unobstructed VISIBLE enemy within directional cone (stealthed enemies cannot be auto-locked!)
   for (let i = 0; i < fighters.length; i++) {
     const enemy = fighters[i];
-    if (!enemy.alive || !player.isEnemy(enemy)) continue;
+    if (!enemy.alive || !player.isEnemy(enemy) || !enemy.isVisibleTo(player)) continue;
 
     const ex = enemy.x;
     const ey = enemy.y - 6;
@@ -924,6 +978,92 @@ function applyPlayerAimAssist(player, rawAimAngle, usingTouchAim, fighters) {
   return Math.atan2(targetY - originY, targetX - originX);
 }
 
+// Check Wall / Ceiling / Ledge Neon Spike Traps:
+// - Deals fixed 18 damage (15~20 range), applies light knockback away from spike teeth, and grants 0.4s spike i-frames!
+// - Preserves lastAttackerId so enemy rocket/shotgun knockback into spikes awards a full kill (`SPIKED!`)!
+export function checkNeonSpikeCollision(fighter, world) {
+  if (!fighter.alive || fighter.spikeInvulnTimer > 0 || NEON_SPIKES.length === 0) return false;
+
+  const halfW = fighter.w * 0.44;
+  const halfH = fighter.h * 0.48;
+  const fLeft = fighter.x - halfW;
+  const fRight = fighter.x + halfW;
+  const fTop = fighter.y - halfH;
+  const fBot = fighter.y + halfH;
+
+  for (let i = 0; i < NEON_SPIKES.length; i++) {
+    const sp = NEON_SPIKES[i];
+    if (fRight >= sp.x && fLeft <= sp.x + sp.w && fBot >= sp.y && fTop <= sp.y + sp.h) {
+      fighter.spikeInvulnTimer = GIMMICK_CONFIG.SPIKE_INVULN_SEC;
+
+      // Directional bounce away from spike teeth + spark angle
+      let sparkAngle = -Math.PI * 0.5;
+      const kb = GIMMICK_CONFIG.SPIKE_KNOCKBACK_SPEED;
+      const lift = GIMMICK_CONFIG.SPIKE_UP_LIFT;
+
+      if (sp.dir === 'right') {
+        fighter.x = Math.max(fighter.x, sp.x + sp.w + halfW + 2);
+        fighter.vx = kb;
+        fighter.vy = Math.min(fighter.vy, -lift);
+        fighter.onGround = false;
+        sparkAngle = 0;
+      } else if (sp.dir === 'left') {
+        fighter.x = Math.min(fighter.x, sp.x - halfW - 2);
+        fighter.vx = -kb;
+        fighter.vy = Math.min(fighter.vy, -lift);
+        fighter.onGround = false;
+        sparkAngle = Math.PI;
+      } else if (sp.dir === 'down') {
+        fighter.y = Math.max(fighter.y, sp.y + sp.h + halfH + 2);
+        fighter.vy = Math.max(260, kb * 0.72);
+        fighter.onGround = false;
+        sparkAngle = Math.PI * 0.5;
+      } else {
+        fighter.y = Math.min(fighter.y, sp.y - halfH - 2);
+        fighter.vy = -kb * 0.85;
+        fighter.onGround = false;
+        sparkAngle = -Math.PI * 0.5;
+      }
+
+      // Visual & Audio Feedback: Electric sparks + jagged arc + sharp buzzing zap SFX!
+      const { vfx, audio, camera, player } = world;
+      if (vfx) {
+        vfx.spawnHitSparks(fighter.x, fighter.y, sparkAngle, '#ff6b1a', 14);
+        vfx.spawnHitSparks(fighter.x, fighter.y, sparkAngle, '#ffd43b', 6);
+        if (vfx.spawnLightningArc) {
+          const sx = sp.x + sp.w * 0.5;
+          const sy = sp.y + sp.h * 0.5;
+          vfx.spawnLightningArc(sx, sy, fighter.x, fighter.y, '#ff5722');
+        }
+        vfx.spawnFloatingText(
+          fighter.x,
+          fighter.y - 38,
+          `⚡ -${GIMMICK_CONFIG.SPIKE_DAMAGE}`,
+          '#ff7b25',
+          15
+        );
+      }
+      if (audio && audio.playSpikeZap && player) {
+        const gain = fighter.isPlayer ? 1 : audio.spatialGain(fighter.x, fighter.y, player.x, player.y);
+        audio.playSpikeZap(gain);
+      }
+      if (camera && fighter.isPlayer) {
+        camera.addShake(8.5);
+      }
+
+      // Attribute spike hit to whichever enemy knocked this fighter within lastHitTimer!
+      const knockbackAttackerId =
+        fighter.lastHitTimer > 0 && fighter.lastAttackerId !== null ? fighter.lastAttackerId : null;
+      applyDamage(fighter, GIMMICK_CONFIG.SPIKE_DAMAGE, knockbackAttackerId, 'SPIKED!', world, {
+        isSpikeHazard: true,
+      });
+      return true;
+    }
+  }
+
+  return false;
+}
+
 // Core Fighter Movement, Booster / Retro-Thrust, Zero-Fall-Damage Landing & Weapon Firing
 export function updateFighterPhysics(fighter, ctrl, dt, world) {
   const { vfx, audio, camera, player, onKill, projectiles, fighters } = world;
@@ -933,6 +1073,7 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
 
   if (!fighter.alive) {
     fighter.lockOnTargetId = null;
+    fighter.inStealthZone = false;
     fighter.respawnTimer -= dt;
     if (fighter.respawnTimer <= 0) {
       fighter.spawn(fighters, world.sectors || []);
@@ -948,13 +1089,21 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
     fighter.posHistory.shift();
   }
 
-  // Cooldowns & 30s Golden Aegis Invincibility Countdown
+  const wasStealthed = fighter.isStealthed();
+
+  // Cooldowns, Stealth Reveal (1.5s), Spike i-frame (0.4s) & 30s Golden Aegis Invincibility Countdown
   if (fighter.fireCooldown > 0) fighter.fireCooldown -= dt;
   if (fighter.boostDashCooldown > 0) fighter.boostDashCooldown -= dt;
   if (fighter.highJumpCooldown > 0) fighter.highJumpCooldown -= dt;
   if (fighter.hitFlashTimer > 0) fighter.hitFlashTimer -= dt;
   if (fighter.dropThroughTimer > 0) fighter.dropThroughTimer -= dt;
   if (fighter.immuneTextCooldown > 0) fighter.immuneTextCooldown -= dt;
+  if (fighter.stealthRevealTimer > 0) {
+    fighter.stealthRevealTimer = Math.max(0, fighter.stealthRevealTimer - dt);
+  }
+  if (fighter.spikeInvulnTimer > 0) {
+    fighter.spikeInvulnTimer = Math.max(0, fighter.spikeInvulnTimer - dt);
+  }
   if (fighter.invincibleTimer > 0) {
     fighter.invincibleTimer = Math.max(0, fighter.invincibleTimer - dt);
   }
@@ -1168,6 +1317,17 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
     }
   }
 
+  // Update Stealth Field Presence (Digital Reeds Curtain)
+  fighter.inStealthZone = isFighterInStealthZone(fighter);
+  const nowStealthed = fighter.isStealthed();
+  if (fighter.isPlayer && wasStealthed !== nowStealthed && audio && audio.playStealthCloak) {
+    audio.playStealthCloak(nowStealthed, 0.85);
+  }
+
+  // Wall / Ceiling / Ledge Neon Spike Trap Collision!
+  checkNeonSpikeCollision(fighter, world);
+  if (!fighter.alive) return;
+
   // Ring-Out Void Pit Death (Knocked off the outer edges of Floor 1 — ignores Invincibility!)
   if (fighter.y > ARENA.VOID_LIMIT_Y) {
     vfx.spawnExplosion(fighter.x, ARENA.VOID_LIMIT_Y - 40, 180, '#ff2a54', false);
@@ -1228,6 +1388,9 @@ export function updateFighterPhysics(fighter, ctrl, dt, world) {
 function spawnWeaponShot(shooter, wSpec, world, isBurstFollowup) {
   const { projectiles, vfx, audio, camera, player } = world;
   const diffCfg = world.difficulty || DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
+
+  // STEALTH REVEAL CONDITION: Firing any weapon exposes the shooter for 1.5s!
+  shooter.revealStealth(GIMMICK_CONFIG.STEALTH_REVEAL_SEC);
 
   // Bots apply a humanized ±10° (or preset fireSpreadDeg) random angular error on every shot!
   const botErrorMaxRad = shooter.isPlayer
@@ -1381,13 +1544,15 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
 
     const owner = fighters.find((f) => f.id === p.ownerId) || null;
 
-    // Homing Nova tracking nearest living ENEMY (does not auto-steer onto friendly teammates, though explosion still deals Friendly Fire!)
+    // Homing Nova tracking nearest living VISIBLE ENEMY (cannot auto-home onto stealthed enemies!)
     if (p.type === 'nova') {
       let nearest = null;
       let nearestDist = 1150;
       for (let j = 0; j < fighters.length; j++) {
         const f = fighters[j];
-        if (!f.alive || (owner ? !owner.isEnemy(f) : f.id === p.ownerId)) continue;
+        if (!f.alive || (owner ? !owner.isEnemy(f) || !f.isVisibleTo(owner) : f.id === p.ownerId || f.isStealthed())) {
+          continue;
+        }
         const d = Math.hypot(f.x - p.x, f.y - p.y);
         if (d < nearestDist) {
           nearestDist = d;
@@ -1404,14 +1569,16 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
       }
     }
 
-    // HYPER-CANON (BFG-Class Sphere): Emits shield-piercing crimson tendrils to nearby enemies in flight!
+    // HYPER-CANON (BFG-Class Sphere): Emits shield-piercing crimson tendrils to nearby visible enemies in flight!
     if (p.type === 'hyper') {
       p.zapTimer = (p.zapTimer || 0) - dt;
       if (p.zapTimer <= 0) {
         p.zapTimer = 0.11;
         for (let j = 0; j < fighters.length; j++) {
           const f = fighters[j];
-          if (!f.alive || (owner ? !owner.isEnemy(f) : f.id === p.ownerId)) continue;
+          if (!f.alive || (owner ? !owner.isEnemy(f) || !f.isVisibleTo(owner) : f.id === p.ownerId || f.isStealthed())) {
+            continue;
+          }
           const d = Math.hypot(f.x - p.x, f.y - p.y);
           if (d < 205 && hasClearLineOfSight(p.x, p.y, f.x, f.y - 6)) {
             vfx.spawnLightningArc(p.x, p.y, f.x, f.y - 6, '#ff1e56');
@@ -1501,7 +1668,7 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
       continue;
     }
 
-    // Fighter Direct Hit Check (Hits BOTH Enemies AND Same-Team Allies -> Friendly Fire Enabled!)
+    // Fighter Direct Hit Check (Hits Enemies, Stealthed Fighters on blind/suppress shots, AND Same-Team Allies!)
     const hitPadX = p.type === 'hyper' ? 18 : 0;
     const hitPadY = p.type === 'hyper' ? 14 : 0;
     let hitTarget = null;
@@ -1603,10 +1770,11 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world, opti
       : null;
   const isFriendlyFire = Boolean(attacker && attacker.isTeammate(victim));
   const piercesInvincible = Boolean(options.piercesInvincible || weaponLabel === 'HYPER');
+  const isSpikeHazard = Boolean(options.isSpikeHazard);
 
   // ==========================================================================
   // SPEAR vs SHIELD COUNTER MECHANIC:
-  // 1) 30s Invincible Barrier nullifies ALL normal weapons (PULSE, SCATTER, ROCKET, ARC, NOVA) to 0 damage!
+  // 1) 30s Invincible Barrier nullifies ALL normal weapons (PULSE, SCATTER, ROCKET, ARC, NOVA) & spikes to 0 damage!
   // 2) Left-Tunnel Ultimate HYPER-CANON pierces & shatters Invincibility with SHIELD BREAKER critical damage!
   // ==========================================================================
   if (victim.isInvincible()) {
@@ -1654,10 +1822,15 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world, opti
     }
   }
 
-  // Scale incoming bot damage against the human player according to selected difficulty
+  // STEALTH REVEAL CONDITION: Taking any damage exposes the victim for 1.5 seconds!
+  victim.revealStealth(GIMMICK_CONFIG.STEALTH_REVEAL_SEC);
+
+  // Scale incoming bot weapon damage against the human player according to selected difficulty
+  // (Neon Spike hazard always deals its exact fixed damage!)
   const diffCfg = world.difficulty || DIFFICULTY_PRESETS[DEFAULT_DIFFICULTY];
   let finalAmount = amount;
   if (
+    !isSpikeHazard &&
     !piercesInvincible &&
     victim.isPlayer &&
     attackerId !== null &&
@@ -1684,7 +1857,7 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world, opti
   const hpDmg = Math.max(1, finalAmount - absorbed);
   victim.hp -= hpDmg;
 
-  if (world.player && attackerId === world.player.id && !victim.isPlayer) {
+  if (world.player && attackerId === world.player.id && !victim.isPlayer && !isSpikeHazard) {
     if (world.audio) world.audio.playHitConfirm(victim.hp <= 0);
     if (world.vfx) {
       if (isFriendlyFire) {
@@ -1710,6 +1883,9 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world, opti
   if (victim.hp <= 0) {
     if (world.vfx) {
       world.vfx.spawnExplosion(victim.x, victim.y, piercesInvincible ? 165 : 115, victim.color, piercesInvincible);
+      if (isSpikeHazard) {
+        world.vfx.spawnFloatingText(victim.x, victim.y - 54, '⚡ SPIKED!', '#ff6b1a', 21);
+      }
     }
     killFighter(victim, attackerId, weaponLabel, world);
   }
@@ -1754,6 +1930,7 @@ export function killFighter(victim, killerId, methodLabel, world) {
 
   const isTeamKill = Boolean(killer && killer.isTeammate(victim));
   const isRingOut = Boolean(methodLabel && methodLabel.includes('RING'));
+  const isSpikeKill = Boolean(methodLabel && methodLabel.includes('SPIKE'));
   if (killer) {
     if (isTeamKill) {
       killer.teamKills = (killer.teamKills || 0) + 1;
@@ -1762,6 +1939,9 @@ export function killFighter(victim, killerId, methodLabel, world) {
       killer.streak++;
       if (isRingOut) {
         killer.ringOutKills++;
+      }
+      if (isSpikeKill) {
+        killer.spikeKills = (killer.spikeKills || 0) + 1;
       }
     }
   } else {
@@ -1844,6 +2024,8 @@ export function computeBotControl(
 
   bot.ai.thinkTimer -= dt;
   bot.ai.strafeTimer -= dt;
+  if (bot.ai.searchTimer > 0) bot.ai.searchTimer = Math.max(0, bot.ai.searchTimer - dt);
+  if (bot.ai.suppressCooldown > 0) bot.ai.suppressCooldown = Math.max(0, bot.ai.suppressCooldown - dt);
 
   if (bot.ai.strafeTimer <= 0) {
     bot.ai.strafeDir = Math.random() > 0.5 ? 1 : -1;
@@ -1851,17 +2033,39 @@ export function computeBotControl(
     bot.ai.triggerResting = Math.random() < (diffCfg.burstRestChance || 0);
   }
 
-  // Detect if ANY ENEMY fighter currently holds the 30s Invincibility Buff! (Ignore allied invincibility!)
+  // Check if the target we were JUST chasing vanished into a Stealth Field!
+  if (bot.ai.lastVisibleEnemyId !== null) {
+    const prevTarget = fighters.find((f) => f.id === bot.ai.lastVisibleEnemyId) || null;
+    if (!prevTarget || !prevTarget.alive) {
+      bot.ai.lastVisibleEnemyId = null;
+      bot.ai.searchTimer = 0;
+      bot.ai.suppressShotsLeft = 0;
+    } else if (!prevTarget.isVisibleTo(bot)) {
+      // Target slipped into Digital Reeds Stealth Curtain! Trigger 1~2 suppressive shots & area search!
+      bot.ai.searchTimer = GIMMICK_CONFIG.BOT_SEARCH_DURATION_SEC;
+      bot.ai.suppressShotsLeft =
+        GIMMICK_CONFIG.BOT_SUPPRESS_SHOTS_MIN +
+        Math.floor(
+          Math.random() *
+            (GIMMICK_CONFIG.BOT_SUPPRESS_SHOTS_MAX - GIMMICK_CONFIG.BOT_SUPPRESS_SHOTS_MIN + 1)
+        );
+      bot.ai.suppressCooldown = 0.08;
+      bot.ai.lastVisibleEnemyId = null;
+      bot.ai.trackedTargetId = null;
+    }
+  }
+
+  // Detect if ANY VISIBLE ENEMY fighter currently holds the 30s Invincibility Buff!
   let rivalInvincibleEnemy = null;
   for (let i = 0; i < fighters.length; i++) {
     const other = fighters[i];
-    if (other.alive && bot.isEnemy(other) && other.isInvincible()) {
+    if (other.alive && bot.isEnemy(other) && other.isVisibleTo(bot) && other.isInvincible()) {
       rivalInvincibleEnemy = other;
       break;
     }
   }
 
-  // 1. Select Combat Target (STRICTLY ENEMIES ONLY — ZERO TEAMMATE RETALIATION!)
+  // 1. Select Combat Target (STRICTLY VISIBLE ENEMIES ONLY — Stealthed enemies are completely hidden!)
   let bestEnemy = null;
   let bestEnemyDist = Infinity;
   let bestEnemyScore = Infinity;
@@ -1869,7 +2073,7 @@ export function computeBotControl(
 
   for (let i = 0; i < fighters.length; i++) {
     const other = fighters[i];
-    if (!other.alive || !bot.isEnemy(other)) continue;
+    if (!other.alive || !bot.isEnemy(other) || !other.isVisibleTo(bot)) continue;
     const d = Math.hypot(other.x - bot.x, other.y - bot.y);
 
     let bountyWeight = d;
@@ -1888,11 +2092,28 @@ export function computeBotControl(
     }
   }
 
+  const maxSight = diffCfg.sightRange || 900;
+  const isSearchingStealth = Boolean(
+    bot.ai.searchTimer > 0 &&
+      Number.isFinite(bot.ai.lastKnownX) &&
+      Number.isFinite(bot.ai.lastKnownY) &&
+      (!bestEnemy || bestEnemyDist > 220)
+  );
+
+  if (isSearchingStealth) {
+    bot.ai.trackedTargetId = null;
+  } else if (bestEnemy && bestEnemyDist < maxSight * 1.15) {
+    bot.ai.lastVisibleEnemyId = bestEnemy.id;
+    bot.ai.lastKnownX = bestEnemy.x;
+    bot.ai.lastKnownY = bestEnemy.y;
+    bot.ai.searchTimer = 0;
+    bot.ai.suppressShotsLeft = 0;
+  }
+
   // 1b. Conquest Outpost Objective Selection & 10-Second Capture Hold Check
   let activeCaptureSector = null;
   let goalSector = null;
   if (bot.team && sectors && sectors.length > 0) {
-    // Check if bot is ALREADY inside a sector that needs capturing or defending!
     for (let i = 0; i < sectors.length; i++) {
       const s = sectors[i];
       const enemyThreateningOwned =
@@ -1903,32 +2124,26 @@ export function computeBotControl(
       }
     }
 
-    if (!activeCaptureSector) {
+    if (!activeCaptureSector && !isSearchingStealth) {
       let bestSecScore = Infinity;
-      // Spread squad across sectors deterministically using bot.id offset so all 4 teammates don't stack on 1 outpost!
       for (let i = 0; i < sectors.length; i++) {
         const s = sectors[i];
         const enemyCapturingOwned =
           s.owner === bot.team && (s.contested || (s.capturingTeam && s.capturingTeam !== bot.team));
         if (s.owner === bot.team && !enemyCapturingOwned) continue;
 
-        const d = Math.hypot(s.x - bot.x, (s.y - 24) - bot.y);
+        const d = Math.hypot(s.x - bot.x, s.y - 24 - bot.y);
         let priorityBonus = 0;
         if (s.capturingTeam === bot.team && s.progress > 0) {
-          // Help finish an in-progress allied capture!
           priorityBonus += 420 + s.progress * 60;
         }
         if (enemyCapturingOwned) {
-          // Rush to defend our outpost before the enemy completes 10s!
           priorityBonus += 620;
         } else if (s.owner === null) {
-          // Unclaimed neutral territory
           priorityBonus += 340;
         } else {
-          // Enemy fortified territory
           priorityBonus += 220;
         }
-        // Per-bot lane preference so squad fans out naturally across floors
         if ((i + bot.id) % 3 === 0) {
           priorityBonus += 260;
         }
@@ -1951,11 +2166,10 @@ export function computeBotControl(
   const onlyBasicGun = bot.weaponId === 0 && Math.random() < (diffCfg.highJumpGreed || 0.7);
   const urgentHyperCounter = Boolean(rivalInvincibleEnemy && !bot.hasHyper());
 
-  // When actively capturing a sector (e.g. 4.0s / 10.0s), DO NOT abandon the zone for minor pickups and reset progress to 0s!
   const lockedInCaptureZone = Boolean(activeCaptureSector && !criticalHealth && !urgentHyperCounter);
 
   // 2a. Check Dropped Unique Weapons
-  if (!lockedInCaptureZone && droppedWeapons && droppedWeapons.length > 0) {
+  if (!lockedInCaptureZone && !isSearchingStealth && droppedWeapons && droppedWeapons.length > 0) {
     let bestDrop = null;
     let bestDropScore = Infinity;
     for (let i = 0; i < droppedWeapons.length; i++) {
@@ -1993,6 +2207,7 @@ export function computeBotControl(
   // 2b. Check Arena Spawn Pads
   if (
     !lockedInCaptureZone &&
+    !isSearchingStealth &&
     !chasingUltimateCounter &&
     (!chasingContestedRelic || urgentHyperCounter) &&
     (urgentHyperCounter || needsHealth || onlyBasicGun || bestEnemyDist > 760 || !bot.hasArc() || !bot.hasHyper())
@@ -2023,7 +2238,6 @@ export function computeBotControl(
       }
 
       const d = Math.hypot(p.x - bot.x, p.y - bot.y);
-      // In Conquest mode, keep bots focused on nearby weapons/relics rather than crossing 3500px away from objectives unless countering invincibility
       if (bot.team && !urgentHyperCounter && d > 1350 && !needsHealth) continue;
 
       let tierBonus = 0;
@@ -2053,9 +2267,8 @@ export function computeBotControl(
     }
   }
 
-  // 3. Movement: Conquest 10s Zone Hold -> Priority Pickup -> Conquest Sector Advance -> Combat Strafe
+  // 3. Movement: Conquest 10s Zone Hold -> Stealth Last-Known Search -> Priority Pickup -> Conquest Advance -> Combat Strafe
   if (lockedInCaptureZone && activeCaptureSector) {
-    // Stay strictly inside [x - halfW + 46, x + halfW - 46] so the 10-second capture gauge NEVER resets to 0s!
     const safeHalf = Math.max(40, activeCaptureSector.halfW - 48);
     const offsetFromCenter = bot.x - activeCaptureSector.x;
     if (offsetFromCenter < -safeHalf) {
@@ -2063,13 +2276,28 @@ export function computeBotControl(
     } else if (offsetFromCenter > safeHalf) {
       ctrl.moveX = -1;
     } else if (bestEnemy && bestEnemyDist < 680) {
-      // Combat strafe inside the outpost barricades!
       ctrl.moveX = bot.ai.strafeDir * 0.75;
       if (bot.onGround && Math.random() < 0.03) {
         ctrl.jumpPressed = true;
       }
     } else {
       ctrl.moveX = Math.abs(offsetFromCenter) > 28 ? -Math.sign(offsetFromCenter) * 0.5 : 0;
+    }
+  } else if (isSearchingStealth) {
+    // Search around the last seen coordinates where the enemy vanished into stealth!
+    const wp = resolveTunnelWaypoint(bot.x, bot.y, bot.ai.lastKnownX, bot.ai.lastKnownY);
+    const dx = wp.x - bot.x;
+    const dy = wp.y - bot.y;
+    if (Math.abs(dx) > 125) {
+      ctrl.moveX = Math.sign(dx);
+    } else {
+      // Sweep back and forth across the Stealth Reeds looking for the hidden target!
+      ctrl.moveX = bot.ai.strafeDir * 0.85;
+    }
+    if (dy < -80 && bot.onGround && Math.random() < 0.08) {
+      ctrl.jumpPressed = true;
+    } else if (dy > 140 && bot.onGround && Math.random() < 0.06) {
+      ctrl.dropDown = true;
     }
   } else if (
     desiredPickup &&
@@ -2117,7 +2345,6 @@ export function computeBotControl(
       ctrl.boostPressed = true;
     }
   } else if (goalSector && (!bestEnemy || bestEnemyDist > 360)) {
-    // Advance toward target Conquest Outpost to capture territory!
     const dx = goalSector.x - bot.x;
     const dy = goalSector.y - 26 - bot.y;
     ctrl.moveX = Math.abs(dx) > 22 ? Math.sign(dx) : 0;
@@ -2214,9 +2441,35 @@ export function computeBotControl(
     }
   }
 
-  // 5. Humanized Bot Aiming (0.25~0.4s delayed position tracking + ±10° dispersion, targeting ENEMIES ONLY!)
-  const maxSight = diffCfg.sightRange || 900;
-  if (bestEnemy && bestEnemyDist < maxSight) {
+  // 5. Humanized Bot Aiming & Stealth Last-Known Suppressive Fire (1~2 blind check shots!)
+  if (isSearchingStealth) {
+    // Aim toward the last seen Stealth Zone coordinates and fire 1~2 suppressive probing shots!
+    const wSpec = WEAPONS[bot.weaponId];
+    const searchSpreadX = Math.sin(performance.now() * 0.007 + bot.id) * 42;
+    const targetX = bot.ai.lastKnownX + searchSpreadX;
+    const targetY = bot.ai.lastKnownY - 6;
+    const distToLast = Math.hypot(targetX - bot.x, targetY - (bot.y - 6));
+
+    const desiredAngle = Math.atan2(targetY - (bot.y - 6), targetX - bot.x);
+    const diff = normalizeAngleDiff(desiredAngle, bot.aimAngle);
+    ctrl.aimAngle = bot.aimAngle + diff * Math.min(1, dt * (diffCfg.turnSpeed || 5.8));
+
+    const safeSplash = (wSpec.splashRadius || 0) === 0 || distToLast > 125;
+    const hasSight = hasClearLineOfSight(bot.x, bot.y - 6, targetX, targetY);
+    if (
+      bot.ai.suppressShotsLeft > 0 &&
+      bot.ai.suppressCooldown <= 0 &&
+      bot.fireCooldown <= 0 &&
+      Math.abs(diff) < 0.45 &&
+      distToLast < maxSight &&
+      safeSplash &&
+      hasSight
+    ) {
+      ctrl.firing = true;
+      bot.ai.suppressShotsLeft--;
+      bot.ai.suppressCooldown = 0.36;
+    }
+  } else if (bestEnemy && bestEnemyDist < maxSight) {
     const wSpec = WEAPONS[bot.weaponId];
     const baseLag = diffCfg.aimLagSec ?? 0.33;
     const targetSpeed = Math.hypot(bestEnemy.vx, bestEnemy.vy);

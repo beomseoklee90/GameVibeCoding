@@ -63,6 +63,20 @@ export const AIM_ASSIST = {
   ROCKET_MANUAL_PRIORITY: true,
 };
 
+export const GIMMICK_CONFIG = {
+  // 1. Stealth Field (은신 구역 / 디지털 갈대밭)
+  STEALTH_REVEAL_SEC: 1.5,          // 사격 또는 피격 시 1.5초간 모습 노출
+  BOT_SEARCH_DURATION_SEC: 2.8,     // 추격 타겟이 은신 시 마지막 목격 위치 수색 시간
+  BOT_SUPPRESS_SHOTS_MIN: 1,        // 마지막 목격 위치로 1~2회 견제 사격
+  BOT_SUPPRESS_SHOTS_MAX: 2,
+
+  // 2. Neon Spike (벽면/천장/측면 네온 가시 함정)
+  SPIKE_DAMAGE: 18,                 // 가시 접촉 고정 데미지 (15~20 범위)
+  SPIKE_INVULN_SEC: 0.4,            // 연속 즉사 방지용 0.4초 가시 피격 무적
+  SPIKE_KNOCKBACK_SPEED: 480,       // 가시 반대 방향 반발 넉백 속도
+  SPIKE_UP_LIFT: 210,               // 수평 가시 피격 시 살짝 띄워주는 보조 반동
+};
+
 export const WEAPONS = [
   {
     id: 0,
@@ -511,6 +525,80 @@ const MAP3_SPAWNS = [
   { x: 3580, y: 2080, team: 'red' },
 ];
 
+// ============================================================================
+// STEALTH FIELDS (디지털 갈대밭 / 은신 커튼) & NEON SPIKE TRAPS (벽면/천장/측면 가시 함정)
+// ============================================================================
+const MAP3_STEALTH_ZONES = [
+  { x: 1090, y: 3180, w: 270, h: 96, label: '1F WEST REEDS' },
+  { x: 1680, y: 3180, w: 250, h: 96, label: '1F BRAVO VEIL W' },
+  { x: 2470, y: 3180, w: 250, h: 96, label: '1F BRAVO VEIL E' },
+  { x: 3040, y: 3180, w: 270, h: 96, label: '1F EAST REEDS' },
+  { x: 1460, y: 2700, w: 320, h: 94, label: '2F WALK VEIL W' },
+  { x: 2620, y: 2700, w: 320, h: 94, label: '2F WALK VEIL E' },
+  { x: 1700, y: 2100, w: 260, h: 96, label: '3F CITADEL VEIL W' },
+  { x: 2440, y: 2100, w: 260, h: 96, label: '3F CITADEL VEIL E' },
+  { x: 1320, y: 1540, w: 310, h: 94, label: '4F RIDGE VEIL W' },
+  { x: 2770, y: 1540, w: 310, h: 94, label: '4F RIDGE VEIL E' },
+  { x: 1780, y: 580, w: 250, h: 94, label: '6F SKY VEIL' },
+];
+
+const MAP3_SPIKES = [
+  // Outer Containment Wall Spikes (knockback slams victims into electric wall teeth!)
+  { x: 40, y: 2860, w: 28, h: 220, dir: 'right', label: 'WEST WALL SPIKES 1F' },
+  { x: 4332, y: 2860, w: 28, h: 220, dir: 'left', label: 'EAST WALL SPIKES 1F' },
+  { x: 40, y: 2340, w: 28, h: 210, dir: 'right', label: 'WEST WALL SPIKES 2F' },
+  { x: 4332, y: 2340, w: 28, h: 210, dir: 'left', label: 'EAST WALL SPIKES 2F' },
+  // Platform Side & Under-Ceiling Tactical Spikes
+  { x: 1594, y: 3182, w: 26, h: 48, dir: 'left', label: '1F TRENCH EDGE SPIKE L' },
+  { x: 2780, y: 3182, w: 26, h: 48, dir: 'right', label: '1F TRENCH EDGE SPIKE R' },
+  { x: 1960, y: 2136, w: 480, h: 26, dir: 'down', label: '3F CITADEL CEILING SPIKES' },
+  { x: 1614, y: 2100, w: 26, h: 36, dir: 'left', label: '3F CITADEL FLANK SPIKE L' },
+  { x: 2760, y: 2100, w: 26, h: 36, dir: 'right', label: '3F CITADEL FLANK SPIKE R' },
+  { x: 2020, y: 614, w: 360, h: 24, dir: 'down', label: '6F SKY CEILING SPIKES' },
+];
+
+const MAP2_STEALTH_ZONES = [
+  { x: 540, y: 2440, w: 260, h: 94, label: '1F CRIMSON TUNNEL VEIL' },
+  { x: 2000, y: 2440, w: 260, h: 94, label: '1F AEGIS TUNNEL VEIL' },
+  { x: 650, y: 1860, w: 270, h: 92, label: '2F WEST OVERLOOK VEIL' },
+  { x: 1880, y: 1860, w: 270, h: 92, label: '2F EAST OVERLOOK VEIL' },
+  { x: 1180, y: 1500, w: 220, h: 94, label: '3F CORE VEIL' },
+  { x: 740, y: 1080, w: 250, h: 92, label: '4F SKY VEIL W' },
+  { x: 1810, y: 1080, w: 250, h: 92, label: '4F SKY VEIL E' },
+];
+
+const MAP2_SPIKES = [
+  // Left & Right Tunnel Ceiling Spikes (punishes reckless jumps inside narrow tunnels!)
+  { x: 430, y: 2246, w: 240, h: 24, dir: 'down', label: 'WEST TUNNEL CEILING SPIKES' },
+  { x: 2130, y: 2246, w: 240, h: 24, dir: 'down', label: 'EAST TUNNEL CEILING SPIKES' },
+  // Outer Wall & 3F Core Spikes
+  { x: 40, y: 1620, w: 26, h: 210, dir: 'right', label: 'WEST WALL SPIKES' },
+  { x: 2734, y: 1620, w: 26, h: 210, dir: 'left', label: 'EAST WALL SPIKES' },
+  { x: 1260, y: 1532, w: 280, h: 24, dir: 'down', label: '3F CORE CEILING SPIKES' },
+  { x: 1094, y: 1500, w: 26, h: 34, dir: 'left', label: '3F CORE SIDE SPIKE L' },
+  { x: 1680, y: 1500, w: 26, h: 34, dir: 'right', label: '3F CORE SIDE SPIKE R' },
+];
+
+const MAP1_STEALTH_ZONES = [
+  { x: 660, y: 2440, w: 260, h: 94, label: '1F WEST REEDS' },
+  { x: 1880, y: 2440, w: 260, h: 94, label: '1F EAST REEDS' },
+  { x: 920, y: 1980, w: 260, h: 92, label: '2F INNER VEIL L' },
+  { x: 1620, y: 1980, w: 260, h: 92, label: '2F INNER VEIL R' },
+  { x: 460, y: 1560, w: 270, h: 92, label: '3F FLANK VEIL W' },
+  { x: 2070, y: 1560, w: 270, h: 92, label: '3F FLANK VEIL E' },
+  { x: 1270, y: 560, w: 260, h: 92, label: '5F CROWN VEIL' },
+];
+
+const MAP1_SPIKES = [
+  { x: 40, y: 1740, w: 26, h: 220, dir: 'right', label: 'WEST WALL SPIKES' },
+  { x: 2734, y: 1740, w: 26, h: 220, dir: 'left', label: 'EAST WALL SPIKES' },
+  { x: 1180, y: 2442, w: 24, h: 44, dir: 'right', label: '1F PIT EDGE SPIKE L' },
+  { x: 1596, y: 2442, w: 24, h: 44, dir: 'left', label: '1F PIT EDGE SPIKE R' },
+  { x: 1250, y: 1532, w: 300, h: 24, dir: 'down', label: '3F CORE CEILING SPIKES' },
+  { x: 1094, y: 1500, w: 26, h: 34, dir: 'left', label: '3F CORE SIDE SPIKE L' },
+  { x: 1680, y: 1500, w: 26, h: 34, dir: 'right', label: '3F CORE SIDE SPIKE R' },
+];
+
 export const MAPS = {
   conquest: {
     id: 'conquest',
@@ -527,12 +615,14 @@ export const MAPS = {
     shortLabel: 'MODE: 팀 땅따먹기',
     title: 'FRONTLINE CONQUEST',
     krTitle: '대형 팀 진지 점령전 (10분 · 4v4)',
-    desc: '4400x3400 확장 전장 · 7개 진지 10초 체류 점령(이탈 시 0초 리셋) · 10분 종료 시 최다 영토 팀 승리 · 팀킬 가능(무복수)',
+    desc: '4400x3400 확장 전장 · 7거점 10초 점령 · 은신 커튼 & 네온 가시 함정 · 10분 종료 시 최다 영토 팀 승리',
     badgeColor: '#00e5ff',
     platforms: MAP3_PLATFORMS,
     pickups: MAP3_PICKUPS,
     spawns: MAP3_SPAWNS,
     sectors: MAP3_SECTORS,
+    stealthZones: MAP3_STEALTH_ZONES,
+    spikes: MAP3_SPIKES,
   },
   trinity: {
     id: 'trinity',
@@ -549,12 +639,14 @@ export const MAPS = {
     shortLabel: 'MAP 02: 삼거리 FFA',
     title: 'TRINITY CROSSROADS',
     krTitle: '삼거리 공방전 (개인전 · 창 vs 방패)',
-    desc: '중앙 개방형 탈출 통로 · 좌측 붉은 터널 [결전무기 HYPER-CANON] vs 우측 황금 터널 [30초 무적 코어]',
+    desc: '중앙 개방형 탈출 통로 · 은신 커튼 & 천장 가시 함정 · ◀좌측 [HYPER-CANON] vs 우측 [30초 무적 코어]▶',
     badgeColor: '#ff2a54',
     platforms: MAP2_PLATFORMS,
     pickups: MAP2_PICKUPS,
     spawns: MAP2_SPAWNS,
     sectors: [],
+    stealthZones: MAP2_STEALTH_ZONES,
+    spikes: MAP2_SPIKES,
   },
   coliseum: {
     id: 'coliseum',
@@ -571,12 +663,14 @@ export const MAPS = {
     shortLabel: 'MAP 03: 콜로세움 FFA',
     title: 'COLISEUM SPIRE',
     krTitle: '5층 수직 콜로세움 (개인전)',
-    desc: '표준 5층 오픈 아레나 · 중앙 3F 유니크 ARC 쟁탈전 & 최상층 호밍 노바',
+    desc: '표준 5층 오픈 아레나 · 은신 갈대밭 & 외벽 가시 함정 · 중앙 3F 유니크 ARC 쟁탈전',
     badgeColor: '#ffd43b',
     platforms: MAP1_PLATFORMS,
     pickups: MAP1_PICKUPS,
     spawns: MAP1_SPAWNS,
     sectors: [],
+    stealthZones: MAP1_STEALTH_ZONES,
+    spikes: MAP1_SPIKES,
   },
 };
 
@@ -588,6 +682,8 @@ export const PLATFORMS = [];
 export const PICKUP_PADS = [];
 export const SPAWN_POINTS = [];
 export const SECTOR_DEFS = [];
+export const STEALTH_ZONES = [];
+export const NEON_SPIKES = [];
 
 let currentMapId = DEFAULT_MAP_ID;
 
@@ -629,6 +725,12 @@ export function setActiveMap(mapId) {
 
   SECTOR_DEFS.length = 0;
   SECTOR_DEFS.push(...(spec.sectors || []));
+
+  STEALTH_ZONES.length = 0;
+  STEALTH_ZONES.push(...(spec.stealthZones || []));
+
+  NEON_SPIKES.length = 0;
+  NEON_SPIKES.push(...(spec.spikes || []));
 
   return spec;
 }

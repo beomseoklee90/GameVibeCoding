@@ -697,6 +697,7 @@ class HyperDropGame {
   }
 
   _handleKill(killer, victim, methodLabel, isTeamKill = false) {
+    const isSpike = methodLabel.includes('SPIKE');
     const isFall =
       methodLabel.includes('FALL') || methodLabel.includes('RING') || methodLabel.includes('LANDING');
     const involvesPlayer = (killer && killer.isPlayer) || (victim && victim.isPlayer);
@@ -712,20 +713,28 @@ class HyperDropGame {
         this._announce(`⚠️ FRIENDLY FIRE BY ${killerTag}!`, '#ff9d1c');
       }
     } else {
-      const extraClass = `${isFall ? 'fall-death ' : ''}${involvesPlayer ? 'player-involved' : ''}`.trim();
+      const extraClass = `${isFall || isSpike ? 'fall-death ' : ''}${
+        involvesPlayer ? 'player-involved' : ''
+      }`.trim();
+      const displayMethod = isSpike ? '⚡ SPIKED!' : methodLabel;
       const html = killerTag
-        ? `<span class="kf-killer">${killerTag}</span> <span class="kf-method">[${methodLabel}]</span> <span class="kf-victim">${victimTag}</span>`
-        : `<span class="kf-victim">${victimTag}</span> <span class="kf-method">[${methodLabel}]</span>`;
+        ? `<span class="kf-killer">${killerTag}</span> <span class="kf-method">[${displayMethod}]</span> <span class="kf-victim">${victimTag}</span>`
+        : `<span class="kf-victim">${victimTag}</span> <span class="kf-method">[${displayMethod}]</span>`;
       this._pushFeedItem(html, extraClass);
 
       if (killer && killer.isPlayer) {
-        if (killer.streak === 2) this._announce('DOUBLE FRAG!', '#ffd43b');
+        if (isSpike) this._announce('⚡ SPIKED! +1 FRAG', '#ff7b25');
+        else if (killer.streak === 2) this._announce('DOUBLE FRAG!', '#ffd43b');
         else if (killer.streak === 3) this._announce('MULTI FRAG!!', '#ff9d1c');
         else if (killer.streak === 5) this._announce('RAMPAGE!!', '#00e5ff');
         else if (killer.streak >= 7) this._announce('GODLIKE GLADIATOR!!!', '#ff2a54');
         else if (isFall) this._announce('RING-OUT! +1 FRAG', '#16f48b');
-      } else if (victim.isPlayer && methodLabel === 'RING OUT') {
-        this._announce('RING OUT! WATCH THE LEDGE!', '#ff2a54');
+      } else if (victim.isPlayer) {
+        if (isSpike) {
+          this._announce('⚡ SPIKED! WATCH THE NEON TRAPS!', '#ff7b25');
+        } else if (methodLabel === 'RING OUT') {
+          this._announce('RING OUT! WATCH THE LEDGE!', '#ff2a54');
+        }
       }
     }
 
