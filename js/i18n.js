@@ -264,9 +264,9 @@ export const I18N = {
         <li><strong>Web Analytics (Google Analytics 4):</strong> This site uses Google Analytics (Measurement ID: <code>G-SZ5TS4QT1S</code>, IP anonymization active) provided by Google LLC.</li>
         <li><strong>Future Advertising Support (Google AdSense, etc.):</strong> To keep the Game free to play, third-party ad networks such as Google AdSense may be introduced in the future. When enabled, Google and its partners may use advertising cookies (e.g., DoubleClick/AdSense cookies) to serve relevant ads based on prior visits. You can opt out of ad cookies anytime in <strong>[Cookie Policy &amp; Settings]</strong> or via <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>.</li>
       </ul>
-      <h3>3. Retention &amp; Your Choices</h3>
+      <h3>3. Retention, Your Choices &amp; Contact</h3>
       <p>You may clear browser cookies or withdraw analytics/advertising consent at any time via the <strong>[Cookie Settings]</strong> link in the footer. Learn more at <a href="https://policies.google.com/technologies/partner-sites?hl=en" target="_blank" rel="noopener noreferrer">How Google uses information from partner sites</a>.</p>
-      <p class="legal-meta">Effective &amp; Last Updated: Dec 28, 2026 &middot; Service &amp; Rights Holder: <strong>Shooting Gun Vibe</strong></p>
+      <p class="legal-meta">Effective &amp; Last Updated: Dec 29, 2026 &middot; Service &amp; Rights Holder: <strong>Shooting Gun Vibe</strong> &middot; Contact: <a href="mailto:brianfury90@naver.com">brianfury90@naver.com</a></p>
     `,
 
     cookieSectionHeading: 'Cookie &amp; LocalStorage Preferences',
@@ -303,6 +303,7 @@ export const I18N = {
         <li><strong>Graphics &amp; Audio:</strong> 100% procedurally generated in real-time via code with zero external third-party image or audio sample files.</li>
         <li><strong>Typography (Google Fonts &mdash; SIL Open Font License 1.1):</strong> <code>Chakra Petch</code>, <code>Noto Sans KR</code>, <code>Noto Sans JP</code>, and <code>Russo One</code> are licensed under the <a href="https://openfontlicense.org" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a> for commercial and non-commercial web embedding.</li>
       </ul>
+      <p class="legal-meta">Inquiries &amp; Contact: <a href="mailto:brianfury90@naver.com">brianfury90@naver.com</a></p>
     `,
   },
 
@@ -766,9 +767,9 @@ export const I18N = {
         <li><strong>アクセス解析（Google Analytics 4）:</strong> 本ゲームは利用統計とパフォーマンス最適化のため、Google LLCが提供する Google Analytics（測定ID: <code>G-SZ5TS4QT1S</code>、IP匿名化有効）を使用しています。</li>
         <li><strong>将来の広告配信（Google AdSense 等）:</strong> 無料サービス維持のため、将来 Google AdSense 等の第三者広告プラットフォームを導入する場合があります。広告導入時、Googleおよび提携パートナーはCookie（DoubleClick/AdSense Cookie等）を使用して過去のアクセス情報に基づく広告を表示することがあります。ユーザーは本ゲーム内の<strong>[Cookieポリシー &amp; 同意設定]</strong>または<a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">Google 広告設定</a>からいつでもパーソナライズ広告を無効化できます。</li>
       </ul>
-      <h3>3. 保持期間およびユーザーの権利</h3>
+      <h3>3. 保持期間・ユーザーの権利およびお問い合わせ先</h3>
       <p>ユーザーはいつでもブラウザのCookie削除や画面下部の<strong>[Cookie設定]</strong>から解析・広告Cookieの同意を撤回できます。詳細は<a href="https://policies.google.com/technologies/partner-sites?hl=ja" target="_blank" rel="noopener noreferrer">Google パートナーサイトにおけるデータ利用規約</a>をご確認ください。</p>
-      <p class="legal-meta">施行日・最終更新日: 2026年12月28日 &middot; サービス・権利表記: <strong>Shooting Gun Vibe</strong></p>
+      <p class="legal-meta">施行日・最終更新日: 2026年12月29日 &middot; サービス・権利表記: <strong>Shooting Gun Vibe</strong> &middot; お問い合わせ先: <a href="mailto:brianfury90@naver.com">brianfury90@naver.com</a></p>
     `,
 
     cookieSectionHeading: 'Cookieおよびローカルストレージの利用設定',
@@ -805,6 +806,7 @@ export const I18N = {
         <li><strong>グラフィック &amp; オーディオ:</strong> 外部の画像や音源ファイルを一切使用せず、100%独自の数学・プロシージャルコードでリアルタイム生成しています。</li>
         <li><strong>タイポグラフィ（Google Fonts &mdash; SIL Open Font License 1.1）:</strong> 表示に使用している <code>Chakra Petch</code>、<code>Noto Sans KR</code>、<code>Noto Sans JP</code>、<code>Russo One</code> フォントは <a href="https://openfontlicense.org" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a> に基づき商用・非商用Web利用が許諾されたオープンソースフォントです。</li>
       </ul>
+      <p class="legal-meta">お問い合わせ・連絡先: <a href="mailto:brianfury90@naver.com">brianfury90@naver.com</a></p>
     `,
   },
 };
