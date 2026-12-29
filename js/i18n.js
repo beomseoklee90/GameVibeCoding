@@ -229,8 +229,8 @@ export const I18N = {
     sec10Warn: '⏱️ FINAL 10 SECONDS!!',
 
     // Legal Footer & Cookie Banner
-    copyrightFull: '© 2026 <strong>beomseoklee90</strong>. All Rights Reserved. (100% Procedural Canvas &amp; Synth Audio)',
-    copyrightShort: '© 2026 beomseoklee90. All Rights Reserved.',
+    copyrightFull: '© 2026 <strong>Shooting Gun Vibe</strong>. All Rights Reserved. (100% Procedural Canvas &amp; Synth Audio)',
+    copyrightShort: '© 2026 Shooting Gun Vibe. All Rights Reserved.',
     linkPrivacy: 'Privacy Policy',
     linkCookies: 'Cookie Policy & Settings',
     linkCookiesShort: 'Cookie Settings',
@@ -266,7 +266,7 @@ export const I18N = {
       </ul>
       <h3>3. Retention &amp; Your Choices</h3>
       <p>You may clear browser cookies or withdraw analytics/advertising consent at any time via the <strong>[Cookie Settings]</strong> link in the footer. Learn more at <a href="https://policies.google.com/technologies/partner-sites?hl=en" target="_blank" rel="noopener noreferrer">How Google uses information from partner sites</a>.</p>
-      <p class="legal-meta">Effective &amp; Last Updated: Dec 28, 2026 &middot; Operator &amp; Rights Holder: <strong>beomseoklee90</strong> (<a href="https://github.com/beomseoklee90/GameVibeCoding" target="_blank" rel="noopener noreferrer">Official GitHub Repository</a>)</p>
+      <p class="legal-meta">Effective &amp; Last Updated: Dec 28, 2026 &middot; Service &amp; Rights Holder: <strong>Shooting Gun Vibe</strong></p>
     `,
 
     cookieSectionHeading: 'Cookie &amp; LocalStorage Preferences',
@@ -292,7 +292,7 @@ export const I18N = {
 
     legalCopyrightHtml: `
       <h3>1. Software &amp; Audiovisual Copyright</h3>
-      <p><strong>&copy; 2026 beomseoklee90. All Rights Reserved.</strong></p>
+      <p><strong>&copy; 2026 Shooting Gun Vibe. All Rights Reserved.</strong></p>
       <p>All source code, original game mechanics (vertical retro-thrust mobility, 10-second outpost fortification, Digital Reeds stealth curtains, and Neon Spike traps), UI design, procedural HTML5 Canvas 2D vector art, and Web Audio API synthesizer sound code in <strong>Shooting Gun Vibe</strong> are protected original works.</p>
       <ul>
         <li>Personal gameplay, livestreaming, video content creation, and sharing links to this game are freely permitted.</li>
@@ -481,8 +481,8 @@ export const I18N = {
     min60Warn: '⏱️ 종료 60초 전! 아군 영토를 사수하세요!',
     sec10Warn: '⏱️ 종료 10초 전!!',
 
-    copyrightFull: '© 2026 <strong>beomseoklee90</strong>. All Rights Reserved. (100% 자체 프로시저럴 그래픽 & 신시사이저 사운드)',
-    copyrightShort: '© 2026 beomseoklee90. All Rights Reserved.',
+    copyrightFull: '© 2026 <strong>Shooting Gun Vibe</strong>. All Rights Reserved. (100% 자체 프로시저럴 그래픽 & 신시사이저 사운드)',
+    copyrightShort: '© 2026 Shooting Gun Vibe. All Rights Reserved.',
     linkPrivacy: '개인정보처리방침',
     linkCookies: '쿠키 정책 및 설정',
     linkCookiesShort: '쿠키 설정',
@@ -517,7 +517,7 @@ export const I18N = {
       </ul>
       <h3>3. 보유 기간 및 이용자 권리·문의처</h3>
       <p>이용자는 언제든지 브라우저 쿠키를 삭제하거나 본 게임 하단의 <strong>[쿠키 설정]</strong>에서 분석·광고 쿠키 수집 동의를 철회할 수 있습니다. Google의 데이터 처리 방식은 <a href="https://policies.google.com/technologies/partner-sites?hl=ko" target="_blank" rel="noopener noreferrer">Google 파트너 사이트 데이터 사용 정책</a>에서 확인하실 수 있습니다.</p>
-      <p class="legal-meta">시행일 및 최종 업데이트: 2026년 12월 28일 &middot; 운영 및 권리자: <strong>beomseoklee90</strong> (<a href="https://github.com/beomseoklee90/GameVibeCoding" target="_blank" rel="noopener noreferrer">GitHub 공식 저장소</a>)</p>
+      <p class="legal-meta">시행일 및 최종 업데이트: 2026년 12월 28일 &middot; 서비스 및 권리 고지: <strong>Shooting Gun Vibe</strong></p>
     `,
 
     cookieSectionHeading: '쿠키(Cookie) 및 로컬 스토리지 사용 안내',
@@ -543,7 +543,7 @@ export const I18N = {
 
     legalCopyrightHtml: `
       <h3>1. 게임 소프트웨어 및 시청각 창작물 저작권</h3>
-      <p><strong>&copy; 2026 beomseoklee90. All Rights Reserved.</strong></p>
+      <p><strong>&copy; 2026 Shooting Gun Vibe. All Rights Reserved.</strong></p>
       <p>본 게임(<strong>Shooting Gun Vibe</strong>)의 소스 코드, 게임 규칙 설계(수직 역분사 기동, 10초 거점 요새화, 디지털 갈대밭 은신 커튼 및 네온 스파이크 시스템 등), UI 레이아웃, 프로시저럴 Canvas 2D 그래픽 렌더러 및 Web Audio API 신시사이저 사운드 코드는 저작권법의 보호를 받는 독자 창작물입니다.</p>
       <ul>
         <li>개인적인 플레이, 스트리밍 방송·영상 콘텐츠 제작 및 링크 공유는 자유롭게 허용됩니다.</li>
@@ -732,8 +732,8 @@ export const I18N = {
     min60Warn: '⏱️ 残り60秒！味方拠点を死守せよ！',
     sec10Warn: '⏱️ 残り10秒！！',
 
-    copyrightFull: '© 2026 <strong>beomseoklee90</strong>. All Rights Reserved. (100% プロシージャル描画 & シンセ音響)',
-    copyrightShort: '© 2026 beomseoklee90. All Rights Reserved.',
+    copyrightFull: '© 2026 <strong>Shooting Gun Vibe</strong>. All Rights Reserved. (100% プロシージャル描画 & シンセ音響)',
+    copyrightShort: '© 2026 Shooting Gun Vibe. All Rights Reserved.',
     linkPrivacy: 'プライバシーポリシー',
     linkCookies: 'Cookieポリシーと設定',
     linkCookiesShort: 'Cookie設定',
@@ -768,7 +768,7 @@ export const I18N = {
       </ul>
       <h3>3. 保持期間およびユーザーの権利</h3>
       <p>ユーザーはいつでもブラウザのCookie削除や画面下部の<strong>[Cookie設定]</strong>から解析・広告Cookieの同意を撤回できます。詳細は<a href="https://policies.google.com/technologies/partner-sites?hl=ja" target="_blank" rel="noopener noreferrer">Google パートナーサイトにおけるデータ利用規約</a>をご確認ください。</p>
-      <p class="legal-meta">施行日・最終更新日: 2026年12月28日 &middot; 運営・権利者: <strong>beomseoklee90</strong> (<a href="https://github.com/beomseoklee90/GameVibeCoding" target="_blank" rel="noopener noreferrer">GitHub 公式リポジトリ</a>)</p>
+      <p class="legal-meta">施行日・最終更新日: 2026年12月28日 &middot; サービス・権利表記: <strong>Shooting Gun Vibe</strong></p>
     `,
 
     cookieSectionHeading: 'Cookieおよびローカルストレージの利用設定',
@@ -794,7 +794,7 @@ export const I18N = {
 
     legalCopyrightHtml: `
       <h3>1. ゲームソフトウェアおよび視聴覚著作物の著作権</h3>
-      <p><strong>&copy; 2026 beomseoklee90. All Rights Reserved.</strong></p>
+      <p><strong>&copy; 2026 Shooting Gun Vibe. All Rights Reserved.</strong></p>
       <p>本ゲーム（<strong>Shooting Gun Vibe</strong>）のソースコード、ゲームシステム設計（垂直逆噴射機動、10秒拠点要塞化、デジタル草むらステルスカーテン、ネオンスパイク罠など）、UIデザイン、プロシージャル HTML5 Canvas 2D グラフィックス、および Web Audio API シンセサイザー音響コードは著作権法により保護される独自の著作物です。</p>
       <ul>
         <li>個人のプレイ、配信・動画制作、およびリンク共有は自由に行っていただけます。</li>
