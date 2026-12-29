@@ -682,15 +682,15 @@ export class VFXSystem {
     }
     ctx.restore();
 
-    // 5. Outlined Arcade Combat Numbers & Callouts
+    // 5. Outlined Arcade Combat Numbers & Callouts (Translucent so Combat Sightlines Stay Clear)
     for (let i = 0; i < this.floatingTexts.length; i++) {
       const ft = this.floatingTexts[i];
       ctx.save();
-      ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.35);
+      ctx.globalAlpha = Math.min(0.72, (ft.life / ft.maxLife) * 1.1);
       ctx.font = `700 ${ft.size}px "Russo One", "Chakra Petch", sans-serif`;
       ctx.textAlign = 'center';
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = '#050811';
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = 'rgba(5, 8, 17, 0.72)';
       ctx.strokeText(ft.text, ft.x, ft.y);
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, ft.x, ft.y);

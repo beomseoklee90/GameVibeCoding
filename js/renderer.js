@@ -968,45 +968,54 @@ export class ArenaRenderer {
       ctx.fillStyle = '#ffffff';
       ctx.fillText(s.id, s.x + 25, flagY + 18 + wave * 0.3);
 
-      // 4. Overhead Sector Signboard + Live 10.0s Capture Progress Bar!
+      // 4. Overhead Sector Signboard + Live 10.0s Capture Progress Bar (See-Through!)
       const hudY = floorY - pylonH - 34;
-      const boxW = 166;
-      const boxH = s.progress > 0 || s.contested ? 40 : 26;
+      const boxW = 160;
+      const boxH = s.progress > 0 || s.contested ? 38 : 22;
 
-      ctx.fillStyle = 'rgba(5, 10, 22, 0.9)';
-      ctx.strokeStyle = s.contested ? '#ffd43b' : s.progress > 0 ? activeColor : ownerColor;
-      ctx.lineWidth = s.progress > 0 || s.contested ? 2.0 : 1.4;
+      ctx.save();
+      ctx.fillStyle = 'rgba(5, 10, 22, 0.22)';
+      ctx.strokeStyle = hexToRgba(
+        s.contested ? '#ffd43b' : s.progress > 0 ? activeColor : ownerColor,
+        s.progress > 0 || s.contested ? 0.65 : 0.42
+      );
+      ctx.lineWidth = s.progress > 0 || s.contested ? 1.4 : 1.0;
       ctx.fillRect(s.x - boxW * 0.5, hudY, boxW, boxH);
       ctx.strokeRect(s.x - boxW * 0.5, hudY, boxW, boxH);
 
-      // Sector Title (`[B] BRAVO // BLUE` etc.)
+      // Sector Title (`[B] BRAVO · BLUE` etc.)
       const ownerLabel = s.owner === 'blue' ? 'BLUE' : s.owner === 'red' ? 'RED' : 'NEUTRAL';
-      ctx.font = '700 11px "Chakra Petch", sans-serif';
+      ctx.font = '700 10.5px "Chakra Petch", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = ownerColor;
-      ctx.fillText(`[${s.id}] ${s.name} · ${ownerLabel}`, s.x, hudY + 15);
+      ctx.fillStyle = 'rgba(3, 6, 14, 0.85)';
+      ctx.fillText(`[${s.id}] ${s.name} · ${ownerLabel}`, s.x + 1, hudY + 15);
+      ctx.fillStyle = hexToRgba(ownerColor, 0.86);
+      ctx.fillText(`[${s.id}] ${s.name} · ${ownerLabel}`, s.x, hudY + 14);
 
       // Active 10.0s Capture Gauge or Contested Alert
       if (s.contested) {
-        ctx.font = '700 10.5px "Chakra Petch", sans-serif';
-        ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? '#ffd43b' : '#ff9d1c';
-        ctx.fillText('⚔️ CONTESTED! CLEAR ENEMY', s.x, hudY + 32);
+        ctx.font = '700 10px "Chakra Petch", sans-serif';
+        ctx.fillStyle = 'rgba(3, 6, 14, 0.85)';
+        ctx.fillText('⚔️ CONTESTED! CLEAR ENEMY', s.x + 1, hudY + 32);
+        ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? 'rgba(255, 212, 59, 0.9)' : 'rgba(255, 157, 28, 0.9)';
+        ctx.fillText('⚔️ CONTESTED! CLEAR ENEMY', s.x, hudY + 31);
       } else if (s.capturingTeam && s.progress > 0) {
         const ratio = Math.max(0, Math.min(1, s.progress / capMax));
         const barW = boxW - 18;
         const barX = s.x - barW * 0.5;
-        const barY = hudY + 22;
+        const barY = hudY + 21;
 
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-        ctx.fillRect(barX, barY, barW, 11);
-        ctx.fillStyle = activeColor;
-        ctx.fillRect(barX + 1, barY + 1, (barW - 2) * ratio, 9);
+        ctx.fillStyle = 'rgba(10, 16, 30, 0.35)';
+        ctx.fillRect(barX, barY, barW, 10);
+        ctx.fillStyle = hexToRgba(activeColor, 0.72);
+        ctx.fillRect(barX + 1, barY + 1, (barW - 2) * ratio, 8);
 
-        ctx.font = '700 9.5px "Chakra Petch", sans-serif';
-        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 9px "Chakra Petch", sans-serif';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
         const teamTag = s.capturingTeam === 'blue' ? 'BLUE' : 'RED';
-        ctx.fillText(`${teamTag} ${s.progress.toFixed(1)}s / ${capMax.toFixed(0)}s`, s.x, barY + 8.8);
+        ctx.fillText(`${teamTag} ${s.progress.toFixed(1)}s / ${capMax.toFixed(0)}s`, s.x, barY + 8.2);
       }
+      ctx.restore();
 
       ctx.restore();
     }
@@ -1411,18 +1420,20 @@ export class ArenaRenderer {
       drawDetailedWeapon(ctx, dw.weaponId, mainColor, 0, time, false);
       ctx.restore();
 
-      // 4. Floating High-Visibility Contested Tag
+      // 4. Floating Contested Tag (Translucent so Arena Remains Visible)
       const badgeText = isHyper ? '☄️ HYPER DROPPED!' : '⚡ ARC DROPPED!';
-      ctx.font = '700 11.5px "Chakra Petch", sans-serif';
+      ctx.font = '700 11px "Chakra Petch", sans-serif';
       ctx.textAlign = 'center';
-      const tw = ctx.measureText(badgeText).width + 14;
-      ctx.fillStyle = 'rgba(5, 12, 24, 0.92)';
-      ctx.strokeStyle = mainColor;
-      ctx.lineWidth = 1.6;
-      ctx.fillRect(gx - tw * 0.5, gy - 40, tw, 18);
-      ctx.strokeRect(gx - tw * 0.5, gy - 40, tw, 18);
-      ctx.fillStyle = '#ffd43b';
-      ctx.fillText(badgeText, gx, gy - 27);
+      const tw = ctx.measureText(badgeText).width + 12;
+      ctx.fillStyle = 'rgba(5, 12, 24, 0.28)';
+      ctx.strokeStyle = hexToRgba(mainColor, 0.58);
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(gx - tw * 0.5, gy - 40, tw, 17);
+      ctx.strokeRect(gx - tw * 0.5, gy - 40, tw, 17);
+      ctx.fillStyle = 'rgba(3, 6, 14, 0.85)';
+      ctx.fillText(badgeText, gx + 1, gy - 27);
+      ctx.fillStyle = 'rgba(255, 212, 59, 0.9)';
+      ctx.fillText(badgeText, gx, gy - 28);
 
       ctx.restore();
     }
@@ -2259,9 +2270,9 @@ export class ArenaRenderer {
     ctx.translate(clampedX, clampedY);
 
     const pulse = 0.72 + 0.28 * Math.sin(time * 12);
-    ctx.fillStyle = 'rgba(6, 12, 24, 0.9)';
-    ctx.strokeStyle = badgeColor;
-    ctx.lineWidth = 1.6;
+    ctx.fillStyle = 'rgba(6, 12, 24, 0.34)';
+    ctx.strokeStyle = hexToRgba(badgeColor, 0.68);
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.arc(0, 0, 17, 0, Math.PI * 2);
     ctx.fill();
@@ -2269,7 +2280,7 @@ export class ArenaRenderer {
 
     ctx.save();
     ctx.rotate(ang);
-    ctx.fillStyle = badgeColor;
+    ctx.fillStyle = hexToRgba(badgeColor, 0.8);
     ctx.globalAlpha = pulse;
     ctx.beginPath();
     ctx.moveTo(24, 0);
@@ -2281,7 +2292,7 @@ export class ArenaRenderer {
 
     ctx.font = '700 8px "Chakra Petch", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
     ctx.fillText(tag, 0, 3);
     ctx.restore();
   }

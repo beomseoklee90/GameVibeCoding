@@ -1030,7 +1030,7 @@ class HyperDropGame {
     this.dom.announcer.style.color = color;
     this.dom.announcer.style.setProperty('--announcer-accent', color);
     this.dom.announcer.classList.toggle('is-empty', !text);
-    this.announcerTimer = 1.45;
+    this.announcerTimer = 1.2;
   }
 
   _pushFeedItem(htmlText, extraClass = '') {
@@ -1046,7 +1046,7 @@ class HyperDropGame {
       if (item.parentNode === this.dom.killfeed) {
         item.remove();
       }
-    }, 2800);
+    }, 2100);
   }
 
   _handleArcEvent(type, actor, x, y, extra = null) {
@@ -1642,10 +1642,11 @@ class HyperDropGame {
       this.dom.announcer.style.setProperty('--announcer-accent', '#90a4c2');
       this.dom.announcer.textContent = d.deployingIn(p.respawnTimer.toFixed(1));
       this.dom.announcer.classList.remove('is-empty');
+      this.dom.announcer.style.opacity = '0.62';
     } else if (this.announcerTimer > 0 && this.announcerTimer < 0.38) {
-      this.dom.announcer.style.opacity = String(Math.max(0.15, (this.announcerTimer / 0.38) * 0.78));
+      this.dom.announcer.style.opacity = String(Math.max(0.12, (this.announcerTimer / 0.38) * 0.65));
     } else if (this.announcerTimer >= 0.38) {
-      this.dom.announcer.style.opacity = '0.78';
+      this.dom.announcer.style.opacity = '0.65';
     }
   }
 
