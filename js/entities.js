@@ -1750,7 +1750,13 @@ function explodeProjectile(p, fighters, world, directHitTarget = null) {
       f.onGround = false;
     }
 
-    const selfMult = p.type === 'hyper' ? 0.16 : 0.32;
+    const wSpec = WEAPONS[p.weaponId];
+    const selfMult =
+      wSpec && typeof wSpec.selfDamageMult === 'number'
+        ? wSpec.selfDamageMult
+        : p.type === 'hyper'
+        ? 0.16
+        : 0.32;
     const rawDmg = Math.round(p.damage * falloff * (isSelf ? selfMult : 1.0));
     if (rawDmg > 0) {
       applyDamage(f, rawDmg, isSelf ? f.lastAttackerId : p.ownerId, WEAPONS[p.weaponId].code, world, {
@@ -1848,13 +1854,19 @@ export function applyDamage(victim, amount, attackerId, weaponLabel, world, opti
     victim.lastHitTimer = 4.5;
   }
 
-  // Quake 3 Armor Absorption (66% absorbed by armor, 34% goes to HP)
+  // Armor Absorption (Quake 3 default 66% absorbed by armor; ROCKET heavy warhead shreds 100% armor first!)
+  const absorbRatio =
+    typeof options.armorAbsorbRatio === 'number'
+      ? options.armorAbsorbRatio
+      : weaponLabel === 'ROCKET'
+      ? WEAPONS[2].armorAbsorbRatio || 1.0
+      : COMBAT.ARMOR_ABSORB_RATIO;
   let absorbed = 0;
   if (victim.armor > 0) {
-    absorbed = Math.min(victim.armor, Math.ceil(finalAmount * COMBAT.ARMOR_ABSORB_RATIO));
+    absorbed = Math.min(victim.armor, Math.ceil(finalAmount * absorbRatio));
     victim.armor -= absorbed;
   }
-  const hpDmg = Math.max(1, finalAmount - absorbed);
+  const hpDmg = Math.max(0, finalAmount - absorbed);
   victim.hp -= hpDmg;
 
   if (world.player && attackerId === world.player.id && !victim.isPlayer && !isSpikeHazard) {
