@@ -472,12 +472,15 @@ body.pseudo-fullscreen #app-shell {
 }
 
 /* Right Weapon Loadout, Active Weapon Readout & Fullscreen Controls */
+/* Right Weapon Loadout, Active Weapon Readout & Fullscreen Controls */
 .hud-right-panel {
   justify-self: end;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 5px;
+  min-width: 0;
+  max-width: 100%;
   pointer-events: auto;
 }
 
@@ -591,6 +594,7 @@ body.pseudo-fullscreen #app-shell {
 .weapon-rack {
   display: flex;
   gap: 4px;
+  max-width: 100%;
   background: linear-gradient(135deg, rgba(8, 14, 26, 0.34) 0%, rgba(14, 24, 42, 0.28) 100%);
   padding: 4px 5px;
   border: 1px solid rgba(148, 187, 233, 0.24);
@@ -699,7 +703,10 @@ body.pseudo-fullscreen #app-shell {
 
 .hud-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 5px;
+  max-width: 100%;
 }
 
 .sys-btn {
@@ -1796,11 +1803,14 @@ body.pseudo-fullscreen #app-shell {
   background: linear-gradient(90deg, rgba(255, 212, 59, 0.2), rgba(255, 157, 28, 0.07));
 }
 
-/* Compact Mobile Landscape Tuning */
-@media (max-width: 900px), (max-height: 540px) {
+/* Compact Mobile Landscape & Small Screen Tuning (Zero Weapon List / Menu Clipping!) */
+@media (max-width: 960px), (max-height: 540px) {
   .hud-panel {
-    grid-template-columns: auto 1fr auto;
-    gap: 6px;
+    top: max(4px, env(safe-area-inset-top));
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+    grid-template-columns: auto minmax(120px, 1fr) auto;
+    gap: 4px;
   }
 
   .pilot-emblem,
@@ -1809,78 +1819,182 @@ body.pseudo-fullscreen #app-shell {
     display: none;
   }
 
-  .vital-row {
-    width: 68px;
-  }
-
-  .vital-tag {
-    font-size: 8px;
-  }
-
-  .vital-val {
-    font-size: 12px;
-  }
-
-  .weapon-hud-row {
-    gap: 5px;
-  }
-
-  .active-weapon-readout {
-    padding: 3px 8px;
+  .hud-vitals-rig {
+    padding: 4px 8px;
     gap: 6px;
   }
 
-  .aw-icon {
-    width: 36px;
-    height: 18px;
+  .vitals-bars {
+    gap: 6px;
   }
 
-  .aw-icon svg {
-    width: 36px;
-    height: 15px;
+  .vital-row {
+    width: 54px;
   }
 
-  .aw-info {
-    min-width: 62px;
+  .vital-meta {
+    margin-bottom: 2px;
   }
 
-  .aw-name {
+  .vital-tag {
+    font-size: 7.5px;
+  }
+
+  .vital-val {
     font-size: 11px;
   }
 
-  .aw-code {
+  .segmented-track {
+    height: 7px;
+  }
+
+  .tournament-crown {
+    padding: 3px 10px;
+    gap: 8px;
+  }
+
+  .crown-core {
+    padding: 0 6px;
+    border: none;
+  }
+
+  .arena-mode {
     font-size: 8px;
+    letter-spacing: 0.06em;
   }
 
-  .aw-ammo-box {
-    padding-left: 6px;
-    min-width: 38px;
+  .arena-clock {
+    font-size: 14.5px;
   }
 
-  .aw-ammo {
-    font-size: 13px;
+  .conquest-hud-bar {
+    gap: 5px;
+    padding: 2px 7px;
+  }
+
+  .cq-pill {
+    width: 17px;
+    height: 15px;
+    font-size: 8.5px;
+  }
+
+  .hud-right-panel {
+    gap: 3px;
+  }
+
+  .weapon-rack {
+    gap: 2.5px;
+    padding: 3px 4px;
   }
 
   .weapon-slot {
-    min-width: 48px;
-    height: 44px;
-    padding: 2px 4px;
+    min-width: 39px;
+    height: 38px;
+    padding: 2px 3px;
   }
 
   .w-slot-top {
-    font-size: 9px;
+    font-size: 8px;
+  }
+
+  .w-slot-key {
+    font-size: 7.8px;
+    padding: 0 3px;
   }
 
   .w-slot-ammo {
-    font-size: 9.5px;
+    font-size: 8.5px;
   }
 
   .w-slot-icon {
-    height: 14px;
+    height: 12px;
+  }
+
+  .w-slot-icon svg {
+    max-width: 32px;
+    max-height: 12px;
   }
 
   .w-slot-name {
+    font-size: 7.8px;
+    letter-spacing: 0.01em;
+  }
+
+  .weapon-readout-row {
+    gap: 4px;
+  }
+
+  .lang-hud-btn {
+    padding: 3px 6px;
     font-size: 9px;
+    gap: 4px;
+  }
+
+  .lang-hud-btn .flag-svg {
+    width: 15px;
+    height: 10px;
+  }
+
+  .active-weapon-readout {
+    padding: 2px 7px;
+    gap: 5px;
+  }
+
+  .aw-icon {
+    width: 30px;
+    height: 15px;
+  }
+
+  .aw-icon svg {
+    width: 30px;
+    height: 13px;
+  }
+
+  .aw-info {
+    min-width: 50px;
+  }
+
+  .aw-slot-badge {
+    font-size: 7.5px;
+    padding: 1px 3.5px;
+  }
+
+  .aw-name {
+    font-size: 10.5px;
+  }
+
+  .aw-code {
+    font-size: 7.5px;
+  }
+
+  .aw-ammo-box {
+    padding-left: 5px;
+    min-width: 34px;
+  }
+
+  .aw-ammo-lbl {
+    font-size: 7.2px;
+  }
+
+  .aw-ammo {
+    font-size: 12px;
+  }
+
+  .hud-actions {
+    gap: 3px;
+    max-width: 266px;
+  }
+
+  .sys-btn {
+    font-size: 8.6px;
+    padding: 3px 5.5px;
+    gap: 3px;
+    letter-spacing: 0.02em;
+  }
+
+  .fullscreen-btn svg {
+    width: 11px;
+    height: 11px;
   }
 
   .briefing-columns {
@@ -1889,73 +2003,218 @@ body.pseudo-fullscreen #app-shell {
   }
 
   .scoreboard-mini {
-    top: 66px;
-    min-width: 146px;
-    padding: 4px 7px;
+    top: 56px;
+    left: max(6px, env(safe-area-inset-left));
+    min-width: 138px;
+    padding: 3px 6px;
   }
 
   .score-header {
-    font-size: 7.5px;
-    padding-bottom: 2px;
+    font-size: 7px;
+    padding-bottom: 1.5px;
+  }
+
+  .score-team-divider {
+    font-size: 7.8px;
+    padding: 1.5px 3px 1px;
   }
 
   .score-row {
-    font-size: 9.5px;
-    padding: 1.5px 2px;
+    font-size: 8.8px;
+    padding: 1px 2px;
+    gap: 6px;
   }
 
   .kill-item {
-    font-size: 8.8px;
-    padding: 1.5px 8px;
+    font-size: 8.4px;
+    padding: 1px 6px;
   }
 
-  /* Prevent touch buttons from colliding with top HUD on short mobile landscape screens (e.g. 340~430px height) */
+  /* Prevent touch buttons from colliding with top weapon rack & menu buttons on short mobile landscape screens (340~430px height) */
   .stick-zone {
-    bottom: max(10px, env(safe-area-inset-bottom));
-    width: 138px;
-    height: 138px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: 128px;
+    height: 128px;
   }
 
   .stick-base {
-    width: 108px;
-    height: 108px;
+    width: 100px;
+    height: 100px;
   }
 
   .stick-knob {
-    width: 46px;
-    height: 46px;
+    width: 44px;
+    height: 44px;
   }
 
   .right-cluster {
-    bottom: max(10px, env(safe-area-inset-bottom));
-    width: 238px;
-    height: 174px;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: 220px;
+    height: 154px;
   }
 
   .right-zone {
-    width: 136px;
-    height: 136px;
+    width: 126px;
+    height: 126px;
   }
 
   .boost-btn {
-    width: 64px;
-    height: 64px;
+    width: 58px;
+    height: 58px;
     left: 2px;
-    bottom: 10px;
+    bottom: 8px;
   }
 
   .highjump-btn {
-    width: 58px;
-    height: 58px;
-    left: 22px;
-    top: 26px;
+    width: 52px;
+    height: 52px;
+    left: 20px;
+    top: 22px;
   }
 
   .weapon-btn {
-    width: 54px;
-    height: 54px;
-    right: 12px;
-    top: -6px;
+    width: 50px;
+    height: 50px;
+    right: 8px;
+    top: 4px;
+  }
+
+  .weapon-btn .btn-main {
+    font-size: 9.5px;
+  }
+
+  .weapon-btn .btn-sub {
+    font-size: 8px;
+  }
+}
+
+/* Narrow Mobile Portrait / Small Phone Layout (<= 660px width):
+   Constrained 100%-width vertical stack so Vitals, Timer/Banners, all 6 Weapon Slots, Active Weapon Card,
+   and all Menu Buttons fit 100% inside the screen with ZERO right-edge clipping and ZERO scoreboard overlap! */
+@media (max-width: 660px) {
+  .hud-panel {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "vitals crown"
+      "right right"
+      "banners banners";
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 4px;
+  }
+
+  /* Unwrap .hud-center-status so .tournament-crown sits on Row 1 right, while banners/killfeed sit cleanly below the weapon/menu rows! */
+  .hud-center-status {
+    display: contents;
+  }
+
+  .hud-vitals-rig {
+    grid-area: vitals;
+    justify-self: start;
+    max-width: 100%;
+  }
+
+  .tournament-crown {
+    grid-area: crown;
+    justify-self: end;
+    padding: 3px 8px;
+  }
+
+  .arena-mode {
+    display: none;
+  }
+
+  .arena-clock {
+    font-size: 14px;
+  }
+
+  .hud-right-panel {
+    grid-area: right;
+    justify-self: stretch;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  .weapon-rack {
+    width: 100%;
+    justify-content: space-between;
+    gap: 2px;
+    padding: 3px 3px;
+  }
+
+  .weapon-slot {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 38px;
+    padding: 2px 2px;
+  }
+
+  .w-slot-name {
+    font-size: 7.4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .weapon-readout-row {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .active-weapon-readout {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: space-between;
+  }
+
+  .hud-actions {
+    width: 100%;
+    max-width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+
+  .sys-btn {
+    font-size: 8.2px;
+    padding: 3.5px 5.5px;
+  }
+
+  /* Center Conquest Bar & Floating Alerts sit cleanly below the weapon/menu controls without widening the grid! */
+  .conquest-hud-bar,
+  .conquest-capture-prompt,
+  .invincible-banner,
+  .killfeed,
+  .announcer-box,
+  .fall-alert {
+    grid-column: 1 / -1;
+    justify-self: center;
+    max-width: calc(100vw - 16px);
+  }
+
+  .cq-cap-text,
+  .inv-banner-text,
+  .kill-item,
+  .announcer-box {
+    max-width: calc(100vw - 20px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Hide non-essential mini-scoreboard on narrow portrait phones so it NEVER overlaps the weapon rack or center arena! */
+  .scoreboard-mini {
+    display: none;
+  }
+
+  .landscape-toast {
+    bottom: 176px;
+    max-width: calc(100vw - 16px);
+    font-size: 10.5px;
+    padding: 5px 10px;
   }
 }
 
