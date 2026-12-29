@@ -229,13 +229,13 @@ export const I18N = {
     sec10Warn: '⏱️ FINAL 10 SECONDS!!',
 
     // Legal Footer & Cookie Banner
-    copyrightFull: '© 2026 <strong>Shooting Gun Vibe</strong>. All Rights Reserved. (100% Procedural Canvas &amp; Synth Audio)',
-    copyrightShort: '© 2026 Shooting Gun Vibe. All Rights Reserved.',
+    copyrightFull: '© 2026 <strong>Shooting Gun Vibe</strong>. All Rights Reserved. · <strong>AI-Assisted Game</strong> (Built with AI Coding Assistance · 100% Procedural Canvas &amp; Synth Audio)',
+    copyrightShort: '© 2026 Shooting Gun Vibe. All Rights Reserved. · AI-Assisted Game',
     linkPrivacy: 'Privacy Policy',
     linkCookies: 'Cookie Policy & Settings',
     linkCookiesShort: 'Cookie Settings',
-    linkCopyright: 'Copyright & Licenses',
-    linkCopyrightShort: 'Copyright',
+    linkCopyright: 'Copyright & AI Notice',
+    linkCopyrightShort: 'Copyright & AI',
 
     cookieBadge: 'COOKIE & PRIVACY',
     cookieBannerMsg:
@@ -245,11 +245,11 @@ export const I18N = {
     cookieBtnAccept: 'Accept All',
 
     // Legal Modal
-    legalEdition: 'LEGAL & PRIVACY COMPLIANCE',
-    legalModalTitle: 'Privacy Policy · Cookie Preferences · Copyright',
+    legalEdition: 'LEGAL, AI DISCLOSURE & PRIVACY COMPLIANCE',
+    legalModalTitle: 'Privacy Policy · Cookie Preferences · Copyright & AI Disclosure',
     legalTabPrivacy: 'Privacy Policy',
     legalTabCookies: 'Cookie Policy & Settings',
-    legalTabCopyright: 'Copyright & Open Fonts',
+    legalTabCopyright: 'Copyright, Fonts & AI Notice',
     legalCloseBtn: 'CLOSE',
 
     legalPrivacyHtml: `
@@ -293,12 +293,18 @@ export const I18N = {
     legalCopyrightHtml: `
       <h3>1. Software &amp; Audiovisual Copyright</h3>
       <p><strong>&copy; 2026 Shooting Gun Vibe. All Rights Reserved.</strong></p>
-      <p>All source code, original game mechanics (vertical retro-thrust mobility, 10-second outpost fortification, Digital Reeds stealth curtains, and Neon Spike traps), UI design, procedural HTML5 Canvas 2D vector art, and Web Audio API synthesizer sound code in <strong>Shooting Gun Vibe</strong> are protected original works.</p>
+      <p>All source code, original game mechanics (vertical retro-thrust mobility, 10-second outpost fortification, Digital Reeds stealth curtains, and Neon Spike traps), UI design, procedural HTML5 Canvas 2D vector art, and Web Audio API synthesizer sound code in <strong>Shooting Gun Vibe</strong> are protected works directed and curated by the creator.</p>
       <ul>
         <li>Personal gameplay, livestreaming, video content creation, and sharing links to this game are freely permitted.</li>
         <li>Unauthorized copying, reskinning, redistribution, or commercial exploitation of the source code, procedural graphics, or audio engine without prior permission is prohibited.</li>
       </ul>
-      <h3>2. Zero Third-Party Media &amp; Open Font License (OFL-1.1)</h3>
+      <h3>2. AI Usage Disclosure (Generative AI Transparency)</h3>
+      <p><strong>This game was developed with the assistance of Generative AI tools.</strong></p>
+      <ul>
+        <li><strong>AI-Assisted Areas:</strong> Generative AI coding assistants were utilized under human creative direction for JavaScript gameplay programming, procedural HTML5 Canvas 2D vector rendering code, Web Audio API synthesizer sound code, and multilingual UI localization (English, Korean, Japanese).</li>
+        <li><strong>No Live Generative AI Calls During Gameplay:</strong> Opponent bots run on deterministic client-side utility AI logic inside your browser; player inputs or gameplay data are never sent to external AI models.</li>
+      </ul>
+      <h3>3. Zero Third-Party Media &amp; Open Font License (OFL-1.1)</h3>
       <ul>
         <li><strong>Graphics &amp; Audio:</strong> 100% procedurally generated in real-time via code with zero external third-party image or audio sample files.</li>
         <li><strong>Typography (Google Fonts &mdash; SIL Open Font License 1.1):</strong> <code>Chakra Petch</code>, <code>Noto Sans KR</code>, <code>Noto Sans JP</code>, and <code>Russo One</code> are licensed under the <a href="https://openfontlicense.org" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a> for commercial and non-commercial web embedding.</li>
@@ -482,13 +488,13 @@ export const I18N = {
     min60Warn: '⏱️ 종료 60초 전! 아군 영토를 사수하세요!',
     sec10Warn: '⏱️ 종료 10초 전!!',
 
-    copyrightFull: '© 2026 <strong>Shooting Gun Vibe</strong>. All Rights Reserved. (100% 자체 프로시저럴 그래픽 & 신시사이저 사운드)',
-    copyrightShort: '© 2026 Shooting Gun Vibe. All Rights Reserved.',
+    copyrightFull: '© 2026 <strong>Shooting Gun Vibe</strong>. All Rights Reserved. · <strong>AI 활용 제작 게임</strong> (AI 코딩 지원 · 100% 자체 프로시저럴 그래픽 & 신시사이저 사운드)',
+    copyrightShort: '© 2026 Shooting Gun Vibe. All Rights Reserved. · AI 활용 제작 게임',
     linkPrivacy: '개인정보처리방침',
     linkCookies: '쿠키 정책 및 설정',
     linkCookiesShort: '쿠키 설정',
-    linkCopyright: '저작권 & 라이선스',
-    linkCopyrightShort: '저작권 안내',
+    linkCopyright: '저작권 & AI 활용 고지',
+    linkCopyrightShort: '저작권 & AI 고지',
 
     cookieBadge: '쿠키 & 개인정보',
     cookieBannerMsg:
@@ -497,11 +503,11 @@ export const I18N = {
     cookieBtnEssential: '필수만 허용',
     cookieBtnAccept: '모두 동의',
 
-    legalEdition: 'LEGAL & PRIVACY COMPLIANCE // 서비스 정책 및 권리 고지',
-    legalModalTitle: '개인정보처리방침 · 쿠키 정책 · 저작권 안내',
+    legalEdition: 'LEGAL, AI DISCLOSURE & PRIVACY // 서비스 정책 · AI 활용 및 권리 고지',
+    legalModalTitle: '개인정보처리방침 · 쿠키 정책 · 저작권 및 AI 활용 고지',
     legalTabPrivacy: '개인정보처리방침',
     legalTabCookies: '쿠키 정책 & 동의 설정',
-    legalTabCopyright: '저작권 & 오픈폰트 고지',
+    legalTabCopyright: '저작권 · 오픈폰트 · AI 활용 고지',
     legalCloseBtn: '확인 및 닫기 (CLOSE)',
 
     legalPrivacyHtml: `
@@ -518,7 +524,7 @@ export const I18N = {
       </ul>
       <h3>3. 보유 기간 및 이용자 권리·문의처</h3>
       <p>이용자는 언제든지 브라우저 쿠키를 삭제하거나 본 게임 하단의 <strong>[쿠키 설정]</strong>에서 분석·광고 쿠키 수집 동의를 철회할 수 있습니다. Google의 데이터 처리 방식은 <a href="https://policies.google.com/technologies/partner-sites?hl=ko" target="_blank" rel="noopener noreferrer">Google 파트너 사이트 데이터 사용 정책</a>에서 확인하실 수 있습니다.</p>
-      <p class="legal-meta">시행일 및 최종 업데이트: 2026년 12월 28일 &middot; 서비스 및 권리 고지: <strong>Shooting Gun Vibe</strong></p>
+      <p class="legal-meta">시행일 및 최종 업데이트: 2026년 12월 29일 &middot; 서비스 및 권리 고지: <strong>Shooting Gun Vibe</strong> &middot; 연락처(문의): <a href="mailto:brianfury90@naver.com">brianfury90@naver.com</a></p>
     `,
 
     cookieSectionHeading: '쿠키(Cookie) 및 로컬 스토리지 사용 안내',
@@ -545,16 +551,23 @@ export const I18N = {
     legalCopyrightHtml: `
       <h3>1. 게임 소프트웨어 및 시청각 창작물 저작권</h3>
       <p><strong>&copy; 2026 Shooting Gun Vibe. All Rights Reserved.</strong></p>
-      <p>본 게임(<strong>Shooting Gun Vibe</strong>)의 소스 코드, 게임 규칙 설계(수직 역분사 기동, 10초 거점 요새화, 디지털 갈대밭 은신 커튼 및 네온 스파이크 시스템 등), UI 레이아웃, 프로시저럴 Canvas 2D 그래픽 렌더러 및 Web Audio API 신시사이저 사운드 코드는 저작권법의 보호를 받는 독자 창작물입니다.</p>
+      <p>본 게임(<strong>Shooting Gun Vibe</strong>)의 소스 코드, 게임 규칙 설계(수직 역분사 기동, 10초 거점 요새화, 디지털 갈대밭 은신 커튼 및 네온 스파이크 시스템 등), UI 레이아웃, 프로시저럴 Canvas 2D 그래픽 렌더러 및 Web Audio API 신시사이저 사운드 코드는 창작 디렉션 하에 제작·검수된 보호 대상 저작물입니다.</p>
       <ul>
         <li>개인적인 플레이, 스트리밍 방송·영상 콘텐츠 제작 및 링크 공유는 자유롭게 허용됩니다.</li>
         <li>권리자의 사전 허가 없는 소스 코드·그래픽·사운드 로직의 무단 복제, 리스킨 재배포 및 상업적 도용을 금지합니다.</li>
       </ul>
-      <h3>2. 제3자 에셋 미사용 및 오픈폰트 라이선스(OFL-1.1) 고지</h3>
+      <h3>2. 인공지능(AI) 활용 제작 고지 (AI Usage Disclosure)</h3>
+      <p><strong>본 게임은 생성형 AI 도구를 활용하여 제작된 게임입니다.</strong></p>
+      <ul>
+        <li><strong>AI 활용 범위:</strong> 창작자의 기획 및 디렉션 하에 JavaScript 게임플레이 프로그래밍, HTML5 Canvas 2D 프로시저럴 그래픽 렌더링 코드, Web Audio API 신시사이저 효과음 코드 및 다국어(영어·한국어·일본어) UI 번역 작업에 생성형 AI 코딩 어시스턴트가 사용되었습니다.</li>
+        <li><strong>플레이 중 외부 AI 미연동:</strong> 게임 내 상대 봇(Bot)은 브라우저 내부에서 동작하는 클라이언트 유틸리티 알고리즘으로 작동하며, 이용자의 조작이나 플레이 데이터가 외부 AI 모델로 전송되지 않습니다.</li>
+      </ul>
+      <h3>3. 제3자 에셋 미사용 및 오픈폰트 라이선스(OFL-1.1) 고지</h3>
       <ul>
         <li><strong>그래픽 &amp; 오디오:</strong> 외부 상용/무료 이미지 및 음원 샘플을 일절 사용하지 않고, 100% 자체 수학·프로시저럴 코드로 실시간 생성합니다.</li>
         <li><strong>타이포그래피 (Google Fonts &mdash; SIL Open Font License 1.1):</strong> 화면 표시에 사용된 <code>Chakra Petch</code>, <code>Noto Sans KR</code>, <code>Noto Sans JP</code>, <code>Russo One</code> 글꼴은 <a href="https://openfontlicense.org" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a>에 따라 상업적·비상업적 웹 임베딩이 정식 허용된 오픈소스 글꼴입니다.</li>
       </ul>
+      <p class="legal-meta">문의 및 연락처: <a href="mailto:brianfury90@naver.com">brianfury90@naver.com</a></p>
     `,
   },
 
@@ -733,13 +746,13 @@ export const I18N = {
     min60Warn: '⏱️ 残り60秒！味方拠点を死守せよ！',
     sec10Warn: '⏱️ 残り10秒！！',
 
-    copyrightFull: '© 2026 <strong>Shooting Gun Vibe</strong>. All Rights Reserved. (100% プロシージャル描画 & シンセ音響)',
-    copyrightShort: '© 2026 Shooting Gun Vibe. All Rights Reserved.',
+    copyrightFull: '© 2026 <strong>Shooting Gun Vibe</strong>. All Rights Reserved. · <strong>AI活用制作ゲーム</strong> (AIコーディング支援 · 100% プロシージャル描画 & シンセ音響)',
+    copyrightShort: '© 2026 Shooting Gun Vibe. All Rights Reserved. · AI活用制作ゲーム',
     linkPrivacy: 'プライバシーポリシー',
     linkCookies: 'Cookieポリシーと設定',
     linkCookiesShort: 'Cookie設定',
-    linkCopyright: '著作権とライセンス',
-    linkCopyrightShort: '著作権案内',
+    linkCopyright: '著作権とAI利用表記',
+    linkCopyrightShort: '著作権・AI表記',
 
     cookieBadge: 'COOKIE & プライバシー',
     cookieBannerMsg:
@@ -748,11 +761,11 @@ export const I18N = {
     cookieBtnEssential: '必須のみ許可',
     cookieBtnAccept: 'すべて同意',
 
-    legalEdition: 'LEGAL & PRIVACY COMPLIANCE // サービス規約・権利表記',
-    legalModalTitle: 'プライバシーポリシー · Cookie設定 · 著作権表記',
+    legalEdition: 'LEGAL, AI DISCLOSURE & PRIVACY // サービス規約・AI利用・権利表記',
+    legalModalTitle: 'プライバシーポリシー · Cookie設定 · 著作権およびAI利用表記',
     legalTabPrivacy: 'プライバシーポリシー',
     legalTabCookies: 'Cookieポリシー & 同意設定',
-    legalTabCopyright: '著作権 & オープンフォント',
+    legalTabCopyright: '著作権 · フォント · AI利用表記',
     legalCloseBtn: '確認して閉じる (CLOSE)',
 
     legalPrivacyHtml: `
@@ -796,12 +809,18 @@ export const I18N = {
     legalCopyrightHtml: `
       <h3>1. ゲームソフトウェアおよび視聴覚著作物の著作権</h3>
       <p><strong>&copy; 2026 Shooting Gun Vibe. All Rights Reserved.</strong></p>
-      <p>本ゲーム（<strong>Shooting Gun Vibe</strong>）のソースコード、ゲームシステム設計（垂直逆噴射機動、10秒拠点要塞化、デジタル草むらステルスカーテン、ネオンスパイク罠など）、UIデザイン、プロシージャル HTML5 Canvas 2D グラフィックス、および Web Audio API シンセサイザー音響コードは著作権法により保護される独自の著作物です。</p>
+      <p>本ゲーム（<strong>Shooting Gun Vibe</strong>）のソースコード、ゲームシステム設計（垂直逆噴射機動、10秒拠点要塞化、デジタル草むらステルスカーテン、ネオンスパイク罠など）、UIデザイン、プロシージャル HTML5 Canvas 2D グラフィックス、および Web Audio API シンセサイザー音響コードは、制作者の企画・ディレクションのもと制作・監修された著作物です。</p>
       <ul>
         <li>個人のプレイ、配信・動画制作、およびリンク共有は自由に行っていただけます。</li>
         <li>権利者の事前の許可なくソースコード・グラフィック・音響ロジックを無断複製、再配布、または商用流用することを禁じます。</li>
       </ul>
-      <h3>2. 第三者アセット不使用およびオープンフォントライセンス（OFL-1.1）表記</h3>
+      <h3>2. 生成AI利用に関する表記（AI Usage Disclosure）</h3>
+      <p><strong>本ゲームは生成AIツールを活用して開発されたゲームです。</strong></p>
+      <ul>
+        <li><strong>AI活用範囲:</strong> 人間の企画・ディレクションのもと、JavaScriptゲームプレイ実装、HTML5 Canvas 2D プロシージャル描画コード、Web Audio API シンセサイザー効果音コード、および多言語UI翻訳（英語・韓国語・日本語）に生成AIコーディングアシスタントを活用しています。</li>
+        <li><strong>プレイ中の外部AI通信なし:</strong> 対戦ボットはブラウザ内で動作するクライアント側ユーティリティアルゴリズムで制御されており、プレイヤーの操作やプレイデータが外部AIモデルへ送信されることはありません。</li>
+      </ul>
+      <h3>3. 第三者アセット不使用およびオープンフォントライセンス（OFL-1.1）表記</h3>
       <ul>
         <li><strong>グラフィック &amp; オーディオ:</strong> 外部の画像や音源ファイルを一切使用せず、100%独自の数学・プロシージャルコードでリアルタイム生成しています。</li>
         <li><strong>タイポグラフィ（Google Fonts &mdash; SIL Open Font License 1.1）:</strong> 表示に使用している <code>Chakra Petch</code>、<code>Noto Sans KR</code>、<code>Noto Sans JP</code>、<code>Russo One</code> フォントは <a href="https://openfontlicense.org" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a> に基づき商用・非商用Web利用が許諾されたオープンソースフォントです。</li>
