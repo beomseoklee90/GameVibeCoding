@@ -647,7 +647,7 @@ class HyperDropGame {
 
   _startOrResumeMatch() {
     const d = getDict();
-    this.audio.unlock();
+    this.audio.startMusic();
     this.paused = false;
     this.running = true;
     this.dom.overlayScreen.classList.add('hidden');
@@ -665,13 +665,14 @@ class HyperDropGame {
     });
 
     this.dom.btnStartFullscreen.addEventListener('click', async () => {
+      this.audio.startMusic();
       await this.enterFullscreen();
       this._startOrResumeMatch();
     });
 
     this.dom.btnRestart.addEventListener('click', () => {
       const d = getDict();
-      this.audio.unlock();
+      this.audio.startMusic();
       this.resetMatch();
       this.paused = false;
       this.running = true;
@@ -682,7 +683,7 @@ class HyperDropGame {
 
     this.dom.btnPlayAgain.addEventListener('click', () => {
       const d = getDict();
-      this.audio.unlock();
+      this.audio.startMusic();
       this.resetMatch();
       this.paused = false;
       this.dom.victoryScreen.classList.add('hidden');

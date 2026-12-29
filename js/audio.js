@@ -1,4 +1,10 @@
-// Pure Web Audio API Procedural Synthesizer (Zero External MP3s)
+// Procedural SFX and background music playlist.
+const MUSIC_TRACKS = [
+  { file: 'synthwave.mp3', gain: 0.43 },
+  { file: 'bass.mp3', gain: 0.40 },
+  { file: 'electro.mp3', gain: 0.38 },
+  { file: 'cyberpunk.mp3', gain: 0.41 },
+];
 
 export class SoundEngine {
   constructor() {
@@ -8,22 +14,79 @@ export class SoundEngine {
     this.lastAlertTime = 0;
     this.lastArcTime = 0;
     this.lastRetroTime = 0;
+    this.musicStarted = false;
+    this.musicIndex = 0;
+    this.music = null;
+    this.musicGain = null;
   }
 
   unlock() {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
+      if (!AudioCtx) {
+        this._resumeMusic();
+        return;
+      }
       this.ctx = new AudioCtx();
       this._createNoiseBuffer();
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume();
     }
+    this._resumeMusic();
+  }
+
+  startMusic() {
+    // Called from the match start button to satisfy browser autoplay policies.
+    this.musicStarted = true;
+    this.unlock();
+  }
+
+  _loadMusicTrack() {
+    const track = MUSIC_TRACKS[this.musicIndex];
+    // Track gains are loudness-matched to approximately -23 LUFS.
+    if (this.musicGain) {
+      this.musicGain.gain.value = track.gain;
+    } else {
+      this.music.volume = track.gain;
+    }
+    this.music.src = new URL('./music/' + track.file, import.meta.url).href;
+  }
+
+  _resumeMusic() {
+    if (!this.musicStarted || this.muted) return;
+
+    if (!this.music) {
+      this.music = new Audio();
+      this.music.preload = 'auto';
+      this.music.loop = false;
+      // Web Audio gain also controls music volume on mobile browsers.
+      if (this.ctx && typeof this.ctx.createMediaElementSource === 'function') {
+        this.musicGain = this.ctx.createGain();
+        this.ctx.createMediaElementSource(this.music).connect(this.musicGain);
+        this.musicGain.connect(this.ctx.destination);
+      }
+      this.music.addEventListener('ended', () => {
+        this.musicIndex = (this.musicIndex + 1) % MUSIC_TRACKS.length;
+        this._loadMusicTrack();
+        this._resumeMusic();
+      });
+      this._loadMusicTrack();
+    }
+
+    if (this.music.paused) {
+      // If autoplay is restricted, the next user interaction calls unlock().
+      this.music.play().catch(() => {});
+    }
   }
 
   toggleMute() {
     this.muted = !this.muted;
+    if (this.muted) {
+      if (this.music) this.music.pause();
+    } else if (this.musicStarted) {
+      this.unlock();
+    }
     return this.muted;
   }
 
