@@ -71,6 +71,9 @@ export class SoundEngine {
         this._loadMusicTrack();
         this._resumeMusic();
       });
+      this.music.addEventListener('error', () => {
+        // Degrade gracefully without disrupting Web Audio synth SFX if MP3 loading fails
+      });
       this._loadMusicTrack();
     }
 

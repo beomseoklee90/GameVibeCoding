@@ -159,14 +159,20 @@ class HyperDropGame {
       killfeed: document.getElementById('killfeed'),
       scoreboardMini: document.getElementById('scoreboard-mini'),
       announcer: document.getElementById('announcer-box'),
+      hudTop: document.getElementById('hud-top'),
+      touchControls: document.getElementById('touch-controls'),
       overlayScreen: document.getElementById('overlay-screen'),
       victoryScreen: document.getElementById('victory-screen'),
       victoryTitle: document.getElementById('victory-title'),
       victorySub: document.getElementById('victory-sub'),
       finalStandings: document.getElementById('final-standings'),
       btnStart: document.getElementById('btn-start-match'),
+      btnStartMainLabel: document.getElementById('i18n-btn-start-main'),
       btnStartFullscreen: document.getElementById('btn-start-fullscreen'),
       btnRestart: document.getElementById('btn-restart-match'),
+      btnToggleGuide: document.getElementById('btn-toggle-guide'),
+      btnGuideLabel: document.getElementById('i18n-btn-guide'),
+      guideDrawer: document.getElementById('guide-drawer'),
       btnPlayAgain: document.getElementById('btn-play-again'),
       btnVictoryFullscreen: document.getElementById('btn-victory-fullscreen'),
       btnMute: document.getElementById('btn-mute'),
@@ -201,6 +207,9 @@ class HyperDropGame {
       hudLangFlag: document.getElementById('hud-lang-flag'),
       hudLangCode: document.getElementById('hud-lang-code'),
     };
+    if (this.appShell && !this.running) {
+      this.appShell.classList.add('title-screen-open');
+    }
   }
 
   _initLanguageSwitcher() {
@@ -309,12 +318,18 @@ class HyperDropGame {
     setHtml('i18n-ctrl-pc', d.controlsPc);
     setHtml('i18n-ctrl-mobile', d.controlsMobile);
 
-    // Start / Resume / Reset CTAs
+    // Start / Resume / Reset CTAs & Collapsible Guide Button
     if (this.dom.btnRestart) this.dom.btnRestart.textContent = d.btnRestart;
-    if (this.dom.btnStart) {
+    if (this.dom.btnStartMainLabel) {
+      this.dom.btnStartMainLabel.textContent = this.running ? d.btnResume : d.btnStart;
+    } else if (this.dom.btnStart) {
       this.dom.btnStart.textContent = this.running ? d.btnResume : d.btnStart;
     }
     setTxt('i18n-btn-start-fs', this.running ? d.btnResumeFs : d.btnStartFs);
+    if (this.dom.btnGuideLabel) {
+      const isOpen = this.dom.guideDrawer && !this.dom.guideDrawer.classList.contains('hidden');
+      this.dom.btnGuideLabel.textContent = isOpen ? d.btnGuideClose : d.btnGuideOpen;
+    }
 
     // HUD & Touch Overlay Labels
     setTxt('i18n-hud-vitality', d.hudVitality);
@@ -645,21 +660,59 @@ class HyperDropGame {
     }
   }
 
+  _toggleGuideDrawer(forceOpen) {
+    if (!this.dom.guideDrawer) return;
+    const d = getDict();
+    const shouldOpen =
+      typeof forceOpen === 'boolean'
+        ? forceOpen
+        : this.dom.guideDrawer.classList.contains('hidden');
+    this.dom.guideDrawer.classList.toggle('hidden', !shouldOpen);
+    if (this.dom.btnToggleGuide) {
+      this.dom.btnToggleGuide.classList.toggle('is-open', shouldOpen);
+      this.dom.btnToggleGuide.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+    }
+    if (this.dom.btnGuideLabel) {
+      this.dom.btnGuideLabel.textContent = shouldOpen ? d.btnGuideClose : d.btnGuideOpen;
+    }
+  }
+
   _startOrResumeMatch() {
     const d = getDict();
+    const isFirstLaunch = !this.running;
     this.audio.startMusic();
+    if (isFirstLaunch) {
+      this.resetMatch();
+    }
     this.paused = false;
     this.running = true;
+    if (this.appShell) {
+      this.appShell.classList.remove('title-screen-open');
+    }
+    this._toggleGuideDrawer(false);
     this.dom.overlayScreen.classList.add('hidden');
-    this.dom.btnStart.textContent = d.btnResume;
-    const fsSpan = this.dom.btnStartFullscreen.querySelector('span');
+    if (this.dom.btnStartMainLabel) {
+      this.dom.btnStartMainLabel.textContent = d.btnResume;
+    } else if (this.dom.btnStart) {
+      this.dom.btnStart.textContent = d.btnResume;
+    }
+    const fsSpan = document.getElementById('i18n-btn-start-fs');
     if (fsSpan) fsSpan.textContent = d.btnResumeFs;
     this.dom.btnRestart.classList.remove('hidden');
     this._resizeCanvas();
+    this._syncHUD();
+    this._syncScoreboard();
     this._announce(d.engageAnnounce, '#ffd43b');
   }
 
   _bindMenuAndFullscreen() {
+    if (this.dom.btnToggleGuide) {
+      this.dom.btnToggleGuide.addEventListener('click', () => {
+        this.audio.unlock();
+        this._toggleGuideDrawer();
+      });
+    }
+
     this.dom.btnStart.addEventListener('click', () => {
       this._startOrResumeMatch();
     });
@@ -676,6 +729,10 @@ class HyperDropGame {
       this.resetMatch();
       this.paused = false;
       this.running = true;
+      if (this.appShell) {
+        this.appShell.classList.remove('title-screen-open');
+      }
+      this._toggleGuideDrawer(false);
       this.dom.overlayScreen.classList.add('hidden');
       this._resizeCanvas();
       this._announce(d.resetAnnounce, '#00e5ff');
@@ -686,6 +743,10 @@ class HyperDropGame {
       this.audio.startMusic();
       this.resetMatch();
       this.paused = false;
+      this.running = true;
+      if (this.appShell) {
+        this.appShell.classList.remove('title-screen-open');
+      }
       this.dom.victoryScreen.classList.add('hidden');
       this._announce(d.rematchAnnounce, '#ffd43b');
     });
@@ -1737,6 +1798,102 @@ class HyperDropGame {
     this._syncHUD();
   }
 
+  _updateTitleShowcase(dt) {
+    // Silent Live AI Attract-Mode Battle behind the Title Screen!
+    const silentAudio = {
+      spatialGain: () => 0,
+      playWeaponFire: () => {},
+      playExplosion: () => {},
+      playHitConfirm: () => {},
+      playPickup: () => {},
+      playShieldDeflect: () => {},
+      playShieldBreaker: () => {},
+      playSpikeHit: () => {},
+      playHighJump: () => {},
+      playBoostDash: () => {},
+      playRetroThrust: () => {},
+      playFallWarningBeep: () => {},
+      playSafeLanding: () => {},
+      playFallDeathCrash: () => {},
+    };
+
+    this._showcaseCamTimer = (this._showcaseCamTimer || 0) - dt;
+    if (this._showcaseCamTimer <= 0 || !this._showcaseFocus || !this._showcaseFocus.alive) {
+      const living = this.fighters.filter((f) => f.alive);
+      if (living.length > 0) {
+        this._showcaseFocus = living[Math.floor(Math.random() * living.length)];
+      } else {
+        this._showcaseFocus = this.player;
+      }
+      this._showcaseCamTimer = 4.2;
+    }
+
+    const world = {
+      fighters: this.fighters,
+      pickups: this.pickups,
+      sectors: this.sectors,
+      droppedWeapons: this.droppedWeapons,
+      projectiles: this.projectiles,
+      vfx: this.vfx,
+      audio: silentAudio,
+      camera: this.camera,
+      player: this.player,
+      difficulty: this.difficulty,
+      matchTime: 0,
+      triggerHitStop: () => {},
+      onKill: () => {},
+      onArcEvent: () => {},
+    };
+
+    for (let i = 0; i < this.fighters.length; i++) {
+      const f = this.fighters[i];
+      if (!f.ai) {
+        // Let the player avatar fight autonomously via bot AI during the title attract mode!
+        f.ai = {
+          state: 'roam',
+          targetId: null,
+          rethinkTimer: 0,
+          jumpTimer: 0.4,
+          aimAngle: 0,
+          desiredAimAngle: 0,
+          lagTimer: 0,
+          searchTimer: 0,
+          suppressShotsLeft: 0,
+          lastSeenX: f.x,
+          lastSeenY: f.y,
+        };
+      }
+      const ctrl = computeBotControl(
+        f,
+        this.fighters,
+        this.pickups,
+        dt,
+        this.difficulty,
+        this.droppedWeapons,
+        this.sectors
+      );
+      updateFighterPhysics(f, ctrl, dt, world);
+    }
+
+    updateProjectiles(this.projectiles, this.fighters, dt, world);
+    updateDroppedWeapons(this.droppedWeapons, this.fighters, dt, world);
+    updatePickups(
+      this.pickups,
+      this.fighters,
+      this.droppedWeapons,
+      dt,
+      this.vfx,
+      silentAudio,
+      this.player,
+      world.onArcEvent
+    );
+    if (isConquestMode()) {
+      updateSectors(this.sectors, this.fighters, dt, world);
+    }
+    this.vfx.update(dt);
+    this.camera.update(dt * 0.75, this._showcaseFocus || this.player, this.viewportW, this.viewportH);
+  }
+
   _loop(timestamp) {
     requestAnimationFrame((ts) => this._loop(ts));
 
@@ -1747,6 +1904,8 @@ class HyperDropGame {
     try {
       if (!this.paused && !this.matchEnded) {
         this._update(dt);
+      } else if (!this.running && this.paused && !this.matchEnded) {
+        this._updateTitleShowcase(dt);
       }
 
       this.renderer.render(
