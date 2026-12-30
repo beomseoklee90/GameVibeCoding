@@ -206,10 +206,10 @@ export class InputController {
       if (touchLayer) touchLayer.classList.add('touch-active');
     };
 
-    const getStickMaxRadius = (baseEl) => {
-      if (!baseEl) return 60;
+    const getStickMaxRadius = (baseEl, ratio = 0.36) => {
+      if (!baseEl) return 48;
       const w = baseEl.getBoundingClientRect().width;
-      return w > 20 ? Math.round(w * 0.36) : 60;
+      return w > 20 ? Math.round(w * ratio) : 48;
     };
 
     // Reconcile active touch IDs globally so if Android/iOS drops a touchend during swipe/gesture, sticks never freeze!
@@ -490,7 +490,7 @@ export class InputController {
     this.aimStick.dy = rawY / maxRadius;
     knobEl.style.transform = `translate(${rawX.toFixed(1)}px, ${rawY.toFixed(1)}px)`;
 
-    if (dist > 10) {
+    if (dist > 7) {
       const ang = Math.atan2(rawY, rawX);
       if (Number.isFinite(ang)) {
         this.aimStick.angle = ang;
