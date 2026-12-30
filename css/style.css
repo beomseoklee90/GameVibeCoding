@@ -609,11 +609,11 @@ body.pseudo-fullscreen #app-shell {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  min-width: 55px;
-  height: 50px;
-  padding: 4px 5px;
+  min-width: 60px;
+  height: 56px;
+  padding: 5px 6px;
   background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(186, 210, 240, 0.2);
+  border: 1px solid rgba(186, 210, 240, 0.22);
   font-family: var(--font-hud);
   color: #f1f6ff;
   cursor: pointer;
@@ -655,7 +655,7 @@ body.pseudo-fullscreen #app-shell {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   line-height: 1;
 }
@@ -663,9 +663,9 @@ body.pseudo-fullscreen #app-shell {
 .w-slot-key {
   color: #dbeafe;
   background: rgba(255, 255, 255, 0.12);
-  padding: 1px 4px;
+  padding: 1.5px 4.5px;
   border-radius: 3px;
-  font-size: 9.5px;
+  font-size: 10px;
 }
 
 .weapon-slot.active .w-slot-key {
@@ -675,7 +675,7 @@ body.pseudo-fullscreen #app-shell {
 
 .w-slot-ammo {
   color: #ffe066;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 800;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
@@ -684,7 +684,7 @@ body.pseudo-fullscreen #app-shell {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 20px;
+  height: 22px;
   width: 100%;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
 }
@@ -694,7 +694,7 @@ body.pseudo-fullscreen #app-shell {
 }
 
 .w-slot-name {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.05em;
   color: #ffffff;
@@ -705,7 +705,7 @@ body.pseudo-fullscreen #app-shell {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 5px;
+  gap: 6px;
   max-width: 100%;
 }
 
@@ -713,14 +713,15 @@ body.pseudo-fullscreen #app-shell {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(10, 18, 32, 0.34);
-  color: rgba(244, 248, 255, 0.92);
-  border: 1px solid rgba(148, 179, 219, 0.22);
+  background: rgba(10, 18, 32, 0.36);
+  color: rgba(244, 248, 255, 0.95);
+  border: 1px solid rgba(148, 179, 219, 0.28);
   font-family: var(--font-hud);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.05em;
-  padding: 5px 9px;
+  padding: 7px 12px;
+  min-height: 33px;
   white-space: nowrap;
   cursor: pointer;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
@@ -1096,9 +1097,9 @@ body.pseudo-fullscreen #app-shell {
 
 .stick-zone {
   position: absolute;
-  bottom: max(16px, env(safe-area-inset-bottom));
-  width: 172px;
-  height: 172px;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 218px;
+  height: 218px;
   pointer-events: auto;
   touch-action: none;
   display: flex;
@@ -1107,15 +1108,15 @@ body.pseudo-fullscreen #app-shell {
 }
 
 .left-zone {
-  left: max(18px, env(safe-area-inset-left));
+  left: max(20px, env(safe-area-inset-left));
 }
 
 .right-cluster {
   position: absolute;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
-  width: 274px;
-  height: 234px;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 348px;
+  height: 296px;
   pointer-events: none;
   touch-action: none;
 }
@@ -1123,56 +1124,58 @@ body.pseudo-fullscreen #app-shell {
 .right-zone {
   right: 4px;
   bottom: 0;
-  width: 166px;
-  height: 166px;
+  width: 214px;
+  height: 214px;
 }
 
 .stick-base {
   position: relative;
-  width: 132px;
-  height: 132px;
+  width: 174px;
+  height: 174px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(16, 28, 48, 0.14) 0%, rgba(10, 17, 30, 0.28) 100%);
-  border: 1.5px solid rgba(0, 229, 255, 0.24);
+  background: radial-gradient(circle, rgba(16, 28, 48, 0.16) 0%, rgba(10, 17, 30, 0.32) 100%);
+  border: 2px solid rgba(0, 229, 255, 0.32);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .aim-base {
-  border-color: rgba(255, 157, 28, 0.3);
+  width: 178px;
+  height: 178px;
+  border-color: rgba(255, 157, 28, 0.42);
 }
 
 .stick-ring-ticks {
   position: absolute;
-  inset: 8px;
+  inset: 10px;
   border-radius: 50%;
-  border: 1px dashed rgba(0, 229, 255, 0.2);
+  border: 1.2px dashed rgba(0, 229, 255, 0.24);
   pointer-events: none;
 }
 
 .aim-ticks {
-  border-color: rgba(255, 157, 28, 0.24);
+  border-color: rgba(255, 157, 28, 0.3);
 }
 
 .stick-hint {
   position: absolute;
-  bottom: -19px;
+  bottom: -21px;
   font-family: var(--font-hud);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: rgba(226, 236, 255, 0.48);
+  color: rgba(226, 236, 255, 0.56);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
 }
 
 .stick-knob {
-  width: 54px;
-  height: 54px;
+  width: 74px;
+  height: 74px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgba(92, 242, 255, 0.62) 0%, rgba(0, 152, 204, 0.46) 75%, rgba(0, 91, 130, 0.42) 100%);
-  border: 1.5px solid rgba(255, 255, 255, 0.62);
+  background: radial-gradient(circle at 35% 30%, rgba(92, 242, 255, 0.68) 0%, rgba(0, 152, 204, 0.5) 75%, rgba(0, 91, 130, 0.46) 100%);
+  border: 2px solid rgba(255, 255, 255, 0.68);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1181,15 +1184,17 @@ body.pseudo-fullscreen #app-shell {
 }
 
 .aim-knob {
-  background: radial-gradient(circle at 35% 30%, rgba(255, 217, 125, 0.62) 0%, rgba(255, 140, 26, 0.46) 75%, rgba(184, 74, 0, 0.42) 100%);
+  width: 78px;
+  height: 78px;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 217, 125, 0.72) 0%, rgba(255, 140, 26, 0.54) 75%, rgba(184, 74, 0, 0.48) 100%);
 }
 
 .knob-core {
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  border: 1.2px solid rgba(255, 255, 255, 0.52);
-  background: rgba(255, 255, 255, 0.12);
+  border: 1.5px solid rgba(255, 255, 255, 0.58);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .action-btn {
@@ -1202,10 +1207,10 @@ body.pseudo-fullscreen #app-shell {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 2px;
   font-family: var(--font-hud);
   cursor: pointer;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.94);
   transition: transform 0.06s, filter 0.1s;
 }
 
@@ -1216,56 +1221,56 @@ body.pseudo-fullscreen #app-shell {
 }
 
 .boost-btn {
-  width: 76px;
-  height: 76px;
+  width: 98px;
+  height: 98px;
   left: 4px;
-  bottom: 22px;
-  border: 1.5px solid rgba(255, 183, 77, 0.62);
-  background: radial-gradient(circle at 35% 30%, rgba(255, 157, 28, 0.34), rgba(180, 68, 0, 0.38));
+  bottom: 20px;
+  border: 2px solid rgba(255, 183, 77, 0.72);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 157, 28, 0.4), rgba(180, 68, 0, 0.44));
 }
 
 .highjump-btn {
-  width: 68px;
-  height: 68px;
-  left: 24px;
-  top: 32px;
-  border: 1.5px solid rgba(77, 238, 255, 0.62);
-  background: radial-gradient(circle at 35% 30%, rgba(0, 229, 255, 0.28), rgba(0, 96, 156, 0.36));
+  width: 88px;
+  height: 88px;
+  left: 34px;
+  top: 26px;
+  border: 2px solid rgba(77, 238, 255, 0.72);
+  background: radial-gradient(circle at 35% 30%, rgba(0, 229, 255, 0.34), rgba(0, 96, 156, 0.42));
 }
 
 .weapon-btn {
-  width: 68px;
-  height: 68px;
+  width: 86px;
+  height: 86px;
   right: 14px;
-  top: -2px;
-  border: 1.6px solid rgba(255, 224, 102, 0.72);
-  background: radial-gradient(circle at 35% 30%, rgba(25, 42, 72, 0.42), rgba(10, 18, 34, 0.46));
+  top: -20px;
+  border: 2px solid rgba(255, 224, 102, 0.8);
+  background: radial-gradient(circle at 35% 30%, rgba(25, 42, 72, 0.48), rgba(10, 18, 34, 0.52));
 }
 
 .weapon-btn .btn-main {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   color: #ffffff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
 .weapon-btn .btn-sub {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 800;
   color: #ffd43b;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
 .btn-main {
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 800;
   letter-spacing: 0.05em;
   line-height: 1.05;
 }
 
 .btn-sub {
-  font-size: 9px;
-  color: rgba(255, 255, 255, 0.88);
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.92);
   line-height: 1.05;
 }
 
@@ -1981,20 +1986,21 @@ body.pseudo-fullscreen #app-shell {
   }
 
   .hud-actions {
-    gap: 3px;
-    max-width: 266px;
+    gap: 3.5px;
+    max-width: 288px;
   }
 
   .sys-btn {
-    font-size: 8.6px;
-    padding: 3px 5.5px;
-    gap: 3px;
+    font-size: 9.5px;
+    padding: 4px 8px;
+    min-height: 25px;
+    gap: 4px;
     letter-spacing: 0.02em;
   }
 
   .fullscreen-btn svg {
-    width: 11px;
-    height: 11px;
+    width: 12px;
+    height: 12px;
   }
 
   .briefing-columns {
@@ -2030,62 +2036,91 @@ body.pseudo-fullscreen #app-shell {
     padding: 1px 6px;
   }
 
-  /* Prevent touch buttons from colliding with top weapon rack & menu buttons on short mobile landscape screens (340~430px height) */
+  /* Enlarged Ergonomic Mobile Landscape Twin-Stick & Action Buttons (Zero collision with top HUD on 375px height!) */
   .stick-zone {
-    bottom: max(8px, env(safe-area-inset-bottom));
-    width: 128px;
-    height: 128px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: 174px;
+    height: 174px;
+  }
+
+  .left-zone {
+    left: max(12px, env(safe-area-inset-left));
   }
 
   .stick-base {
-    width: 100px;
-    height: 100px;
+    width: 138px;
+    height: 138px;
+  }
+
+  .aim-base {
+    width: 142px;
+    height: 142px;
   }
 
   .stick-knob {
-    width: 44px;
-    height: 44px;
+    width: 60px;
+    height: 60px;
+  }
+
+  .aim-knob {
+    width: 64px;
+    height: 64px;
+  }
+
+  .knob-core {
+    width: 24px;
+    height: 24px;
   }
 
   .right-cluster {
-    right: max(8px, env(safe-area-inset-right));
-    bottom: max(8px, env(safe-area-inset-bottom));
-    width: 220px;
-    height: 154px;
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: 286px;
+    height: 204px;
   }
 
   .right-zone {
-    width: 126px;
-    height: 126px;
+    right: 2px;
+    bottom: 0;
+    width: 172px;
+    height: 172px;
   }
 
   .boost-btn {
-    width: 58px;
-    height: 58px;
-    left: 2px;
+    width: 78px;
+    height: 78px;
+    left: 0px;
     bottom: 8px;
   }
 
   .highjump-btn {
-    width: 52px;
-    height: 52px;
-    left: 20px;
-    top: 22px;
+    width: 70px;
+    height: 70px;
+    left: 24px;
+    top: 26px;
   }
 
   .weapon-btn {
-    width: 50px;
-    height: 50px;
-    right: 8px;
-    top: 4px;
+    width: 66px;
+    height: 66px;
+    right: 10px;
+    top: -16px;
   }
 
   .weapon-btn .btn-main {
-    font-size: 9.5px;
+    font-size: 11px;
   }
 
   .weapon-btn .btn-sub {
-    font-size: 8px;
+    font-size: 9.5px;
+  }
+
+  .btn-main {
+    font-size: 11px;
+  }
+
+  .btn-sub {
+    font-size: 9.2px;
   }
 }
 
@@ -2135,25 +2170,25 @@ body.pseudo-fullscreen #app-shell {
     align-items: stretch;
     width: 100%;
     min-width: 0;
-    gap: 3px;
+    gap: 4px;
   }
 
   .weapon-rack {
     width: 100%;
     justify-content: space-between;
-    gap: 2px;
+    gap: 2.5px;
     padding: 3px 3px;
   }
 
   .weapon-slot {
     flex: 1 1 0;
     min-width: 0;
-    height: 38px;
-    padding: 2px 2px;
+    height: 44px;
+    padding: 3px 2px;
   }
 
   .w-slot-name {
-    font-size: 7.4px;
+    font-size: 8px;
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 100%;
@@ -2169,6 +2204,7 @@ body.pseudo-fullscreen #app-shell {
     flex: 1 1 auto;
     min-width: 0;
     justify-content: space-between;
+    padding: 3px 8px;
   }
 
   .hud-actions {
@@ -2176,12 +2212,13 @@ body.pseudo-fullscreen #app-shell {
     max-width: 100%;
     justify-content: flex-end;
     flex-wrap: wrap;
-    gap: 3px;
+    gap: 4px;
   }
 
   .sys-btn {
-    font-size: 8.2px;
-    padding: 3.5px 5.5px;
+    font-size: 9.2px;
+    padding: 4.5px 7px;
+    min-height: 27px;
   }
 
   /* Center Conquest Bar & Floating Alerts sit cleanly below the weapon/menu controls without widening the grid! */
@@ -2210,8 +2247,75 @@ body.pseudo-fullscreen #app-shell {
     display: none;
   }
 
+  /* Mobile Portrait Bottom Touch Layout (fits cleanly inside 375~390px width with big thumb targets!) */
+  .stick-zone {
+    bottom: max(18px, env(safe-area-inset-bottom));
+    width: 152px;
+    height: 152px;
+  }
+
+  .left-zone {
+    left: max(6px, env(safe-area-inset-left));
+  }
+
+  .stick-base {
+    width: 130px;
+    height: 130px;
+  }
+
+  .aim-base {
+    width: 134px;
+    height: 134px;
+  }
+
+  .stick-knob {
+    width: 58px;
+    height: 58px;
+  }
+
+  .aim-knob {
+    width: 62px;
+    height: 62px;
+  }
+
+  .right-cluster {
+    right: max(6px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    width: 214px;
+    height: 224px;
+  }
+
+  .right-zone {
+    right: 0;
+    bottom: 0;
+    width: 150px;
+    height: 150px;
+  }
+
+  .boost-btn {
+    width: 74px;
+    height: 74px;
+    left: -8px;
+    bottom: 12px;
+  }
+
+  .highjump-btn {
+    width: 68px;
+    height: 68px;
+    left: 14px;
+    top: 22px;
+  }
+
+  .weapon-btn {
+    width: 66px;
+    height: 66px;
+    right: 8px;
+    left: auto;
+    top: 0;
+  }
+
   .landscape-toast {
-    bottom: 176px;
+    bottom: 248px;
     max-width: calc(100vw - 16px);
     font-size: 10.5px;
     padding: 5px 10px;

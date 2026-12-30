@@ -206,7 +206,11 @@ export class InputController {
       if (touchLayer) touchLayer.classList.add('touch-active');
     };
 
-    const maxRadius = 46;
+    const getStickMaxRadius = (baseEl) => {
+      if (!baseEl) return 60;
+      const w = baseEl.getBoundingClientRect().width;
+      return w > 20 ? Math.round(w * 0.36) : 60;
+    };
 
     // Reconcile active touch IDs globally so if Android/iOS drops a touchend during swipe/gesture, sticks never freeze!
     const reconcileTouches = (e) => {
@@ -257,7 +261,8 @@ export class InputController {
           this.moveStick.touchId = t.identifier;
           this.moveStick.originX = rect.left + rect.width * 0.5;
           this.moveStick.originY = rect.top + rect.height * 0.5;
-          this._updateMoveStick(t.clientX, t.clientY, maxRadius, moveKnob);
+          this.moveStick.radius = getStickMaxRadius(moveBase);
+          this._updateMoveStick(t.clientX, t.clientY, this.moveStick.radius, moveKnob);
         },
         { passive: false }
       );
@@ -270,7 +275,12 @@ export class InputController {
           for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
             if (t.identifier === this.moveStick.touchId) {
-              this._updateMoveStick(t.clientX, t.clientY, maxRadius, moveKnob);
+              this._updateMoveStick(
+                t.clientX,
+                t.clientY,
+                this.moveStick.radius || getStickMaxRadius(moveBase),
+                moveKnob
+              );
             }
           }
         },
@@ -308,8 +318,9 @@ export class InputController {
           this.aimStick.touchId = t.identifier;
           this.aimStick.originX = rect.left + rect.width * 0.5;
           this.aimStick.originY = rect.top + rect.height * 0.5;
+          this.aimStick.radius = getStickMaxRadius(aimBase);
           this.usingTouchAim = true;
-          this._updateAimStick(t.clientX, t.clientY, maxRadius, aimKnob);
+          this._updateAimStick(t.clientX, t.clientY, this.aimStick.radius, aimKnob);
         },
         { passive: false }
       );
@@ -322,7 +333,12 @@ export class InputController {
           for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
             if (t.identifier === this.aimStick.touchId) {
-              this._updateAimStick(t.clientX, t.clientY, maxRadius, aimKnob);
+              this._updateAimStick(
+                t.clientX,
+                t.clientY,
+                this.aimStick.radius || getStickMaxRadius(aimBase),
+                aimKnob
+              );
             }
           }
         },
