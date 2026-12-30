@@ -17,6 +17,7 @@ export class InputController {
     // Mouse state
     this.mouseScreenX = (window.innerWidth || 960) * 0.65;
     this.mouseScreenY = (window.innerHeight || 540) * 0.5;
+    this.hasMouseMoved = false;
     this.mouseDownLeft = false;
     this.mouseDownRight = false;
     this.usingTouchAim = false;
@@ -32,7 +33,7 @@ export class InputController {
       upJumpTriggered: false,
     };
 
-    // Mobile Touch Right Stick (360 Aim + Auto-Fire)
+    // Mobile Touch Right Stick (360 Aim + Auto-Fire; tap center = straight horizontal fire, tilt = full 360° aim!)
     this.aimStick = {
       touchId: null,
       originX: 0,
@@ -41,6 +42,7 @@ export class InputController {
       dy: 0,
       angle: 0,
       active: false,
+      hasDirection: false,
     };
 
     // Mobile Touch Action Buttons
@@ -74,6 +76,7 @@ export class InputController {
     this.aimStick.dx = 0;
     this.aimStick.dy = 0;
     this.aimStick.active = false;
+    this.aimStick.hasDirection = false;
     if (aimKnob) aimKnob.style.transform = 'translate(0px, 0px)';
 
     this.touchBoostHeld = false;
@@ -136,6 +139,7 @@ export class InputController {
       if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
         this.mouseScreenX = e.clientX;
         this.mouseScreenY = e.clientY;
+        this.hasMouseMoved = true;
         this.usingTouchAim = false;
       }
     });
@@ -147,6 +151,7 @@ export class InputController {
       if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
         this.mouseScreenX = e.clientX;
         this.mouseScreenY = e.clientY;
+        this.hasMouseMoved = true;
       }
       if (e.button === 0) {
         this.mouseDownLeft = true;
@@ -212,6 +217,31 @@ export class InputController {
       return w > 20 ? Math.round(w * ratio) : 48;
     };
 
+    // Strict Multi-Touch Isolation: pick ONLY an unclaimed touch whose target belongs to `zoneEl`
+    // so pressing Jump / High-Jump / Move Stick simultaneously with Aim Stick NEVER leaks an upper-Y coordinate into Aim!
+    const pickZoneTouch = (e, zoneEl) => {
+      const isClaimed = (id) =>
+        id === this.moveStick.touchId ||
+        id === this.aimStick.touchId ||
+        id === this.boostTouchId;
+
+      if (e.targetTouches && e.targetTouches.length > 0) {
+        for (let i = 0; i < e.targetTouches.length; i++) {
+          const t = e.targetTouches[i];
+          if (!isClaimed(t.identifier)) return t;
+        }
+      }
+      if (e.changedTouches) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (!isClaimed(t.identifier) && (!zoneEl || !t.target || zoneEl.contains(t.target))) {
+            return t;
+          }
+        }
+      }
+      return null;
+    };
+
     // Reconcile active touch IDs globally so if Android/iOS drops a touchend during swipe/gesture, sticks never freeze!
     const reconcileTouches = (e) => {
       if (!e.touches) return;
@@ -233,6 +263,7 @@ export class InputController {
         this.aimStick.dx = 0;
         this.aimStick.dy = 0;
         this.aimStick.active = false;
+        this.aimStick.hasDirection = false;
         if (aimKnob) aimKnob.style.transform = 'translate(0px, 0px)';
       }
 
@@ -255,7 +286,7 @@ export class InputController {
           markTouchActive();
           reconcileTouches(e);
           if (this.moveStick.touchId !== null) return;
-          const t = e.changedTouches[0];
+          const t = pickZoneTouch(e, moveZone);
           if (!t) return;
           const rect = moveBase.getBoundingClientRect();
           this.moveStick.touchId = t.identifier;
@@ -303,7 +334,7 @@ export class InputController {
       moveZone.addEventListener('touchcancel', endMoveStick, { passive: false });
     }
 
-    // Right Virtual Joystick: 360 Aim & Automatic Firing
+    // Right Virtual Joystick: 360° Aim & Automatic Firing
     if (aimZone) {
       aimZone.addEventListener(
         'touchstart',
@@ -312,13 +343,15 @@ export class InputController {
           markTouchActive();
           reconcileTouches(e);
           if (this.aimStick.touchId !== null) return;
-          const t = e.changedTouches[0];
+          const t = pickZoneTouch(e, aimZone);
           if (!t) return;
           const rect = aimBase.getBoundingClientRect();
           this.aimStick.touchId = t.identifier;
           this.aimStick.originX = rect.left + rect.width * 0.5;
           this.aimStick.originY = rect.top + rect.height * 0.5;
           this.aimStick.radius = getStickMaxRadius(aimBase);
+          this.aimStick.active = true;
+          this.aimStick.hasDirection = false;
           this.usingTouchAim = true;
           this._updateAimStick(t.clientX, t.clientY, this.aimStick.radius, aimKnob);
         },
@@ -352,6 +385,7 @@ export class InputController {
             this.aimStick.dx = 0;
             this.aimStick.dy = 0;
             this.aimStick.active = false;
+            this.aimStick.hasDirection = false;
             aimKnob.style.transform = 'translate(0px, 0px)';
           }
         }
@@ -368,7 +402,7 @@ export class InputController {
         (e) => {
           e.preventDefault();
           markTouchActive();
-          const t = e.changedTouches[0];
+          const t = pickZoneTouch(e, btnBoost);
           if (t) this.boostTouchId = t.identifier;
           this.boostTapQueued = true;
           this.touchBoostHeld = true;
@@ -378,9 +412,13 @@ export class InputController {
       );
       const releaseTouchBoost = (e) => {
         e.preventDefault();
-        this.boostTouchId = null;
-        this.touchBoostHeld = false;
-        btnBoost.classList.remove('pressed');
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (this.boostTouchId === null || e.changedTouches[i].identifier === this.boostTouchId) {
+            this.boostTouchId = null;
+            this.touchBoostHeld = false;
+            btnBoost.classList.remove('pressed');
+          }
+        }
         reconcileTouches(e);
       };
       btnBoost.addEventListener('touchend', releaseTouchBoost, { passive: false });
@@ -490,14 +528,18 @@ export class InputController {
     this.aimStick.dy = rawY / maxRadius;
     knobEl.style.transform = `translate(${rawX.toFixed(1)}px, ${rawY.toFixed(1)}px)`;
 
-    if (dist > 7) {
+    // Holding anywhere on the aim button keeps firing active;
+    // tilting > 6px aims in full 360° (up, horizontal, diagonal-down, straight-down),
+    // while tapping/holding center fires straight horizontally in the facing direction!
+    this.aimStick.active = this.aimStick.touchId !== null;
+    if (dist > 6) {
       const ang = Math.atan2(rawY, rawX);
       if (Number.isFinite(ang)) {
         this.aimStick.angle = ang;
-        this.aimStick.active = true;
+        this.aimStick.hasDirection = true;
       }
     } else {
-      this.aimStick.active = false;
+      this.aimStick.hasDirection = false;
     }
   }
 
@@ -520,14 +562,18 @@ export class InputController {
     const dropDown =
       this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.moveStick.dy > 0.64;
 
-    let aimAngle = Number.isFinite(player.aimAngle) ? player.aimAngle : 0;
+    const defaultHorizontalAngle =
+      Math.abs(moveX) > 0.12 ? (moveX >= 0 ? 0 : Math.PI) : player.facing < 0 ? Math.PI : 0;
+
+    let aimAngle = defaultHorizontalAngle;
     if (this.usingTouchAim) {
-      if (this.aimStick.active && Number.isFinite(this.aimStick.angle)) {
+      if (this.aimStick.active && this.aimStick.hasDirection && Number.isFinite(this.aimStick.angle)) {
         aimAngle = this.aimStick.angle;
-      } else if (Math.abs(moveX) > 0.2) {
-        aimAngle = moveX >= 0 ? 0 : Math.PI;
+      } else {
+        // Center tap on fire stick OR not actively tilting aim stick -> level horizontal aim (never stuck pointing up!)
+        aimAngle = defaultHorizontalAngle;
       }
-    } else {
+    } else if (this.hasMouseMoved) {
       const worldMouse = camera.screenToWorld(this.mouseScreenX, this.mouseScreenY, viewportW, viewportH);
       const computedAngle = Math.atan2(worldMouse.y - (player.y - 6), worldMouse.x - player.x);
       if (Number.isFinite(computedAngle)) {
@@ -541,7 +587,8 @@ export class InputController {
       this.mouseDownRight ||
       this.touchBoostHeld;
 
-    const firing = this.mouseDownLeft || this.aimStick.active;
+    const kbFire = this.keys.has('KeyJ') || this.keys.has('KeyK') || this.keys.has('Enter');
+    const firing = this.mouseDownLeft || this.aimStick.active || kbFire;
 
     const ctrl = {
       moveX: Number.isFinite(moveX) ? moveX : 0,

@@ -894,32 +894,49 @@ function sanitizeFighterState(fighter, fighters) {
   if (!Number.isFinite(fighter.fuel)) fighter.fuel = PHYSICS.MAX_FUEL;
 }
 
-// Segment-vs-AABB Line-of-Sight check against arena platforms so aim-assist only locks onto unobstructed enemies!
-export function hasClearLineOfSight(x1, y1, x2, y2) {
+// Exact Liang-Barsky / Slab Segment-vs-AABB intersection so even thin 28px platforms reliably block Aim Assist LOS!
+function segmentIntersectsRect(x1, y1, x2, y2, rx, ry, rw, rh) {
+  let t0 = 0;
+  let t1 = 1;
   const dx = x2 - x1;
   const dy = y2 - y1;
-  const dist = Math.hypot(dx, dy);
+
+  const clip = (p, q) => {
+    if (Math.abs(p) < 1e-8) return q >= 0;
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+    return true;
+  };
+
+  if (!clip(-dx, x1 - rx)) return false;
+  if (!clip(dx, rx + rw - x1)) return false;
+  if (!clip(-dy, y1 - ry)) return false;
+  if (!clip(dy, ry + rh - y1)) return false;
+  return t0 <= t1;
+}
+
+// Segment-vs-AABB Line-of-Sight check against arena platforms so aim-assist only locks onto unobstructed enemies!
+export function hasClearLineOfSight(x1, y1, x2, y2) {
+  const dist = Math.hypot(x2 - x1, y2 - y1);
   if (dist < 16) return true;
 
-  const steps = Math.max(4, Math.ceil(dist / 24));
-  for (let s = 1; s < steps; s++) {
-    const t = s / steps;
-    const px = x1 + dx * t;
-    const py = y1 + dy * t;
-
-    for (let i = 0; i < PLATFORMS.length; i++) {
-      const pl = PLATFORMS[i];
-      // Check against platform body (solid decks + thick platform girders block direct line of fire)
-      if (px >= pl.x && px <= pl.x + pl.w && py >= pl.y && py <= pl.y + pl.h) {
-        return false;
-      }
+  for (let i = 0; i < PLATFORMS.length; i++) {
+    const pl = PLATFORMS[i];
+    if (segmentIntersectsRect(x1, y1, x2, y2, pl.x, pl.y, pl.w, pl.h)) {
+      return false;
     }
   }
   return true;
 }
 
 // Player Close-to-Mid Range Auto-Aim (Aim Assist)
-// - Auto-detects nearest enemy within range that has clear Line of Sight
+// - Strictly respects the player's actual aimed direction cone (never yanks horizontal or downward jump shots up to upper floors!)
 // - Multi-Rocket (Bazooka, weaponId === 2) preserves manual aim priority so ground Rocket Jumps are never hijacked!
 function applyPlayerAimAssist(player, rawAimAngle, usingTouchAim, fighters) {
   player.lockOnTargetId = null;
@@ -939,9 +956,9 @@ function applyPlayerAimAssist(player, rawAimAngle, usingTouchAim, fighters) {
   const maxCone = usingTouchAim ? AIM_ASSIST.TOUCH_MAX_CONE_RAD : AIM_ASSIST.MOUSE_MAX_CONE_RAD;
 
   let bestEnemy = null;
-  let bestDist = maxRange;
+  let bestScore = Infinity;
 
-  // Pass 1: Nearest unobstructed VISIBLE enemy within directional cone (stealthed enemies cannot be auto-locked!)
+  // Nearest unobstructed VISIBLE enemy strictly inside the player's directional aim cone
   for (let i = 0; i < fighters.length; i++) {
     const enemy = fighters[i];
     if (!enemy.alive || !player.isEnemy(enemy) || !enemy.isVisibleTo(player)) continue;
@@ -953,11 +970,12 @@ function applyPlayerAimAssist(player, rawAimAngle, usingTouchAim, fighters) {
 
     const angleToEnemy = Math.atan2(ey - originY, ex - originX);
     const angleDiff = Math.abs(normalizeAngleDiff(angleToEnemy, rawAimAngle));
-    const inCloseTouchBubble = usingTouchAim && dist < 210;
 
-    if (angleDiff <= maxCone || inCloseTouchBubble) {
-      if (dist < bestDist && hasClearLineOfSight(originX, originY, ex, ey)) {
-        bestDist = dist;
+    if (angleDiff <= maxCone && hasClearLineOfSight(originX, originY, ex, ey)) {
+      // Weight angular alignment strongly so enemies directly on your aim line always win over enemies above/below!
+      const score = dist + angleDiff * 420;
+      if (score < bestScore) {
+        bestScore = score;
         bestEnemy = enemy;
       }
     }
@@ -971,7 +989,7 @@ function applyPlayerAimAssist(player, rawAimAngle, usingTouchAim, fighters) {
 
   // Subtle velocity lead for projectile weapons so close-mid shots connect crisply
   const projSpeed = wSpec && wSpec.speed ? wSpec.speed : 0;
-  const leadT = projSpeed > 0 ? Math.min(0.16, (bestDist / projSpeed) * 0.45) : 0;
+  const leadT = projSpeed > 0 ? Math.min(0.14, ( Math.hypot(bestEnemy.x - originX, bestEnemy.y - 6 - originY) / projSpeed) * 0.4) : 0;
   const targetX = bestEnemy.x + bestEnemy.vx * leadT;
   const targetY = bestEnemy.y - 6 + bestEnemy.vy * leadT * 0.35;
 
@@ -1613,6 +1631,8 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
       }
     }
 
+    const prevX = p.x;
+    const prevY = p.y;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
 
@@ -1646,15 +1666,35 @@ export function updateProjectiles(projectiles, fighters, dt, world) {
       }
     }
 
-    // Platform Collision
+    // Symmetric Platform Collision:
+    // - Solid decks/walls (`pl.solid === true`) block all projectiles.
+    // - Semi-solid grating platforms (`pl.solid === false`) allow bullets & shotgun pellets to fire cleanly BOTH upward AND downward while jumping!
+    // - Explosive warheads (`p.splashRadius > 0`) detonate on grating platforms ONLY when striking the top deck from above (`prevY <= pl.y + 10 && p.vy > 0`), preserving Rocket Jumps on upper tiers without self-detonating when jumping up through a deck!
     let hitPlat = false;
     for (let j = 0; j < PLATFORMS.length; j++) {
       const pl = PLATFORMS[j];
       if (p.x >= pl.x && p.x <= pl.x + pl.w && p.y >= pl.y && p.y <= pl.y + pl.h) {
-        if (pl.solid || p.splashRadius > 0 || p.vy > 0) {
+        if (pl.solid) {
           hitPlat = true;
           break;
         }
+        if (p.splashRadius > 0 && p.vy > 0 && prevY <= pl.y + 10) {
+          hitPlat = true;
+          break;
+        }
+      }
+      // Also catch fast downward rockets that tunneled completely across a thin 28px platform in one frame
+      if (
+        p.splashRadius > 0 &&
+        p.vy > 0 &&
+        prevY <= pl.y &&
+        p.y >= pl.y + pl.h &&
+        prevX >= pl.x &&
+        p.x <= pl.x + pl.w
+      ) {
+        p.y = pl.y;
+        hitPlat = true;
+        break;
       }
     }
 

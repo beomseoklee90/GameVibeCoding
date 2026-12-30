@@ -57,9 +57,9 @@ export const COMBAT = {
 };
 
 export const AIM_ASSIST = {
-  MAX_RANGE: 580,
-  TOUCH_MAX_CONE_RAD: 1.15,
-  MOUSE_MAX_CONE_RAD: 0.62,
+  MAX_RANGE: 480,
+  TOUCH_MAX_CONE_RAD: 0.42, // ±24° tight directional cone (prevents upper-floor enemies from hijacking horizontal/downward jump shots!)
+  MOUSE_MAX_CONE_RAD: 0.24, // ±13.7° subtle precision assist around cursor line
   ROCKET_MANUAL_PRIORITY: true,
 };
 
