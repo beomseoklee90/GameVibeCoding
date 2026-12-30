@@ -452,6 +452,35 @@
         <h2 id="victory-title" class="victory-headline">ARENA CHAMPION!</h2>
         <p id="victory-sub" class="subtitle"></p>
         <div id="final-standings" class="final-standings"></div>
+        <div class="victory-map-picker">
+          <div class="setup-label-row">
+            <span id="i18n-vic-map-title" class="setup-label">NEXT MATCH MAP</span>
+            <span id="victory-map-desc" class="setup-hint">4v4 Team War &middot; Hold Bases for 10s</span>
+          </div>
+          <div id="victory-map-buttons" class="mode-card-grid victory-mode-grid" role="radiogroup" aria-label="Next Match Map Select">
+            <button type="button" class="map-option mode-card active" data-map="conquest">
+              <div class="mode-card-head">
+                <span class="mode-tag tag-team">4 vs 4 TEAM</span>
+              </div>
+              <strong class="mode-card-title">CONQUEST</strong>
+              <span id="i18n-vic-map1-sub" class="mode-card-sub">10s Outpost Territory War</span>
+            </button>
+            <button type="button" class="map-option mode-card" data-map="trinity">
+              <div class="mode-card-head">
+                <span class="mode-tag tag-duel">FFA &middot; GIMMICK</span>
+              </div>
+              <strong class="mode-card-title">TRINITY</strong>
+              <span id="i18n-vic-map2-sub" class="mode-card-sub">Hyper-Canon vs 30s Shield</span>
+            </button>
+            <button type="button" class="map-option mode-card" data-map="coliseum">
+              <div class="mode-card-head">
+                <span class="mode-tag tag-ffa">FFA &middot; CLASSIC</span>
+              </div>
+              <strong class="mode-card-title">COLISEUM</strong>
+              <span id="i18n-vic-map3-sub" class="mode-card-sub">5-Floor Deathmatch</span>
+            </button>
+          </div>
+        </div>
         <div class="briefing-footer">
           <button id="btn-victory-fullscreen" class="cta-secondary" type="button">FULLSCREEN [F]</button>
           <button id="btn-play-again" class="cta-launch" type="button">PLAY AGAIN (REMATCH)</button>

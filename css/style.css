@@ -1993,8 +1993,23 @@ body.pseudo-fullscreen #app-shell {
 }
 
 .final-standings {
-  margin: 16px 0 22px;
+  margin: 14px 0 14px;
   overflow-x: auto;
+}
+
+.victory-map-picker {
+  background: rgba(5, 10, 20, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 11px 13px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.victory-mode-grid .mode-card {
+  padding: 8px 11px;
 }
 
 .standings-table {

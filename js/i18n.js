@@ -175,7 +175,7 @@ export const I18N = {
     w2Brief: '<span class="w-tag w2">02 SCATTER</span> 8-pellet close burst shotgun + ring-out knockback',
     w3Brief: '<span class="w-tag w3">03 TRI-ROCKET</span> Heavy armor-shredding bazooka (1 hit: 0% armor + -20% HP) + rocket jump',
     w4Brief: '<span class="w-tag w4">04 ARC CANNON ★1x</span> 1-of-1 unique lightning gun (drops on death)',
-    w5Brief: '<span class="w-tag w5">05 NOVA CORE</span> Auto-homing enemy seeker + wide blast',
+    w5Brief: '<span class="w-tag w5">05 NOVA CORE</span> Auto-homing seeker (290 DMG — leaves 10 HP at full stats!)',
     w6Brief: '<span class="w-tag w6">06 HYPER-CANON ★ULT</span> 1-of-1 ultimate · <strong>Pierces &amp; shatters 30s Invincible Shield!</strong>',
     controlsPc:
       '<strong>PC:</strong> <code>A/D</code> Move · <code>W/Space</code> Jump · <code>E/Q</code> Hi-Jump · <code>Shift/R-Click</code> Retro-Boost · <code>1~6/Wheel</code> Weapon · <code>F</code> Fullscreen',
@@ -190,6 +190,7 @@ export const I18N = {
 
     // Victory Modal
     vicEdition: 'TOURNAMENT FINAL STANDINGS',
+    vicMapTitle: 'NEXT MATCH MAP',
     btnVicFsEnter: 'FULLSCREEN [F]',
     btnVicFsExit: 'WINDOWED [F]',
     btnPlayAgain: 'PLAY AGAIN (REMATCH)',
@@ -438,7 +439,7 @@ export const I18N = {
     w2Brief: '<span class="w-tag w2">02 SCATTER</span> 근접 8발 폭딜 샷건 + 링아웃 강넉백',
     w3Brief: '<span class="w-tag w3">03 TRI-ROCKET</span> 방어구 분쇄 중화력 바주카 (직격 시 실드 0% + 체력 -20%) + 로켓 점프',
     w4Brief: '<span class="w-tag w4">04 ARC CANNON ★1정</span> 맵 내 1정 유니크 전격포 (사망 시 드롭)',
-    w5Brief: '<span class="w-tag w5">05 NOVA CORE</span> 적군 전용 자동 추적 초광역 폭발탄',
+    w5Brief: '<span class="w-tag w5">05 NOVA CORE</span> 최강 유도 광역탄 (290 DMG — 풀피·풀실드 피 10 생존 화력)',
     w6Brief: '<span class="w-tag w6">06 HYPER-CANON ★결전</span> 1정 한정 · <strong>30초 무적 관통 실드 브레이커!</strong>',
     controlsPc:
       '<strong>PC:</strong> <code>A/D</code> 이동 · <code>W/Space</code> 점프 · <code>E/Q</code> 고공도약 · <code>Shift/우클릭</code> 역분사 부스터 · <code>1~6/휠</code> 무기 · <code>F</code> 전체화면',
@@ -452,6 +453,7 @@ export const I18N = {
     btnResume: '전투 복귀',
 
     vicEdition: '최종 매치 결과 // FINAL STANDINGS',
+    vicMapTitle: '다음 판 맵 선택',
     btnVicFsEnter: '전체화면 전환 [F]',
     btnVicFsExit: '창모드 전환 [F]',
     btnPlayAgain: '다음 라운드 출격 (REMATCH)',
@@ -697,7 +699,7 @@ export const I18N = {
     w2Brief: '<span class="w-tag w2">02 SCATTER</span> 近距離8発高火力ショットガン + 強ノックバック',
     w3Brief: '<span class="w-tag w3">03 TRI-ROCKET</span> アーマー粉砕重火力バズーカ (直撃でシールド0%＋HP-20%) + ロケットジャンプ',
     w4Brief: '<span class="w-tag w4">04 ARC CANNON ★1丁</span> マップ内1丁限定ユニーク電撃砲 (死亡時ドロップ)',
-    w5Brief: '<span class="w-tag w5">05 NOVA CORE</span> 敵自動追尾ホーミング超広域炸裂弾',
+    w5Brief: '<span class="w-tag w5">05 NOVA CORE</span> 自動追尾超広域炸裂弾 (290 DMG — フル状態からHP10残し！)',
     w6Brief: '<span class="w-tag w6">06 HYPER-CANON ★決戦</span> 1丁限定 · <strong>30秒無敵シールド貫通・粉砕兵器！</strong>',
     controlsPc:
       '<strong>PC:</strong> <code>A/D</code> 移動 · <code>W/Space</code> ジャンプ · <code>E/Q</code> 高空跳躍 · <code>Shift/右クリック</code> 逆噴射ブースト · <code>1~6/ホイール</code> 武器切替 · <code>F</code> 全画面',
@@ -711,6 +713,7 @@ export const I18N = {
     btnResume: '戦闘に復帰',
 
     vicEdition: '最終マッチ結果 // FINAL STANDINGS',
+    vicMapTitle: '次のマッチのマップ選択',
     btnVicFsEnter: '全画面切替 [F]',
     btnVicFsExit: 'ウィンドウ切替 [F]',
     btnPlayAgain: '次のラウンドへ出撃 (REMATCH)',

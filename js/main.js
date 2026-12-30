@@ -184,6 +184,8 @@ class HyperDropGame {
       btnMapSwitch: document.getElementById('btn-map-switch'),
       mapDescText: document.getElementById('map-desc-text'),
       mapButtonsWrap: document.getElementById('map-buttons'),
+      victoryMapDesc: document.getElementById('victory-map-desc'),
+      victoryMapButtonsWrap: document.getElementById('victory-map-buttons'),
       btnDifficulty: document.getElementById('btn-difficulty'),
       diffDescText: document.getElementById('diff-desc-text'),
       diffButtonsWrap: document.getElementById('difficulty-buttons'),
@@ -356,6 +358,10 @@ class HyperDropGame {
 
     // Victory Modal Static Chrome
     setTxt('i18n-vic-edition', d.vicEdition);
+    setTxt('i18n-vic-map-title', d.vicMapTitle);
+    setTxt('i18n-vic-map1-sub', d.maps.conquest.subTitle);
+    setTxt('i18n-vic-map2-sub', d.maps.trinity.subTitle);
+    setTxt('i18n-vic-map3-sub', d.maps.coliseum.subTitle);
     if (this.dom.btnPlayAgain) this.dom.btnPlayAgain.textContent = d.btnPlayAgain;
 
     // Footers, Cookie Banner & Legal Modal
@@ -437,7 +443,7 @@ class HyperDropGame {
     }
   }
 
-  setMap(mapId, announceChange = false) {
+  setMap(mapId, announceChange = false, shouldReset = true) {
     if (!MAPS[mapId]) return;
     this.mapKey = mapId;
     const spec = setActiveMap(mapId);
@@ -448,7 +454,9 @@ class HyperDropGame {
     }
     this.renderer.rebuildPlatformSprites();
     this._syncMapUI();
-    this.resetMatch();
+    if (shouldReset) {
+      this.resetMatch();
+    }
     if (announceChange) {
       const d = getDict();
       const mapStrings = (d.maps && d.maps[this.mapKey]) || null;
@@ -490,11 +498,15 @@ class HyperDropGame {
     if (this.dom.mapDescText) {
       this.dom.mapDescText.textContent = mapStrings ? mapStrings.desc : spec.desc;
     }
-    if (this.dom.mapButtonsWrap) {
-      this.dom.mapButtonsWrap.querySelectorAll('.map-option').forEach((btn) => {
+    if (this.dom.victoryMapDesc) {
+      this.dom.victoryMapDesc.textContent = mapStrings ? mapStrings.desc : spec.desc;
+    }
+    [this.dom.mapButtonsWrap, this.dom.victoryMapButtonsWrap].forEach((wrap) => {
+      if (!wrap) return;
+      wrap.querySelectorAll('.map-option').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.map === this.mapKey);
       });
-    }
+    });
     if (this.weaponSlotEls) {
       WEAPONS.forEach((w, idx) => {
         if (w.map2Exclusive && this.weaponSlotEls[idx]) {
@@ -790,7 +802,16 @@ class HyperDropGame {
       this.dom.mapButtonsWrap.querySelectorAll('.map-option').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.audio.unlock();
-          this.setMap(btn.dataset.map, false);
+          this.setMap(btn.dataset.map, false, true);
+        });
+      });
+    }
+
+    if (this.dom.victoryMapButtonsWrap) {
+      this.dom.victoryMapButtonsWrap.querySelectorAll('.map-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.audio.unlock();
+          this.setMap(btn.dataset.map, false, false);
         });
       });
     }
