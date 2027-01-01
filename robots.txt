@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://beomseoklee90.github.io/GameVibeCoding/sitemap.xml
